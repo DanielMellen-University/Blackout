@@ -217,8 +217,12 @@ export function commitAttempt(
   // leave the stored progress untouched instead of recording a bad active run.
   if (!isAttempt(attempt)) return progress
   const finished = toBest(attempt)
+  // A malformed replay must not poison the saved document: drop the replay
+  // (store null) but still record the valid best and history, so the run is
+  // not lost just because its transcript cannot be replayed.
   const matchingReplay = replay && finished && replay.version === 1 && replay.id === finished.id
     && replay.seed === finished.seed && replay.route === finished.route && replay.energy === finished.energy
+    && isStoredTranscript(replay)
     ? replay : null
   const history = finished
     ? [...progress.history, finished].slice(-OPERATION_HISTORY_LIMIT)
