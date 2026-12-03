@@ -11,6 +11,7 @@ import {
   memoryOperationStore,
   parseProgress,
   serializeProgress,
+  toBest,
   writeProgress,
 } from '../../src/systems/operation/save'
 import type { FlightSample } from '../../src/systems/operation/samples'
@@ -115,17 +116,17 @@ describe('operation save robustness', () => {
     expect(loadProgress(store)).toEqual(good)
   })
 
-  it('a malformed replay poisons only memory: writeProgress refuses to persist it', () => {
+  it('a malformed replay is dropped but the valid best still saves', () => {
     const store = memoryOperationStore()
-    const good = savedWithReplay()
-    expect(writeProgress(store, good)).toBe(true)
     const broken = transcript('valley')
     broken.samples.transit[1]!.t = -1
     const saved = commitAttempt(emptyProgress(), finish('valley'), broken)
-    expect(saved.replay).toEqual(broken)
-    expect(parseProgress(serializeProgress(saved))).toBeNull()
-    expect(writeProgress(store, saved)).toBe(false)
-    expect(loadProgress(store)).toEqual(good)
+    expect(saved.replay).toBeNull()
+    expect(saved.best).toEqual(toBest(finish('valley')))
+    expect(saved.history).toHaveLength(1)
+    expect(parseProgress(serializeProgress(saved))).toEqual(saved)
+    expect(writeProgress(store, saved)).toBe(true)
+    expect(loadProgress(store)).toEqual(saved)
   })
 
   it('commitAttempt ignores an invalid attempt and leaves progress unchanged', () => {
@@ -135,20 +136,23 @@ describe('operation save robustness', () => {
     expect(commitAttempt(emptyProgress(), bad)).toEqual(emptyProgress())
   })
 
-  it('a finish with a bad replay never overwrites the good stored save', () => {
+  it('a finish with a bad replay still records the new best and history', () => {
     const store = memoryOperationStore()
     const good = savedWithReplay()
     expect(writeProgress(store, good)).toBe(true)
     const broken = transcript('ridge')
     broken.samples.egress[1]!.t = -1
     const after = commitAttempt(good, finish('ridge'), broken)
-    expect(parseProgress(serializeProgress(after))).toBeNull()
-    expect(writeProgress(store, after)).toBe(false)
+    expect(after.replay).toBeNull()
+    const ridgeScore = toBest(finish('ridge'))?.score ?? -Infinity
+    expect(after.best?.score).toBe(Math.max(good.best!.score, ridgeScore))
+    expect(after.history).toHaveLength(2)
+    expect(parseProgress(serializeProgress(after))).toEqual(after)
+    expect(writeProgress(store, after)).toBe(true)
     const loaded = loadProgress(store)
-    expect(loaded).toEqual(good)
-    expect(loaded?.best).toEqual(good.best)
-    expect(loaded?.history).toHaveLength(1)
-    expect(loaded?.replay).toEqual(good.replay)
+    expect(loaded).toEqual(after)
+    expect(loaded?.replay).toBeNull()
+    expect(loaded?.history).toHaveLength(2)
   })
 
   it('loadProgressOrEmpty falls back when the store throws', () => {
