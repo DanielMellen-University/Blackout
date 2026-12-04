@@ -4,6 +4,14 @@ import { operationPerformanceRecord, pathOutcomesDiffer } from '../src/systems/o
 import { OPERATION_STAGES } from '../src/systems/operation/identity'
 
 const stored = JSON.parse(readFileSync(new URL('../docs/reviews/operation-11.038/performance.json', import.meta.url), 'utf8'))
+const legacy = JSON.parse(readFileSync(new URL('../docs/reviews/operation-11.037/performance.json', import.meta.url), 'utf8'))
+
+type LegacyPath = {
+  elapsedSec: number
+  peakSpeedMps: number
+  minClearanceM: number
+  steps: number
+}
 
 describe('operation performance record', () => {
   it('records a positive harness time without treating it as frames per second', () => {
@@ -19,6 +27,20 @@ describe('operation performance record', () => {
     expect(node).toMatch(/^v/)
     expect(record).toEqual(operationPerformanceRecord(42))
     expect(pathOutcomesDiffer(record.paths)).toBe(true)
+  })
+
+  it('keeps the 11.037 flight figures when scoring changes', () => {
+    // 11.038 added discipline scoring, so scores moved; the flight figures
+    // did not. Lock them against a fresh seed-42 flight so a physics drift
+    // cannot hide behind a scoring change.
+    const fresh = operationPerformanceRecord(42)
+    for (const [key, path] of Object.entries(legacy.paths) as [string, LegacyPath][]) {
+      const flown = fresh.paths[key]
+      expect(flown.elapsedSec).toBeCloseTo(path.elapsedSec, 3)
+      expect(flown.peakSpeedMps).toBeCloseTo(path.peakSpeedMps, 3)
+      expect(flown.minClearanceM).toBeCloseTo(path.minClearanceM, 3)
+      expect(flown.steps).toBe(path.steps)
+    }
   })
 
   it('gives the four flown paths different scores and medals', () => {
