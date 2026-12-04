@@ -197,7 +197,16 @@ describe('operation save', () => {
       if (kind === 'missing-fields') transcript.samples.transit[0] = {} as never
       if (kind === 'non-finite') transcript.samples.transit[0]!.speed = Infinity
       if (kind === 'backward-time') transcript.samples.transit[1]!.t = -1
-      const progress = commitAttempt(emptyProgress(), finish(), transcript)
+      // Build a good save from a valid transcript, then put the malformed
+      // transcript straight into the stored document: loading must reject it.
+      // commitAttempt now drops a malformed replay, so feeding it in there
+      // would make the document valid and this test would pass vacuously.
+      const validTranscript = createTranscript(42, 'valley', 'conserve', {
+        ingress: line('ingress', null, null),
+        transit: line('transit', 'valley', null),
+        egress: line('egress', 'valley', 'conserve'),
+      })!
+      const progress = { ...commitAttempt(emptyProgress(), finish(), validTranscript), replay: transcript }
       expect(parseProgress(serializeProgress(progress)) === null).toBe(true)
     },
   )

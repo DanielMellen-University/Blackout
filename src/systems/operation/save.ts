@@ -177,9 +177,30 @@ export function loadProgress(store: OperationStore): OperationProgress | null {
   }
 }
 
+/** Load, falling back to no saved progress when the stored document is unusable. Never throws. */
+export function loadProgressOrEmpty(store: OperationStore): OperationProgress {
+  return loadProgress(store) ?? emptyProgress()
+}
+
+/** The whole progress document, as loadProgress would accept it. */
+export function isProgress(value: unknown): value is OperationProgress {
+  if (!value || typeof value !== 'object') return false
+  const progress = value as OperationProgress
+  if (progress.version !== OPERATION_SAVE_VERSION) return false
+  if (progress.active != null && !isAttempt(progress.active)) return false
+  if (progress.best != null && !isBest(progress.best)) return false
+  if (!Array.isArray(progress.history) || progress.history.some(entry => !isBest(entry))) return false
+  if (progress.replay != null && !isStoredTranscript(progress.replay)) return false
+  return true
+}
+
 export function writeProgress(store: OperationStore, progress: OperationProgress): boolean {
   try {
-    store.write(serializeProgress(progress))
+    const text = serializeProgress(progress)
+    // Refuse to overwrite the stored save when the in-memory document would
+    // not load back: a bad write must never destroy a good save.
+    if (parseProgress(text) == null) return false
+    store.write(text)
     return true
   } catch {
     return false
@@ -192,9 +213,16 @@ export function commitAttempt(
   attempt: OperationAttempt,
   replay: OperationTranscript | null = null,
 ): OperationProgress {
+  // An attempt that would not load back must not poison the saved document:
+  // leave the stored progress untouched instead of recording a bad active run.
+  if (!isAttempt(attempt)) return progress
   const finished = toBest(attempt)
+  // A malformed replay must not poison the saved document: drop the replay
+  // (store null) but still record the valid best and history, so the run is
+  // not lost just because its transcript cannot be replayed.
   const matchingReplay = replay && finished && replay.version === 1 && replay.id === finished.id
     && replay.seed === finished.seed && replay.route === finished.route && replay.energy === finished.energy
+    && isStoredTranscript(replay)
     ? replay : null
   const history = finished
     ? [...progress.history, finished].slice(-OPERATION_HISTORY_LIMIT)
