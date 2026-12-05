@@ -6,7 +6,7 @@ import { setWorldSeed } from '../src/world/noise'
 // clears the hydrology caches, so the file built 151 catchments (six cold
 // seed builds) and either test could pass vitest's 5 s timeout on a loaded
 // CI runner. The contour and island checks read the same landmark arrays,
-// so one pass per seed now collects the small basins once, each seed in its
+// so one pass per seed now collects the basins once, each seed in its
 // own test (25 builds, well under the timeout), and the assertion tests
 // below read the collected basins without building anything. Tests in a file
 // run in declaration order, which this file relies on.
@@ -17,10 +17,11 @@ function collectSeed(seed: number): void {
   const started = performance.now()
   setWorldSeed(seed)
   for (let cx = -2; cx <= 2; cx++) for (let cz = -2; cz <= 2; cz++) {
-    for (const basin of waterLandmarks(cx, cz)) {
-      if (basin.sea || basin.radius >= 1800) continue
-      collected.push({ seed, basin })
-    }
+    // No filter here: the island check below covers every basin, including
+    // seas and large lakes, while the contour check filters to small basins.
+    // Filtering at collection time dropped the large-lake islands and broke
+    // the islands-greater-than-zero assertion.
+    for (const basin of waterLandmarks(cx, cz)) collected.push({ seed, basin })
   }
   // Keep the build time visible in the CI log; the flake hid behind the 5 s
   // timeout, so a slow seed should show up here before it times out.
@@ -38,6 +39,7 @@ describe('small pond contours', () => {
     let count = 0, concave = 0
     const proportions = new Set<number>()
     for (const { seed, basin } of collected) {
+      if (basin.sea || basin.radius >= 1800) continue
       const radii = basin.shoreRadii!
       let area = 0, indents = 0
       const points = Array.from(radii, (r, i) => {
