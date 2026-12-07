@@ -105,6 +105,22 @@ scoring as the replay verifier.
 
 Done when the Node command inspects one export or compares two, reports stage and gate differences in text, JSON and standalone HTML, and automated fixtures cover valid, corrupt and different-route exports.
 
+## 12. Export gate route preflight reports
+
+Add an offline course-and-seed report for generated missions. Read the
+actual route and report the runway or airborne start, gate positions,
+leg lengths, heading changes and terrain clearance.
+
+Done when a command resolves a course and seed, emits a deterministic JSON report, and flags a supplied route that violates the existing gate limits.
+
+## 13. Back up and restore pilot records
+
+Create a versioned export for ordinary mission records, favorites and
+recent courses. Preview and validate the import before storing it, and
+merge repeated records with the same ranking rules as a mission finish.
+
+Done when a backup round-trips through empty storage, older backups preserve better local records, and rejected imports leave the saved data intact.
+
 ## Parked: do not start
 
 - Vegetation (trees, rocks, natural props) is removed and development is
