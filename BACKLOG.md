@@ -121,6 +121,22 @@ merge repeated records with the same ranking rules as a mission finish.
 
 Done when a backup round-trips through empty storage, older backups preserve better local records, and rejected imports leave the saved data intact.
 
+## 14. Preview the Daily challenge calendar offline
+
+Resolve Daily challenge for a UTC date or bounded date range. Show the
+resolved course, world seed and replay link through the same rotation
+used by the flight plan.
+
+Done when a command lists the exact challenges for a supplied UTC range and fixtures verify leap day, midnight rollover and replay-link resolution.
+
+## 15. Export local waterway connectivity surveys
+
+Produce a bounded survey for a world seed and catchment coordinates.
+List lake outlets, downstream links, terminal basins and road crossings
+from existing generation data so a connection can be traced offline.
+
+Done when a command exports a deterministic survey, labels links that leave the selected bounds, and fixtures cover a lake outlet and a terminal basin.
+
 ## Parked: do not start
 
 - Vegetation (trees, rocks, natural props) is removed and development is
