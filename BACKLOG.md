@@ -97,6 +97,14 @@ Daniel's choices. No implementation is approved.
 Done when: Daniel picks a direction and approves a phase, then that
 phase becomes its own ranked item here.
 
+## 10. Inspect and compare Ridge relay replays offline
+
+Turn existing replay exports into a debrief that shows where two flights
+gained or lost time and points. Use the same checksum validation and
+scoring as the replay verifier.
+
+Done when the Node command inspects one export or compares two, reports stage and gate differences in text, JSON and standalone HTML, and automated fixtures cover valid, corrupt and different-route exports.
+
 ## Parked: do not start
 
 - Vegetation (trees, rocks, natural props) is removed and development is
