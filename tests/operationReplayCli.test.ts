@@ -63,11 +63,16 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     const result = await run(['--format=json', fixturePath], debriefScript)
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')
-    expect(JSON.parse(result.stdout)).toMatchObject({
+    const report = JSON.parse(result.stdout)
+    expect(report).toMatchObject({
       schemaVersion: 1,
       kind: 'inspection',
       flight: { score: 61472, matches: true, stages: [{ id: 'ingress', score: 17245 }, {}, {}] },
     })
+    for (const stage of report.flight.stages) {
+      const { time, flying, gates, discipline } = stage.scoreBreakdown
+      expect(time + flying + gates + discipline).toBe(stage.score)
+    }
   })
 
   it('emits a comparison as versioned JSON with numeric deltas', async () => {
@@ -77,7 +82,10 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       schemaVersion: 1,
       kind: 'comparison',
-      comparison: { score: 0, elapsedSec: 0, stages: [{ id: 'ingress', score: 0, elapsedSec: 0 }, {}, {}] },
+      comparison: {
+        score: 0, elapsedSec: 0,
+        stages: [{ id: 'ingress', score: 0, elapsedSec: 0, scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 } }, {}, {}],
+      },
     })
   })
 

@@ -1,8 +1,16 @@
 import type { ReplayFileFailure } from './replayFile'
-import { verifyOperationReplayFile, type OperationReplaySummary, type ReplayStageSummary } from './replayVerification'
+import { analyzeOperationReplayFile, type OperationReplaySummary, type ReplayStageSummary } from './replayVerification'
+
+interface ScoreBreakdown {
+  time: number
+  flying: number
+  gates: number
+  discipline: number
+}
 
 interface DebriefStage extends Pick<ReplayStageSummary, 'id' | 'score'> {
   elapsedSec: number | null
+  scoreBreakdown: ScoreBreakdown | null
 }
 
 export interface ReplayDebrief extends Pick<OperationReplaySummary, 'seed' | 'decisionPath' | 'score' | 'medal' | 'phase'> {
@@ -13,18 +21,28 @@ export interface ReplayDebrief extends Pick<OperationReplaySummary, 'seed' | 'de
 }
 
 export function inspectOperationReplay(source: string, text: string): ReplayFileFailure | { ok: true; flight: ReplayDebrief } {
-  const result = verifyOperationReplayFile(text)
-  if (!result.ok) return result
-  const { seed, decisionPath, score, medal, phase, stages } = result.summary
-  const flightStages = stages.map(stage => ({
-    id: stage.id,
-    score: stage.score,
-    elapsedSec: stage.score === null ? null : stage.elapsedSec,
-  }))
+  const analysis = analyzeOperationReplayFile(text)
+  if (!analysis.ok) return analysis
+  const { attempt, verification } = analysis
+  const { seed, decisionPath, score, medal, phase, stages } = verification.summary
+  const flightStages = stages.map(stage => {
+    const result = attempt.stages[stage.id]
+    return {
+      id: stage.id,
+      score: stage.score,
+      elapsedSec: result?.elapsedSec ?? null,
+      scoreBreakdown: result ? {
+        time: result.timeScore,
+        flying: result.flyingScore,
+        gates: result.gateScore,
+        discipline: result.disciplineScore,
+      } : null,
+    }
+  })
   return {
     ok: true,
     flight: {
-      source, seed, decisionPath, score, medal, phase, matches: result.matches,
+      source, seed, decisionPath, score, medal, phase, matches: verification.matches,
       elapsedSec: flightStages.reduce((sum, stage) => sum + (stage.elapsedSec ?? 0), 0),
       stages: flightStages,
     },
@@ -37,9 +55,12 @@ export function formatReplayDebrief(flight: ReplayDebrief): string {
     `Ridge relay debrief for ${JSON.stringify(flight.source)}`,
     `Seed ${flight.seed} · ${route} then ${energy} · ${flight.phase} · ${flight.matches ? 'score verified' : 'score claim mismatch'}`,
     `Total: ${flight.score} points (${flight.medal}), ${flight.elapsedSec.toFixed(3)} s`,
-    ...flight.stages.map(stage => stage.elapsedSec === null
-      ? `${stage.id}: not reached`
-      : `${stage.id}: ${stage.score} points, ${stage.elapsedSec.toFixed(3)} s`),
+    ...flight.stages.flatMap(stage => stage.elapsedSec === null || stage.scoreBreakdown === null
+      ? [`${stage.id}: not reached`]
+      : [
+          `${stage.id}: ${stage.score} points, ${stage.elapsedSec.toFixed(3)} s`,
+          `  ${formatScoreBreakdown(stage.scoreBreakdown, String)}`,
+        ]),
   ].join('\n')
 }
 
@@ -47,6 +68,7 @@ interface StageDifference {
   id: DebriefStage['id']
   score: number | null
   elapsedSec: number | null
+  scoreBreakdown: ScoreBreakdown | null
 }
 
 export interface ReplayComparison {
@@ -72,9 +94,24 @@ export function compareOperationReplays(baseline: ReplayDebrief, candidate: Repl
         id: stage.id,
         score: difference(stage.score, other.score),
         elapsedSec: difference(stage.elapsedSec, other.elapsedSec),
+        scoreBreakdown: scoreBreakdownDifference(stage.scoreBreakdown, other.scoreBreakdown),
       }
     }),
   }
+}
+
+function scoreBreakdownDifference(baseline: ScoreBreakdown | null, candidate: ScoreBreakdown | null): ScoreBreakdown | null {
+  if (!baseline || !candidate) return null
+  return {
+    time: candidate.time - baseline.time,
+    flying: candidate.flying - baseline.flying,
+    gates: candidate.gates - baseline.gates,
+    discipline: candidate.discipline - baseline.discipline,
+  }
+}
+
+function formatScoreBreakdown(scores: ScoreBreakdown, format: (value: number) => string): string {
+  return `Time ${format(scores.time)} · Flying ${format(scores.flying)} · Gates ${format(scores.gates)} · Discipline ${format(scores.discipline)}`
 }
 
 export function signed(value: number, decimals = 0): string {
@@ -89,9 +126,12 @@ export function formatReplayComparison(comparison: ReplayComparison): string {
     `Baseline ${JSON.stringify(baseline.source)}: ${baseline.score} points (${baseline.medal}), ${baseline.elapsedSec.toFixed(3)} s`,
     `Candidate ${JSON.stringify(candidate.source)}: ${candidate.score} points (${candidate.medal}), ${candidate.elapsedSec.toFixed(3)} s`,
     `Candidate minus baseline: ${signed(comparison.score)} points, ${signed(comparison.elapsedSec, 3)} s`,
-    ...comparison.stages.map(stage => stage.score === null || stage.elapsedSec === null
-      ? `${stage.id}: not reached in both replays`
-      : `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s`),
+    ...comparison.stages.flatMap(stage => stage.score === null || stage.elapsedSec === null || stage.scoreBreakdown === null
+      ? [`${stage.id}: not reached in both replays`]
+      : [
+          `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s`,
+          `  ${formatScoreBreakdown(stage.scoreBreakdown, signed)}`,
+        ]),
   ].join('\n')
 }
 

@@ -87,6 +87,13 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
       stage.id, stage.score ?? 'Not reached', time(stage.elapsedSec),
     ]))
   }
+  const scores = comparing ? report.comparison.stages : report.flight.stages
+  const scoreFormat = comparing ? signed : String
+  const components = table(['Stage', 'Time points', 'Flying points', 'Gate points', 'Discipline points'], scores.map(stage => {
+    const breakdown = stage.scoreBreakdown
+    return [stage.id, ...[breakdown?.time, breakdown?.flying, breakdown?.gates, breakdown?.discipline]
+      .map(score => score === undefined ? '—' : scoreFormat(score))]
+  }))
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -99,6 +106,7 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
 <h1>${title}</h1>
 <section aria-label="Replays" class="flights">${flights}</section>
 <section class="stage-report"><h2>Stage results</h2>${stages}</section>
+<section class="stage-report"><h2>${comparing ? 'Point differences by scoring component' : 'Points by scoring component'}</h2>${components}</section>
 </main></body>
 </html>`
 }
