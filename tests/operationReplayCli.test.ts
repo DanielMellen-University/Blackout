@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { OPERATION_REPLAY_MAX_BYTES, replayFileTranscript, serializeOperationReplayFile } from '../src/systems/operation/replayFile'
 
 const script = fileURLToPath(new URL('../scripts/verify-operation.mjs', import.meta.url))
+const debriefScript = fileURLToPath(new URL('../scripts/debrief-operation.mjs', import.meta.url))
 const fixturePath = fileURLToPath(new URL('../docs/reviews/operation-11.040/seed-42-valley-commit.replay.json', import.meta.url))
 const fixtureText = readFileSync(fixturePath, 'utf8')
 const fixture = JSON.parse(fixtureText)
@@ -14,14 +15,14 @@ const dir = mkdtempSync(join(tmpdir(), 'operation-replay-'))
 let invocation = 0
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-function run(args: string[]) {
+function run(args: string[], entrypoint = script) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const stdoutPath = join(dir, `${invocation++}.stdout`)
     const stderrPath = join(dir, `${invocation}.stderr`)
     const stdout = openSync(stdoutPath, 'w')
     const stderr = openSync(stderrPath, 'w')
     // File descriptors also work in runners that cannot capture subprocess pipes.
-    const child = spawn(process.execPath, [script, ...args], { timeout: 25_000, cwd: dir, stdio: ['ignore', stdout, stderr] })
+    const child = spawn(process.execPath, [entrypoint, ...args], { timeout: 25_000, cwd: dir, stdio: ['ignore', stdout, stderr] })
     closeSync(stdout)
     closeSync(stderr)
     child.on('error', reject)
@@ -30,6 +31,26 @@ function run(args: string[]) {
     }))
   })
 }
+
+describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
+  it('reports the recorded flight score and stage times from any working directory', async () => {
+    const result = await run([fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Seed 42 · valley then commit · complete · score verified')
+    expect(result.stdout).toContain('Total: 61472 points (gold), 28.850 s')
+    expect(result.stdout).toContain('transit: 18737 points,')
+    expect(result.stderr).toBe('')
+  })
+
+  it('rejects a file with a modified payload and its original checksum', async () => {
+    const path = join(dir, 'tampered-debrief.json')
+    writeFileSync(path, JSON.stringify({ ...fixture, seed: 73 }))
+    const result = await run([path], debriefScript)
+    expect(result.status).toBe(2)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('integrity-mismatch at $.integrity')
+  })
+})
 
 describe('operation replay CLI', { timeout: 30_000 }, () => {
   it('exits 0 for the sample from any working directory and prints a short summary', async () => {

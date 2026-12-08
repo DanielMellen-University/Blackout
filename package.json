@@ -16,7 +16,8 @@
     "test": "node --test scripts/review-frame-metrics.test.mjs scripts/check-version.test.mjs scripts/summarize-endurance-memory.test.mjs && vitest run",
     "perf:terrain": "node scripts/profile-terrain.mjs",
     "perf:operation": "node scripts/profile-operation.mjs",
-    "verify:operation": "node scripts/verify-operation.mjs"
+    "verify:operation": "node scripts/verify-operation.mjs",
+    "debrief:operation": "node scripts/debrief-operation.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.185.4",
