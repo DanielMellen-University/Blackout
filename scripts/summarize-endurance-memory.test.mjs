@@ -133,6 +133,24 @@ test('stdout names the peak time, the off-row note and the trailing sample', asy
   assert.match(result.stdout, /final sample 901\.0s heap 191\.0 MB/)
 })
 
+test('a trailing sample does not excuse a missing still', async (t) => {
+  const flight = withTrailingSample(makeFlight())
+  flight.pictures.pop()
+  const { file } = await writeFlight(t, flight)
+  const result = runSummarize(file)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /expected 32 stills \(16 minute marks x chase\/cockpit\), found 31/)
+})
+
+test('a trailing sample does not excuse a misplaced still', async (t) => {
+  const flight = withTrailingSample(makeFlight())
+  flight.pictures[31].file = '1337-901s-cockpit.png'
+  const { file } = await writeFlight(t, flight)
+  const result = runSummarize(file)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /picture 31 is 1337-901s-cockpit\.png/)
+})
+
 test('accepts a short flight when --min-seconds matches it (smoke baseline)', async (t) => {
   const { dir, file } = await writeFlight(t, makeFlight({ duration: 60, endMB: 106 }))
   const result = runSummarize(file, ['--min-seconds', '60'])
