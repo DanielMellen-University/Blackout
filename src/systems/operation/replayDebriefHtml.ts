@@ -94,7 +94,14 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
     return [stage.id, ...[breakdown?.time, breakdown?.flying, breakdown?.gates, breakdown?.discipline]
       .map(score => score === undefined ? '—' : scoreFormat(score))]
   }))
-  const gates = comparing ? '' : `<section class="stage-report"><h2>Gate approaches</h2>${table(
+  const gates = comparing ? `<section class="stage-report"><h2>Gate differences</h2>
+<p class="totals">Differences compare candidate to baseline for matching stage briefs.</p>${table(
+    ['Gate', 'Closest distance difference', 'Stage time difference', 'Point difference'],
+    report.comparison.stages.flatMap(stage => stage.gates.map(gate => [
+      `${stage.id} ${gate.number}`, gate.distanceM === null ? '—' : `${signed(gate.distanceM, 1)} m`,
+      gate.elapsedSec === null ? '—' : `${signed(gate.elapsedSec, 3)} s`, signed(gate.points),
+    ])),
+  )}</section>` : `<section class="stage-report"><h2>Gate approaches</h2>${table(
     ['Gate', 'Closest distance', 'Stage time', 'Radius', 'Points'],
     report.flight.stages.flatMap(stage => stage.gates.map(gate => [
       `${stage.id} ${gate.number}`, gate.distanceM === null ? '—' : `${gate.distanceM.toFixed(1)} m`,

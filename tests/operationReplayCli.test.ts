@@ -58,6 +58,11 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(result.stdout).toContain('ingress: 0 points, 0.000 s')
     expect(result.stdout).toMatch(/transit: .*Different route/)
     expect(result.stdout).toMatch(/egress: .*Different energy choice/)
+    const json = await run(['--format=json', fixturePath, path], debriefScript)
+    const { stages: differences } = JSON.parse(json.stdout).comparison
+    expect(differences[0].gates).toHaveLength(3)
+    expect(differences[1].gates).toEqual([])
+    expect(differences[2].gates).toEqual([])
     expect(result.stderr).toBe('')
   })
 
@@ -89,7 +94,15 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
       kind: 'comparison',
       comparison: {
         score: 0, elapsedSec: 0,
-        stages: [{ id: 'ingress', brief: 'same', score: 0, elapsedSec: 0, scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 } }, {}, {}],
+        stages: [{
+          id: 'ingress', brief: 'same', score: 0, elapsedSec: 0,
+          scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 },
+          gates: [
+            { number: 1, distanceM: 0, elapsedSec: 0, points: 0 },
+            { number: 2, distanceM: 0, elapsedSec: 0, points: 0 },
+            { number: 3, distanceM: 0, elapsedSec: 0, points: 0 },
+          ],
+        }, {}, {}],
       },
     })
   })
@@ -104,6 +117,7 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(result.stdout).toContain('pilot-&lt;test&gt;&amp;.json')
     expect(result.stdout).toContain('<th scope="row">transit</th>')
     expect(result.stdout).toContain('<td>0.000 s</td>')
+    expect(result.stdout).toContain('<h2>Gate differences</h2>')
     expect(result.stdout).not.toContain('<script')
   })
 

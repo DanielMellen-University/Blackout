@@ -103,12 +103,20 @@ export const stageBriefLabels: Record<StageBriefMatch, string> = {
   'different-energy': 'Different energy choice',
 }
 
+interface GateDifference {
+  number: number
+  distanceM: number | null
+  elapsedSec: number | null
+  points: number
+}
+
 interface StageDifference {
   id: DebriefStage['id']
   brief: StageBriefMatch
   score: number | null
   elapsedSec: number | null
   scoreBreakdown: ScoreBreakdown | null
+  gates: GateDifference[]
 }
 
 export interface ReplayComparison {
@@ -130,6 +138,19 @@ function compareStageBrief(baseline: ReplayDebrief, candidate: ReplayDebrief, id
   return 'same'
 }
 
+function compareGateApproaches(baseline: DebriefGate[], candidate: DebriefGate[]): GateDifference[] {
+  return baseline.flatMap((gate, index) => {
+    const other = candidate[index]
+    if (!other) return []
+    return [{
+      number: gate.number,
+      distanceM: difference(gate.distanceM, other.distanceM),
+      elapsedSec: difference(gate.elapsedSec, other.elapsedSec),
+      points: other.points - gate.points,
+    }]
+  })
+}
+
 export function compareOperationReplays(baseline: ReplayDebrief, candidate: ReplayDebrief): ReplayComparison {
   return {
     baseline, candidate,
@@ -137,9 +158,11 @@ export function compareOperationReplays(baseline: ReplayDebrief, candidate: Repl
     elapsedSec: candidate.elapsedSec - baseline.elapsedSec,
     stages: baseline.stages.map((stage, index) => {
       const other = candidate.stages[index]!
+      const brief = compareStageBrief(baseline, candidate, stage.id)
       return {
         id: stage.id,
-        brief: compareStageBrief(baseline, candidate, stage.id),
+        brief,
+        gates: brief === 'same' ? compareGateApproaches(stage.gates, other.gates) : [],
         score: difference(stage.score, other.score),
         elapsedSec: difference(stage.elapsedSec, other.elapsedSec),
         scoreBreakdown: scoreBreakdownDifference(stage.scoreBreakdown, other.scoreBreakdown),
@@ -167,6 +190,12 @@ export function signed(value: number, decimals = 0): string {
   return Number(rounded) === 0 ? (0).toFixed(decimals) : `${value > 0 ? '+' : ''}${rounded}`
 }
 
+function formatGateDifference(gate: GateDifference): string {
+  const distance = gate.distanceM === null ? '—' : `${signed(gate.distanceM, 1)} m`
+  const time = gate.elapsedSec === null ? '—' : `${signed(gate.elapsedSec, 3)} s`
+  return `  Gate ${gate.number}: ${distance} closest distance, ${time}, ${signed(gate.points)} points`
+}
+
 export function formatReplayComparison(comparison: ReplayComparison): string {
   const { baseline, candidate } = comparison
   return [
@@ -179,6 +208,7 @@ export function formatReplayComparison(comparison: ReplayComparison): string {
       : [
           `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s${stage.brief === 'same' ? '' : ` · ${stageBriefLabels[stage.brief]}`}`,
           `  ${formatScoreBreakdown(stage.scoreBreakdown, signed)}`,
+          ...stage.gates.map(formatGateDifference),
         ]),
   ].join('\n')
 }
