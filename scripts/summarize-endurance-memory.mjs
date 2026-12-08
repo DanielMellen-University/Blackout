@@ -21,6 +21,7 @@
 // cannot be read or parsed.
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { scheduledMinuteMarks } from './lib/endurance-marks.mjs'
 
 const DECIMAL_MB = 1_000_000
 
@@ -96,21 +97,17 @@ for (const [i, sample] of flight.samples.entries()) {
   }
 }
 
-// One row per whole minute of simulated flight, taking the first sample at
-// or after each minute mark, plus the final sample.
-const marks = []
-for (let minute = 0; minute * 60 <= flight.final.seconds; minute++) {
-  const sample = flight.samples.find((s) => s.seconds >= minute * 60)
-  if (!sample) failValidation(`no sample at or after ${minute * 60}s`)
-  marks.push({ minute, seconds: sample.seconds, heapMB: sample.heapBytes / DECIMAL_MB,
-    geometries: sample.geometries ?? null, textures: sample.textures ?? null,
-    streaming: sample.streaming ?? null })
-}
+// One row per scheduled minute mark of simulated flight, taking the first
+// sample at or after each mark. A trailing sample that is off the schedule
+// (for example a separate final reading at 901 s) is reported as finalSample
+// and does not add a row or a still.
+const { marks: scheduled, missing } = scheduledMinuteMarks(flight.samples, flight.final.seconds)
+if (missing !== null) failValidation(`no sample at or after ${missing}s`)
+const toRow = (minute, sample) => ({ minute, seconds: sample.seconds, heapMB: sample.heapBytes / DECIMAL_MB,
+  geometries: sample.geometries ?? null, textures: sample.textures ?? null, streaming: sample.streaming ?? null })
+const marks = scheduled.map(({ minute, sample }) => toRow(minute, sample))
 const last = flight.samples.at(-1)
-if (marks.at(-1).seconds !== last.seconds) {
-  marks.push({ minute: last.seconds / 60, seconds: last.seconds, heapMB: last.heapBytes / DECIMAL_MB,
-    geometries: last.geometries ?? null, textures: last.textures ?? null, streaming: last.streaming ?? null })
-}
+const finalSample = last.seconds === marks.at(-1).seconds ? null : toRow(last.seconds / 60, last)
 
 // Picture cadence: the runner shoots chase and cockpit at every minute mark.
 if (Array.isArray(flight.pictures)) {
@@ -142,11 +139,12 @@ const summary = {
   samples: flight.samples.length,
   wallSeconds: flight.wallSeconds ?? null,
   minutes: marks,
+  finalSample,
   heap: {
     startMB: heapMB[0],
-    endMB: heapMB.at(-1),
+    endMB: last.heapBytes / DECIMAL_MB,
     peakMB: Math.max(...heapMB),
-    growthMB: heapMB.at(-1) - heapMB[0],
+    growthMB: last.heapBytes / DECIMAL_MB - heapMB[0],
     slopeMBPerMin: leastSquaresSlope(minutes, heapMB),
   },
   note: 'No FPS change is claimed. The real 15-minute Chrome/Intel GPU comparison is a separate pass; see docs/reviews/endurance-11.045/README.md.',
