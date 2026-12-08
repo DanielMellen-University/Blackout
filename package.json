@@ -13,7 +13,7 @@
     "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "node --test scripts/review-frame-metrics.test.mjs scripts/check-version.test.mjs scripts/summarize-endurance-memory.test.mjs && vitest run",
+    "test": "node --test scripts/review-frame-metrics.test.mjs scripts/check-version.test.mjs scripts/summarize-endurance-memory.test.mjs scripts/lib/endurance-marks.test.mjs && vitest run",
     "perf:terrain": "node scripts/profile-terrain.mjs",
     "perf:operation": "node scripts/profile-operation.mjs",
     "verify:operation": "node scripts/verify-operation.mjs"
