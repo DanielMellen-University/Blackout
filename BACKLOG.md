@@ -105,6 +105,17 @@ scoring as the replay verifier.
 
 Done when the Node command inspects one export or compares two, reports stage and gate differences in text, JSON and standalone HTML, and automated fixtures cover valid, corrupt and different-route exports.
 
+## 11. Fix endurance memory summaries for trailing samples and off-minute peaks
+
+Keep screenshot validation tied to scheduled minute marks, even when the
+report includes a separate final sample. Calculate the sampled heap peak
+from all validated samples, not just the rows displayed in the report.
+
+Done when: a synthetic flight with scheduled samples through 900 s,
+32 minute-marker stills, and a separate 901 s sample produces a report;
+a heap spike between minute rows is reported; and malformed screenshot
+cadence still fails in the existing Node test suite.
+
 ## 12. Export gate route preflight reports
 
 Add an offline course-and-seed report for generated missions. Read the
