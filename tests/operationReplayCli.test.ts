@@ -59,6 +59,28 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(result.stderr).toBe('')
   })
 
+  it('emits an inspection as versioned JSON', async () => {
+    const result = await run(['--format=json', fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      schemaVersion: 1,
+      kind: 'inspection',
+      flight: { score: 61472, matches: true, stages: [{ id: 'ingress', score: 17245 }, {}, {}] },
+    })
+  })
+
+  it('emits a comparison as versioned JSON with numeric deltas', async () => {
+    const result = await run(['--format=json', fixturePath, fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      schemaVersion: 1,
+      kind: 'comparison',
+      comparison: { score: 0, elapsedSec: 0, stages: [{ id: 'ingress', score: 0, elapsedSec: 0 }, {}, {}] },
+    })
+  })
+
   it('rejects a file with a modified payload and its original checksum', async () => {
     const path = join(dir, 'tampered-debrief.json')
     writeFileSync(path, JSON.stringify({ ...fixture, seed: 73 }))

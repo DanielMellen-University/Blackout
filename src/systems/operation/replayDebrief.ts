@@ -94,3 +94,17 @@ export function formatReplayComparison(comparison: ReplayComparison): string {
       : `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s`),
   ].join('\n')
 }
+
+export type ReplayDebriefReport =
+  | { schemaVersion: 1; kind: 'inspection'; flight: ReplayDebrief }
+  | { schemaVersion: 1; kind: 'comparison'; comparison: ReplayComparison }
+
+export function createReplayDebriefReport(baseline: ReplayDebrief, candidate?: ReplayDebrief): ReplayDebriefReport {
+  return candidate
+    ? { schemaVersion: 1, kind: 'comparison', comparison: compareOperationReplays(baseline, candidate) }
+    : { schemaVersion: 1, kind: 'inspection', flight: baseline }
+}
+
+export function formatReplayReport(report: ReplayDebriefReport): string {
+  return report.kind === 'comparison' ? formatReplayComparison(report.comparison) : formatReplayDebrief(report.flight)
+}
