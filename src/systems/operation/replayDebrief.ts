@@ -42,3 +42,55 @@ export function formatReplayDebrief(flight: ReplayDebrief): string {
       : `${stage.id}: ${stage.score} points, ${stage.elapsedSec.toFixed(3)} s`),
   ].join('\n')
 }
+
+interface StageDifference {
+  id: DebriefStage['id']
+  score: number | null
+  elapsedSec: number | null
+}
+
+export interface ReplayComparison {
+  baseline: ReplayDebrief
+  candidate: ReplayDebrief
+  score: number
+  elapsedSec: number
+  stages: StageDifference[]
+}
+
+function difference(baseline: number | null, candidate: number | null): number | null {
+  return baseline === null || candidate === null ? null : candidate - baseline
+}
+
+export function compareOperationReplays(baseline: ReplayDebrief, candidate: ReplayDebrief): ReplayComparison {
+  return {
+    baseline, candidate,
+    score: candidate.score - baseline.score,
+    elapsedSec: candidate.elapsedSec - baseline.elapsedSec,
+    stages: baseline.stages.map((stage, index) => {
+      const other = candidate.stages[index]!
+      return {
+        id: stage.id,
+        score: difference(stage.score, other.score),
+        elapsedSec: difference(stage.elapsedSec, other.elapsedSec),
+      }
+    }),
+  }
+}
+
+function signed(value: number, decimals = 0): string {
+  const rounded = value.toFixed(decimals)
+  return Number(rounded) === 0 ? (0).toFixed(decimals) : `${value > 0 ? '+' : ''}${rounded}`
+}
+
+export function formatReplayComparison(comparison: ReplayComparison): string {
+  const { baseline, candidate } = comparison
+  return [
+    'Ridge relay comparison',
+    `Baseline ${JSON.stringify(baseline.source)}: ${baseline.score} points (${baseline.medal}), ${baseline.elapsedSec.toFixed(3)} s`,
+    `Candidate ${JSON.stringify(candidate.source)}: ${candidate.score} points (${candidate.medal}), ${candidate.elapsedSec.toFixed(3)} s`,
+    `Candidate minus baseline: ${signed(comparison.score)} points, ${signed(comparison.elapsedSec, 3)} s`,
+    ...comparison.stages.map(stage => stage.score === null || stage.elapsedSec === null
+      ? `${stage.id}: not reached in both replays`
+      : `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s`),
+  ].join('\n')
+}

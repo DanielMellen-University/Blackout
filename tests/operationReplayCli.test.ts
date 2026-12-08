@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { flyOperation } from '../src/systems/operation/harness'
 import { OPERATION_REPLAY_MAX_BYTES, replayFileTranscript, serializeOperationReplayFile } from '../src/systems/operation/replayFile'
 
 const script = fileURLToPath(new URL('../scripts/verify-operation.mjs', import.meta.url))
@@ -39,6 +40,22 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(result.stdout).toContain('Seed 42 · valley then commit · complete · score verified')
     expect(result.stdout).toContain('Total: 61472 points (gold), 28.850 s')
     expect(result.stdout).toContain('transit: 18737 points,')
+    expect(result.stderr).toBe('')
+  })
+
+  it('compares two checked exports in baseline to candidate order', async () => {
+    const candidate = flyOperation(42, 'ridge', 'conserve')
+    const path = join(dir, 'ridge-conserve.json')
+    const stages = {
+      ingress: candidate.stages[0]!.score,
+      transit: candidate.stages[1]!.score,
+      egress: candidate.stages[2]!.score,
+    }
+    writeFileSync(path, serializeOperationReplayFile(candidate.transcript!, { total: candidate.score, stages }))
+    const result = await run([fixturePath, path], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Candidate minus baseline: -18525 points, +8.883 s')
+    expect(result.stdout).toContain('ingress: 0 points, 0.000 s')
     expect(result.stderr).toBe('')
   })
 
