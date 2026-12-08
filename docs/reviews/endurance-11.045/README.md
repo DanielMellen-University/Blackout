@@ -30,7 +30,12 @@ so this batch adds one script:
   sample within 12 seconds of its mark). It then writes
   `<seed>-memory-summary.json` with one row per minute of simulated flight
   (heap MB, geometries, textures, streaming stats) and heap start, end,
-  peak, growth, and a least-squares slope in MB per minute.
+  peak, growth, and a least-squares slope in MB per minute. Rows are the
+  scheduled minute marks only: a separate trailing sample after the last
+  mark (for example at 901 s) is reported as `finalSample` and sets the end
+  heap, but adds no row or still. The peak is taken from every validated
+  sample, with `peakSeconds` and `peakBetweenMinuteRows`, so a spike between
+  minute rows is reported.
 - `scripts/summarize-endurance-memory.test.mjs` covers the summarizer with
   synthetic flight records: a complete 900-second flight, a short flight
   accepted only with `--min-seconds`, error/wrong-seed/missing-heap/stills
