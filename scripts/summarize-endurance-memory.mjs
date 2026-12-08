@@ -21,7 +21,7 @@
 // cannot be read or parsed.
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { scheduledMinuteMarks } from './lib/endurance-marks.mjs'
+import { peakSample, scheduledMinuteMarks } from './lib/endurance-marks.mjs'
 
 const DECIMAL_MB = 1_000_000
 
@@ -129,6 +129,8 @@ if (Array.isArray(flight.pictures)) {
 }
 
 const heapMB = marks.map((m) => m.heapMB)
+const peak = peakSample(flight.samples)
+const peakMB = peak.heapBytes / DECIMAL_MB
 const minutes = marks.map((m) => m.minute)
 const summary = {
   input: basename(options.input),
@@ -143,7 +145,9 @@ const summary = {
   heap: {
     startMB: heapMB[0],
     endMB: last.heapBytes / DECIMAL_MB,
-    peakMB: Math.max(...heapMB),
+    peakMB,
+    peakSeconds: peak.seconds,
+    peakBetweenMinuteRows: !marks.some((m) => m.seconds === peak.seconds) && peakMB > Math.max(...heapMB),
     growthMB: last.heapBytes / DECIMAL_MB - heapMB[0],
     slopeMBPerMin: leastSquaresSlope(minutes, heapMB),
   },
