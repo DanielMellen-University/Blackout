@@ -99,6 +99,29 @@ test('finalSample is null when the last sample is a scheduled mark', async (t) =
   assert.equal(summary.finalSample, null)
 })
 
+test('reports a heap spike that falls between minute rows as the peak', async (t) => {
+  const flight = makeFlight()
+  const spike = flight.samples.find((s) => s.seconds === 485)
+  spike.heapBytes = 400_000_000
+  const { dir, file } = await writeFlight(t, flight)
+  const result = runSummarize(file)
+  assert.equal(result.status, 0, result.stderr)
+  const summary = JSON.parse(await readFile(join(dir, '1337-memory-summary.json'), 'utf8'))
+  assert.equal(summary.heap.peakMB, 400)
+  assert.equal(summary.heap.peakSeconds, 485)
+  assert.equal(summary.heap.peakBetweenMinuteRows, true)
+  assert.equal(summary.heap.endMB, 190)
+  assert.ok(summary.minutes.every((m) => m.heapMB < 400))
+})
+
+test('a peak on a minute row is not flagged as between rows', async (t) => {
+  const { dir, file } = await writeFlight(t, makeFlight())
+  assert.equal(runSummarize(file).status, 0)
+  const summary = JSON.parse(await readFile(join(dir, '1337-memory-summary.json'), 'utf8'))
+  assert.equal(summary.heap.peakSeconds, 900)
+  assert.equal(summary.heap.peakBetweenMinuteRows, false)
+})
+
 test('accepts a short flight when --min-seconds matches it (smoke baseline)', async (t) => {
   const { dir, file } = await writeFlight(t, makeFlight({ duration: 60, endMB: 106 }))
   const result = runSummarize(file, ['--min-seconds', '60'])
