@@ -3,7 +3,11 @@
 // Input: one per-seed JSON written by scripts/review-endurance.mjs, e.g.
 //   docs/reviews/endurance-11.045/real/1337.json
 // Output: <input-dir>/<seed>-memory-summary.json plus a one-line-per-minute
-// table on stdout. Heap is Chrome's precise performance.memory reading
+// table on stdout. Rows are scheduled minute marks only. A separate trailing
+// sample after the last mark (for example 901 s) is reported as finalSample
+// and sets heap.endMB, but it adds no row and no still. heap.peakMB is the
+// highest reading across every validated sample, with peakSeconds and a
+// peakBetweenMinuteRows flag, so a spike between minute rows is not lost. Heap is Chrome's precise performance.memory reading
 // (usedJSHeapSize), not process memory or VRAM. There is no forced GC and no
 // post-quiescence acceptance here, so the output is a trend record, not a
 // leak verdict: a rising heap over one flight does not prove a leak, and a
