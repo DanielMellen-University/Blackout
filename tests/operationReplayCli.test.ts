@@ -81,6 +81,19 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     })
   })
 
+  it.skipIf(process.platform === 'win32')('renders a standalone comparison and escapes replay names', async () => {
+    const path = join(dir, 'pilot-<test>&.json')
+    writeFileSync(path, fixtureText)
+    const result = await run(['--format=html', path, fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('<!doctype html>')
+    expect(result.stdout).toContain('pilot-&lt;test&gt;&amp;.json')
+    expect(result.stdout).toContain('<th scope="row">transit</th>')
+    expect(result.stdout).toContain('<td>0.000 s</td>')
+    expect(result.stdout).not.toContain('<script')
+  })
+
   it('rejects a file with a modified payload and its original checksum', async () => {
     const path = join(dir, 'tampered-debrief.json')
     writeFileSync(path, JSON.stringify({ ...fixture, seed: 73 }))

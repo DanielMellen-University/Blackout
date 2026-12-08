@@ -77,7 +77,7 @@ export function compareOperationReplays(baseline: ReplayDebrief, candidate: Repl
   }
 }
 
-function signed(value: number, decimals = 0): string {
+export function signed(value: number, decimals = 0): string {
   const rounded = value.toFixed(decimals)
   return Number(rounded) === 0 ? (0).toFixed(decimals) : `${value > 0 ? '+' : ''}${rounded}`
 }

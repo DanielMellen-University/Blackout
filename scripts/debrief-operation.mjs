@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { CommandError, openReplayLoader, readReplay } from './lib/operation-replay-command.mjs'
 
-const usage = 'usage: npm run debrief:operation -- [--format=text|json] <replay> [candidate]'
+const usage = 'usage: npm run debrief:operation -- [--format=text|json|html] <replay> [candidate]'
 
 async function debrief(args) {
   const { values, positionals } = parseArgs({
@@ -13,7 +13,7 @@ async function debrief(args) {
     console.log(`${usage}\nExit codes: 0 verified, 1 score claim mismatch, 2 unreadable or invalid.`)
     return 0
   }
-  if (values.format !== 'text' && values.format !== 'json') {
+  if (values.format !== 'text' && values.format !== 'json' && values.format !== 'html') {
     throw new CommandError(`Invalid format ${JSON.stringify(values.format)}.\n${usage}`)
   }
   if (positionals.length < 1 || positionals.length > 2) throw new CommandError(usage)
@@ -31,7 +31,12 @@ async function debrief(args) {
     })
     const [baseline, candidate] = flights
     const report = createReplayDebriefReport(baseline, candidate)
-    console.log(values.format === 'json' ? JSON.stringify(report, null, 2) : formatReplayReport(report))
+    if (values.format === 'html') {
+      const { formatReplayReportHtml } = await loader.ssrLoadModule('/src/systems/operation/replayDebriefHtml.ts')
+      console.log(formatReplayReportHtml(report))
+    } else {
+      console.log(values.format === 'json' ? JSON.stringify(report, null, 2) : formatReplayReport(report))
+    }
     return flights.every(flight => flight.matches) ? 0 : 1
   } finally {
     await loader.close()
