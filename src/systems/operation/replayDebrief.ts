@@ -64,8 +64,18 @@ export function formatReplayDebrief(flight: ReplayDebrief): string {
   ].join('\n')
 }
 
+type StageBriefMatch = 'same' | 'different-seed' | 'different-route' | 'different-energy'
+
+export const stageBriefLabels: Record<StageBriefMatch, string> = {
+  same: 'Same brief',
+  'different-seed': 'Different seed',
+  'different-route': 'Different route',
+  'different-energy': 'Different energy choice',
+}
+
 interface StageDifference {
   id: DebriefStage['id']
+  brief: StageBriefMatch
   score: number | null
   elapsedSec: number | null
   scoreBreakdown: ScoreBreakdown | null
@@ -83,6 +93,13 @@ function difference(baseline: number | null, candidate: number | null): number |
   return baseline === null || candidate === null ? null : candidate - baseline
 }
 
+function compareStageBrief(baseline: ReplayDebrief, candidate: ReplayDebrief, id: DebriefStage['id']): StageBriefMatch {
+  if (baseline.seed !== candidate.seed) return 'different-seed'
+  if (id === 'transit' && baseline.decisionPath[0] !== candidate.decisionPath[0]) return 'different-route'
+  if (id === 'egress' && baseline.decisionPath[1] !== candidate.decisionPath[1]) return 'different-energy'
+  return 'same'
+}
+
 export function compareOperationReplays(baseline: ReplayDebrief, candidate: ReplayDebrief): ReplayComparison {
   return {
     baseline, candidate,
@@ -92,6 +109,7 @@ export function compareOperationReplays(baseline: ReplayDebrief, candidate: Repl
       const other = candidate.stages[index]!
       return {
         id: stage.id,
+        brief: compareStageBrief(baseline, candidate, stage.id),
         score: difference(stage.score, other.score),
         elapsedSec: difference(stage.elapsedSec, other.elapsedSec),
         scoreBreakdown: scoreBreakdownDifference(stage.scoreBreakdown, other.scoreBreakdown),
@@ -123,13 +141,13 @@ export function formatReplayComparison(comparison: ReplayComparison): string {
   const { baseline, candidate } = comparison
   return [
     'Ridge relay comparison',
-    `Baseline ${JSON.stringify(baseline.source)}: ${baseline.score} points (${baseline.medal}), ${baseline.elapsedSec.toFixed(3)} s`,
-    `Candidate ${JSON.stringify(candidate.source)}: ${candidate.score} points (${candidate.medal}), ${candidate.elapsedSec.toFixed(3)} s`,
+    `Baseline ${JSON.stringify(baseline.source)} · seed ${baseline.seed} · ${baseline.decisionPath.join(' then ')}: ${baseline.score} points (${baseline.medal}), ${baseline.elapsedSec.toFixed(3)} s`,
+    `Candidate ${JSON.stringify(candidate.source)} · seed ${candidate.seed} · ${candidate.decisionPath.join(' then ')}: ${candidate.score} points (${candidate.medal}), ${candidate.elapsedSec.toFixed(3)} s`,
     `Candidate minus baseline: ${signed(comparison.score)} points, ${signed(comparison.elapsedSec, 3)} s`,
     ...comparison.stages.flatMap(stage => stage.score === null || stage.elapsedSec === null || stage.scoreBreakdown === null
       ? [`${stage.id}: not reached in both replays`]
       : [
-          `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s`,
+          `${stage.id}: ${signed(stage.score)} points, ${signed(stage.elapsedSec, 3)} s${stage.brief === 'same' ? '' : ` · ${stageBriefLabels[stage.brief]}`}`,
           `  ${formatScoreBreakdown(stage.scoreBreakdown, signed)}`,
         ]),
   ].join('\n')

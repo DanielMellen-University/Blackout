@@ -56,6 +56,8 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Candidate minus baseline: -18525 points, +8.883 s')
     expect(result.stdout).toContain('ingress: 0 points, 0.000 s')
+    expect(result.stdout).toMatch(/transit: .*Different route/)
+    expect(result.stdout).toMatch(/egress: .*Different energy choice/)
     expect(result.stderr).toBe('')
   })
 
@@ -84,7 +86,7 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
       kind: 'comparison',
       comparison: {
         score: 0, elapsedSec: 0,
-        stages: [{ id: 'ingress', score: 0, elapsedSec: 0, scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 } }, {}, {}],
+        stages: [{ id: 'ingress', brief: 'same', score: 0, elapsedSec: 0, scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 } }, {}, {}],
       },
     })
   })

@@ -1,4 +1,4 @@
-import { signed, type ReplayDebrief, type ReplayDebriefReport } from './replayDebrief'
+import { signed, stageBriefLabels, type ReplayDebrief, type ReplayDebriefReport } from './replayDebrief'
 
 const styles = `
 :root {
@@ -73,11 +73,11 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
     const { baseline, candidate, score, elapsedSec, stages: differences } = report.comparison
     flights = flightCard('Baseline', baseline) + flightCard('Candidate', candidate)
     stages = `<p class="totals">Candidate minus baseline · ${signed(score)} points · ${signed(elapsedSec, 3)} s</p>` + table(
-      ['Stage', 'Baseline points', 'Candidate points', 'Point difference', 'Baseline time', 'Candidate time', 'Time difference'],
+      ['Stage', 'Brief', 'Baseline points', 'Candidate points', 'Point difference', 'Baseline time', 'Candidate time', 'Time difference'],
       differences.map((stage, index) => {
         const first = baseline.stages[index]!
         const second = candidate.stages[index]!
-        return [stage.id, first.score ?? '—', second.score ?? '—', stage.score === null ? '—' : signed(stage.score),
+        return [stage.id, stageBriefLabels[stage.brief], first.score ?? '—', second.score ?? '—', stage.score === null ? '—' : signed(stage.score),
           time(first.elapsedSec), time(second.elapsedSec), stage.elapsedSec === null ? '—' : `${signed(stage.elapsedSec, 3)} s`]
       }),
     )
