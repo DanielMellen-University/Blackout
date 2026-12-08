@@ -27,6 +27,21 @@ describe('Node version notice', () => {
     expect(config).toContain("globalSetup: ['tests/setup/nodeVersion.ts']")
   })
 
+  it('documents the Node 22-only requirement and why in the README', () => {
+    // Backlog item 5, pin route: the token used for API commits has no
+    // workflow scope, so .github/workflows/ci.yml cannot be edited that
+    // way and no Node 24 CI job can be added from here. The pin stands
+    // instead, and CI proves the documentation exists: the README must
+    // name the pinned major, the newer major it warns about, and the
+    // hydrology-hash rounding reason.
+    const pinned = readFileSync(new URL('../.nvmrc', import.meta.url), 'utf8').trim()
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+    expect(readme).toContain(`Node ${pinned}`)
+    expect(readme).toContain('Node 24')
+    expect(readme).toContain('hydrology')
+    expect(readme).toContain('round')
+  })
+
   it('declares the pinned major in package engines', () => {
     const pinned = readFileSync(new URL('../.nvmrc', import.meta.url), 'utf8').trim()
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
