@@ -69,6 +69,36 @@ test('passes a complete 900s seed-1337 flight and reports the heap trend', async
   assert.match(result.stdout, /slope 6\.00 MB\/min/)
 })
 
+// A separate final reading after the last scheduled mark, as the runner can
+// write when the loop ends between 5 s ticks.
+function withTrailingSample(flight, seconds = 901, heapMB = 191) {
+  const last = flight.samples.at(-1)
+  const trailing = { ...last, seconds, heapBytes: Math.round(heapMB * 1_000_000) }
+  flight.samples.push(trailing)
+  flight.final = trailing
+  return flight
+}
+
+test('a separate 901s final sample keeps 16 minute marks and 32 stills', async (t) => {
+  const { dir, file } = await writeFlight(t, withTrailingSample(makeFlight()))
+  const result = runSummarize(file)
+  assert.equal(result.status, 0, result.stderr)
+  const summary = JSON.parse(await readFile(join(dir, '1337-memory-summary.json'), 'utf8'))
+  assert.equal(summary.minutes.length, 16)
+  assert.equal(summary.minutes.at(-1).seconds, 900)
+  assert.equal(summary.finalSample.seconds, 901)
+  assert.equal(summary.finalSample.heapMB, 191)
+  assert.equal(summary.heap.endMB, 191)
+  assert.equal(summary.heap.growthMB, 91)
+})
+
+test('finalSample is null when the last sample is a scheduled mark', async (t) => {
+  const { dir, file } = await writeFlight(t, makeFlight())
+  assert.equal(runSummarize(file).status, 0)
+  const summary = JSON.parse(await readFile(join(dir, '1337-memory-summary.json'), 'utf8'))
+  assert.equal(summary.finalSample, null)
+})
+
 test('accepts a short flight when --min-seconds matches it (smoke baseline)', async (t) => {
   const { dir, file } = await writeFlight(t, makeFlight({ duration: 60, endMB: 106 }))
   const result = runSummarize(file, ['--min-seconds', '60'])
