@@ -97,6 +97,57 @@ Daniel's choices. No implementation is approved.
 Done when: Daniel picks a direction and approves a phase, then that
 phase becomes its own ranked item here.
 
+## 10. Inspect and compare Ridge relay replays offline
+
+Turn existing replay exports into a debrief that shows where two flights
+gained or lost time and points. Use the same checksum validation and
+scoring as the replay verifier.
+
+Done when the Node command inspects one export or compares two, reports stage and gate differences in text, JSON and standalone HTML, and automated fixtures cover valid, corrupt and different-route exports.
+
+## 11. Fix endurance memory summaries for trailing samples and off-minute peaks
+
+Keep screenshot validation tied to scheduled minute marks, even when the
+report includes a separate final sample. Calculate the sampled heap peak
+from all validated samples, not just the rows displayed in the report.
+
+Done when: a synthetic flight with scheduled samples through 900 s,
+32 minute-marker stills, and a separate 901 s sample produces a report;
+a heap spike between minute rows is reported; and malformed screenshot
+cadence still fails in the existing Node test suite.
+
+## 12. Export gate route preflight reports
+
+Add an offline course-and-seed report for generated missions. Read the
+actual route and report the runway or airborne start, gate positions,
+leg lengths, heading changes and terrain clearance.
+
+Done when a command resolves a course and seed, emits a deterministic JSON report, and flags a supplied route that violates the existing gate limits.
+
+## 13. Back up and restore pilot records
+
+Create a versioned export for ordinary mission records, favorites and
+recent courses. Preview and validate the import before storing it, and
+merge repeated records with the same ranking rules as a mission finish.
+
+Done when a backup round-trips through empty storage, older backups preserve better local records, and rejected imports leave the saved data intact.
+
+## 14. Preview the Daily challenge calendar offline
+
+Resolve Daily challenge for a UTC date or bounded date range. Show the
+resolved course, world seed and replay link through the same rotation
+used by the flight plan.
+
+Done when a command lists the exact challenges for a supplied UTC range and fixtures verify leap day, midnight rollover and replay-link resolution.
+
+## 15. Export local waterway connectivity surveys
+
+Produce a bounded survey for a world seed and catchment coordinates.
+List lake outlets, downstream links, terminal basins and road crossings
+from existing generation data so a connection can be traced offline.
+
+Done when a command exports a deterministic survey, labels links that leave the selected bounds, and fixtures cover a lake outlet and a terminal basin.
+
 ## Parked: do not start
 
 - Vegetation (trees, rocks, natural props) is removed and development is
