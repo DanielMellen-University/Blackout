@@ -1,5 +1,6 @@
 import { FlyingScore } from '../FlyingScore'
 import type { EnergyChoice, RouteChoice } from './choices'
+import type { StageGate } from './gates'
 import { measureDiscipline } from './discipline'
 import type { OperationStageId } from './identity'
 import { CORRIDOR_HALF_WIDTH_M, MIN_CLEARANCE_M } from './layout'
@@ -57,17 +58,37 @@ export function flyingScoreFor(samples: readonly FlightSample[], weights: StageS
   return Math.round(bonus.lowScore * weights.low + bonus.terrainScore * weights.terrain + bonus.speedScore * weights.speed)
 }
 
-export function gateScoreFor(spec: StageSpec, samples: readonly FlightSample[]): number {
-  let score = 0
-  for (const gate of spec.gates) {
-    let best = Infinity
-    for (const sample of samples) {
-      if (!isFlightSample(sample)) continue
-      best = Math.min(best, Math.hypot(sample.x - gate.x, sample.y - gate.y, sample.z - gate.z))
+interface GateApproach {
+  distanceM: number
+  sampleTimeSec: number
+  withinCapture: boolean
+  points: number
+}
+
+/** Use the closest recorded sample, matching the operation scorer's gate rule. */
+export function measureGateApproach(gate: StageGate, samples: readonly FlightSample[]): GateApproach | null {
+  let closest: FlightSample | undefined
+  let distanceM = Infinity
+  for (const sample of samples) {
+    if (!isFlightSample(sample)) continue
+    const distance = Math.hypot(sample.x - gate.x, sample.y - gate.y, sample.z - gate.z)
+    if (distance < distanceM) {
+      closest = sample
+      distanceM = distance
     }
-    if (best <= GATE_CAPTURE_M) score += Math.round(400 * (1 - best / GATE_CAPTURE_M))
   }
-  return score
+  if (!closest) return null
+  const withinCapture = distanceM <= GATE_CAPTURE_M
+  return {
+    distanceM,
+    sampleTimeSec: closest.t,
+    withinCapture,
+    points: withinCapture ? Math.round(400 * (1 - distanceM / GATE_CAPTURE_M)) : 0,
+  }
+}
+
+export function gateScoreFor(spec: StageSpec, samples: readonly FlightSample[]): number {
+  return spec.gates.reduce((score, gate) => score + (measureGateApproach(gate, samples)?.points ?? 0), 0)
 }
 
 function emptyResult(id: OperationStageId, reason: StageFailReason): StageResult {

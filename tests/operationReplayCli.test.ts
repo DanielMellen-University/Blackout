@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { flyOperation } from '../src/systems/operation/harness'
 import { OPERATION_REPLAY_MAX_BYTES, replayFileTranscript, serializeOperationReplayFile } from '../src/systems/operation/replayFile'
 
 const script = fileURLToPath(new URL('../scripts/verify-operation.mjs', import.meta.url))
+const debriefScript = fileURLToPath(new URL('../scripts/debrief-operation.mjs', import.meta.url))
 const fixturePath = fileURLToPath(new URL('../docs/reviews/operation-11.040/seed-42-valley-commit.replay.json', import.meta.url))
 const fixtureText = readFileSync(fixturePath, 'utf8')
 const fixture = JSON.parse(fixtureText)
@@ -14,14 +16,14 @@ const dir = mkdtempSync(join(tmpdir(), 'operation-replay-'))
 let invocation = 0
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-function run(args: string[]) {
+function run(args: string[], entrypoint = script) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const stdoutPath = join(dir, `${invocation++}.stdout`)
     const stderrPath = join(dir, `${invocation}.stderr`)
     const stdout = openSync(stdoutPath, 'w')
     const stderr = openSync(stderrPath, 'w')
     // File descriptors also work in runners that cannot capture subprocess pipes.
-    const child = spawn(process.execPath, [script, ...args], { timeout: 25_000, cwd: dir, stdio: ['ignore', stdout, stderr] })
+    const child = spawn(process.execPath, [entrypoint, ...args], { timeout: 25_000, cwd: dir, stdio: ['ignore', stdout, stderr] })
     closeSync(stdout)
     closeSync(stderr)
     child.on('error', reject)
@@ -30,6 +32,104 @@ function run(args: string[]) {
     }))
   })
 }
+
+describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
+  it('reports the recorded flight score and stage times from any working directory', async () => {
+    const result = await run([fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Seed 42 · valley then commit · complete · score verified')
+    expect(result.stdout).toContain('Total: 61472 points (gold), 28.850 s')
+    expect(result.stdout).toContain('transit: 18737 points,')
+    expect(result.stderr).toBe('')
+  })
+
+  it('compares two checked exports in baseline to candidate order', async () => {
+    const candidate = flyOperation(42, 'ridge', 'conserve')
+    const path = join(dir, 'ridge-conserve.json')
+    const stages = {
+      ingress: candidate.stages[0]!.score,
+      transit: candidate.stages[1]!.score,
+      egress: candidate.stages[2]!.score,
+    }
+    writeFileSync(path, serializeOperationReplayFile(candidate.transcript!, { total: candidate.score, stages }))
+    const result = await run([fixturePath, path], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Candidate minus baseline: -18525 points, +8.883 s')
+    expect(result.stdout).toContain('ingress: 0 points, 0.000 s')
+    expect(result.stdout).toMatch(/transit: .*Different route/)
+    expect(result.stdout).toMatch(/egress: .*Different energy choice/)
+    const json = await run(['--format=json', fixturePath, path], debriefScript)
+    const { stages: differences } = JSON.parse(json.stdout).comparison
+    expect(differences[0].gates).toHaveLength(3)
+    expect(differences[1].gates).toEqual([])
+    expect(differences[2].gates).toEqual([])
+    expect(result.stderr).toBe('')
+  })
+
+  it('emits an inspection as versioned JSON', async () => {
+    const result = await run(['--format=json', fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    const report = JSON.parse(result.stdout)
+    expect(report).toMatchObject({
+      schemaVersion: 1,
+      kind: 'inspection',
+      flight: { score: 61472, matches: true, stages: [{ id: 'ingress', score: 17245 }, {}, {}] },
+    })
+    for (const stage of report.flight.stages) {
+      const { time, flying, gates, discipline } = stage.scoreBreakdown
+      expect(time + flying + gates + discipline).toBe(stage.score)
+      expect(stage.gates).toHaveLength(3)
+      expect(stage.gates.reduce((points: number, gate: { points: number }) => points + gate.points, 0)).toBe(gates)
+      expect(stage.gates.every((gate: { elapsedSec: number }) => gate.elapsedSec >= 0 && gate.elapsedSec <= stage.elapsedSec)).toBe(true)
+    }
+  })
+
+  it('emits a comparison as versioned JSON with numeric deltas', async () => {
+    const result = await run(['--format=json', fixturePath, fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      schemaVersion: 1,
+      kind: 'comparison',
+      comparison: {
+        score: 0, elapsedSec: 0,
+        stages: [{
+          id: 'ingress', brief: 'same', score: 0, elapsedSec: 0,
+          scoreBreakdown: { time: 0, flying: 0, gates: 0, discipline: 0 },
+          gates: [
+            { number: 1, distanceM: 0, elapsedSec: 0, points: 0 },
+            { number: 2, distanceM: 0, elapsedSec: 0, points: 0 },
+            { number: 3, distanceM: 0, elapsedSec: 0, points: 0 },
+          ],
+        }, {}, {}],
+      },
+    })
+  })
+
+  it.skipIf(process.platform === 'win32')('renders a standalone comparison and escapes replay names', async () => {
+    const path = join(dir, 'pilot-<test>&.json')
+    writeFileSync(path, fixtureText)
+    const result = await run(['--format=html', path, fixturePath], debriefScript)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('<!doctype html>')
+    expect(result.stdout).toContain('pilot-&lt;test&gt;&amp;.json')
+    expect(result.stdout).toContain('<th scope="row">transit</th>')
+    expect(result.stdout).toContain('<td>0.000 s</td>')
+    expect(result.stdout).toContain('<h2>Gate differences</h2>')
+    expect(result.stdout).not.toContain('<script')
+  })
+
+  it('rejects a file with a modified payload and its original checksum', async () => {
+    const path = join(dir, 'tampered-debrief.json')
+    writeFileSync(path, JSON.stringify({ ...fixture, seed: 73 }))
+    const result = await run([path], debriefScript)
+    expect(result.status).toBe(2)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('integrity-mismatch at $.integrity')
+  })
+})
 
 describe('operation replay CLI', { timeout: 30_000 }, () => {
   it('exits 0 for the sample from any working directory and prints a short summary', async () => {

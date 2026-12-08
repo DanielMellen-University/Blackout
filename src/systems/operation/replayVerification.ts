@@ -3,7 +3,7 @@ import type { EnergyChoice, RouteChoice } from './choices'
 import type { StageGate } from './gates'
 import { OPERATION_STAGES, type OperationStageId } from './identity'
 import { medalForScore, type OperationMedal } from './medal'
-import { buildOperationPlan, stageSpec } from './plan'
+import { buildOperationPlan, stageSpec, type OperationPlan } from './plan'
 import { replayOperation, type OperationTranscript } from './replay'
 import { parseOperationReplayFile, replayFileTranscript, type ReplayFileFailure, type ReplayFlightMode } from './replayFile'
 import { sampleStats } from './samples'
@@ -33,6 +33,10 @@ export interface OperationReplaySummary {
 export function operationReplaySummary(transcript: OperationTranscript): OperationReplaySummary {
   const attempt = replayOperation(transcript).attempt
   const plan = buildOperationPlan(transcript.seed, transcript.route, transcript.energy)
+  return summarizeReplay(transcript, attempt, plan)
+}
+
+function summarizeReplay(transcript: OperationTranscript, attempt: OperationAttempt, plan: OperationPlan): OperationReplaySummary {
   const stages = OPERATION_STAGES.map(id => {
     const spec = stageSpec(plan, id)
     const result = attempt.stages[id]
@@ -67,7 +71,7 @@ export interface ReplayScoreDifference {
   difference: number | null
 }
 
-export type OperationReplayVerification = ReplayFileFailure | {
+interface VerifiedOperationReplay {
   ok: true
   matches: boolean
   stages: ReplayScoreDifference[]
@@ -77,12 +81,24 @@ export type OperationReplayVerification = ReplayFileFailure | {
   summary: OperationReplaySummary
 }
 
+export type OperationReplayVerification = ReplayFileFailure | VerifiedOperationReplay
+
+type OperationReplayAnalysis = ReplayFileFailure | {
+  ok: true
+  attempt: OperationAttempt
+  transcript: OperationTranscript
+  verification: VerifiedOperationReplay
+}
+
 /** Integrity is checked first. A valid checksum can still carry a wrong score claim. */
-export function verifyOperationReplayFile(text: string): OperationReplayVerification {
+export function analyzeOperationReplayFile(text: string): OperationReplayAnalysis {
   const parsed = parseOperationReplayFile(text)
   if (!parsed.ok) return parsed
   const file = parsed.file
-  const summary = operationReplaySummary(replayFileTranscript(file))
+  const transcript = replayFileTranscript(file)
+  const attempt = replayOperation(transcript).attempt
+  const plan = buildOperationPlan(transcript.seed, transcript.route, transcript.energy)
+  const summary = summarizeReplay(transcript, attempt, plan)
   const stages = summary.stages.map(stage => ({
     id: stage.id,
     claimed: file.claimed.stages[stage.id],
@@ -90,7 +106,7 @@ export function verifyOperationReplayFile(text: string): OperationReplayVerifica
     difference: stage.score === null ? null : stage.score - file.claimed.stages[stage.id],
   }))
   const totalDifference = summary.score - file.claimed.total
-  return {
+  const verification: VerifiedOperationReplay = {
     ok: true,
     matches: summary.phase === 'complete' && totalDifference === 0 && stages.every(stage => stage.difference === 0),
     stages,
@@ -99,4 +115,10 @@ export function verifyOperationReplayFile(text: string): OperationReplayVerifica
     ...(file.flightMode ? { flightMode: file.flightMode } : {}),
     summary,
   }
+  return { ok: true, attempt, transcript, verification }
+}
+
+export function verifyOperationReplayFile(text: string): OperationReplayVerification {
+  const analysis = analyzeOperationReplayFile(text)
+  return analysis.ok ? analysis.verification : analysis
 }
