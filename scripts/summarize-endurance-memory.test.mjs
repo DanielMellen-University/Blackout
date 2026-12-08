@@ -122,6 +122,17 @@ test('a peak on a minute row is not flagged as between rows', async (t) => {
   assert.equal(summary.heap.peakBetweenMinuteRows, false)
 })
 
+test('stdout names the peak time, the off-row note and the trailing sample', async (t) => {
+  const flight = withTrailingSample(makeFlight())
+  flight.samples.find((s) => s.seconds === 485).heapBytes = 400_000_000
+  const { file } = await writeFlight(t, flight)
+  const result = runSummarize(file)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /peak 400\.0 MB at 485\.0s/)
+  assert.match(result.stdout, /note: the heap peak at 485\.0s falls between minute rows/)
+  assert.match(result.stdout, /final sample 901\.0s heap 191\.0 MB/)
+})
+
 test('accepts a short flight when --min-seconds matches it (smoke baseline)', async (t) => {
   const { dir, file } = await writeFlight(t, makeFlight({ duration: 60, endMB: 106 }))
   const result = runSummarize(file, ['--min-seconds', '60'])
