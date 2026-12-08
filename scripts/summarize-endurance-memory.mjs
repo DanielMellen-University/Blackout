@@ -157,5 +157,7 @@ await writeFile(options.output, JSON.stringify(summary, null, 2) + '\n')
 for (const mark of marks) {
   console.log(`${String(mark.minute).padStart(2, '0')}m ${mark.seconds.toFixed(1).padStart(7, ' ')}s heap ${mark.heapMB.toFixed(1).padStart(7, ' ')} MB geometries ${mark.geometries ?? '-'} textures ${mark.textures ?? '-'}`)
 }
-console.log(`heap start ${summary.heap.startMB.toFixed(1)} MB, end ${summary.heap.endMB.toFixed(1)} MB, peak ${summary.heap.peakMB.toFixed(1)} MB, growth ${summary.heap.growthMB.toFixed(1)} MB, slope ${summary.heap.slopeMBPerMin.toFixed(2)} MB/min`)
+console.log(`heap start ${summary.heap.startMB.toFixed(1)} MB, end ${summary.heap.endMB.toFixed(1)} MB, peak ${summary.heap.peakMB.toFixed(1)} MB at ${summary.heap.peakSeconds.toFixed(1)}s, growth ${summary.heap.growthMB.toFixed(1)} MB, slope ${summary.heap.slopeMBPerMin.toFixed(2)} MB/min`)
+if (summary.heap.peakBetweenMinuteRows) console.log(`note: the heap peak at ${summary.heap.peakSeconds.toFixed(1)}s falls between minute rows`)
+if (finalSample) console.log(`final sample ${finalSample.seconds.toFixed(1)}s heap ${finalSample.heapMB.toFixed(1)} MB (after the last minute mark)`)
 console.log(`SAVED ${options.output}`)
