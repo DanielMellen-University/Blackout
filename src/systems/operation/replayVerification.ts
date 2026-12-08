@@ -86,6 +86,7 @@ export type OperationReplayVerification = ReplayFileFailure | VerifiedOperationR
 type OperationReplayAnalysis = ReplayFileFailure | {
   ok: true
   attempt: OperationAttempt
+  transcript: OperationTranscript
   verification: VerifiedOperationReplay
 }
 
@@ -114,7 +115,7 @@ export function analyzeOperationReplayFile(text: string): OperationReplayAnalysi
     ...(file.flightMode ? { flightMode: file.flightMode } : {}),
     summary,
   }
-  return { ok: true, attempt, verification }
+  return { ok: true, attempt, transcript, verification }
 }
 
 export function verifyOperationReplayFile(text: string): OperationReplayVerification {

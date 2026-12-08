@@ -94,6 +94,13 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
     return [stage.id, ...[breakdown?.time, breakdown?.flying, breakdown?.gates, breakdown?.discipline]
       .map(score => score === undefined ? '—' : scoreFormat(score))]
   }))
+  const gates = comparing ? '' : `<section class="stage-report"><h2>Gate approaches</h2>${table(
+    ['Gate', 'Closest distance', 'Stage time', 'Radius', 'Points'],
+    report.flight.stages.flatMap(stage => stage.gates.map(gate => [
+      `${stage.id} ${gate.number}`, gate.distanceM === null ? '—' : `${gate.distanceM.toFixed(1)} m`,
+      time(gate.elapsedSec), gate.withinCapture ? 'Within' : 'Outside', gate.points,
+    ])),
+  )}</section>`
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -107,6 +114,7 @@ export function formatReplayReportHtml(report: ReplayDebriefReport): string {
 <section aria-label="Replays" class="flights">${flights}</section>
 <section class="stage-report"><h2>Stage results</h2>${stages}</section>
 <section class="stage-report"><h2>${comparing ? 'Point differences by scoring component' : 'Points by scoring component'}</h2>${components}</section>
+${gates}
 </main></body>
 </html>`
 }

@@ -1,5 +1,6 @@
 import type { ReplayFileFailure } from './replayFile'
 import { analyzeOperationReplayFile, type OperationReplaySummary, type ReplayStageSummary } from './replayVerification'
+import { measureGateApproach } from './score'
 
 interface ScoreBreakdown {
   time: number
@@ -8,9 +9,18 @@ interface ScoreBreakdown {
   discipline: number
 }
 
+interface DebriefGate {
+  number: number
+  distanceM: number | null
+  elapsedSec: number | null
+  withinCapture: boolean
+  points: number
+}
+
 interface DebriefStage extends Pick<ReplayStageSummary, 'id' | 'score'> {
   elapsedSec: number | null
   scoreBreakdown: ScoreBreakdown | null
+  gates: DebriefGate[]
 }
 
 export interface ReplayDebrief extends Pick<OperationReplaySummary, 'seed' | 'decisionPath' | 'score' | 'medal' | 'phase'> {
@@ -23,14 +33,27 @@ export interface ReplayDebrief extends Pick<OperationReplaySummary, 'seed' | 'de
 export function inspectOperationReplay(source: string, text: string): ReplayFileFailure | { ok: true; flight: ReplayDebrief } {
   const analysis = analyzeOperationReplayFile(text)
   if (!analysis.ok) return analysis
-  const { attempt, verification } = analysis
+  const { attempt, transcript, verification } = analysis
   const { seed, decisionPath, score, medal, phase, stages } = verification.summary
   const flightStages = stages.map(stage => {
     const result = attempt.stages[stage.id]
+    const samples = transcript.samples[stage.id]
+    const startSec = samples[0]!.t
+    const gates = result ? stage.gates.map((gate, index) => {
+      const approach = measureGateApproach(gate, samples)
+      return {
+        number: index + 1,
+        distanceM: approach?.distanceM ?? null,
+        elapsedSec: approach ? approach.sampleTimeSec - startSec : null,
+        withinCapture: approach?.withinCapture ?? false,
+        points: result.passed ? approach?.points ?? 0 : 0,
+      }
+    }) : []
     return {
       id: stage.id,
       score: stage.score,
       elapsedSec: result?.elapsedSec ?? null,
+      gates,
       scoreBreakdown: result ? {
         time: result.timeScore,
         flying: result.flyingScore,
@@ -60,8 +83,15 @@ export function formatReplayDebrief(flight: ReplayDebrief): string {
       : [
           `${stage.id}: ${stage.score} points, ${stage.elapsedSec.toFixed(3)} s`,
           `  ${formatScoreBreakdown(stage.scoreBreakdown, String)}`,
+          ...stage.gates.map(formatDebriefGate),
         ]),
   ].join('\n')
+}
+
+function formatDebriefGate(gate: DebriefGate): string {
+  if (gate.distanceM === null || gate.elapsedSec === null) return `  Gate ${gate.number}: no measurable approach`
+  const proximity = gate.withinCapture ? 'within scoring radius' : 'outside scoring radius'
+  return `  Gate ${gate.number}: ${gate.distanceM.toFixed(1)} m at ${gate.elapsedSec.toFixed(3)} s, ${gate.points} points (${proximity})`
 }
 
 type StageBriefMatch = 'same' | 'different-seed' | 'different-route' | 'different-energy'

@@ -74,6 +74,9 @@ describe('operation replay debrief CLI', { timeout: 30_000 }, () => {
     for (const stage of report.flight.stages) {
       const { time, flying, gates, discipline } = stage.scoreBreakdown
       expect(time + flying + gates + discipline).toBe(stage.score)
+      expect(stage.gates).toHaveLength(3)
+      expect(stage.gates.reduce((points: number, gate: { points: number }) => points + gate.points, 0)).toBe(gates)
+      expect(stage.gates.every((gate: { elapsedSec: number }) => gate.elapsedSec >= 0 && gate.elapsedSec <= stage.elapsedSec)).toBe(true)
     }
   })
 
