@@ -638,7 +638,7 @@ export function repairCourseHistory(
   }
 }
 
-function parseCourseHistory(raw: string): ParsedCourseHistory | null {
+export function parseCourseHistory(raw: string): ParsedCourseHistory | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -813,7 +813,7 @@ function parseCourseHistory(raw: string): ParsedCourseHistory | null {
   }
 }
 
-function serializeCourseHistory(history: CourseHistory): string {
+export function serializeCourseHistory(history: CourseHistory): string {
   const record: Record<string, number | string> = {
     completionCount: Math.min(MAX_COMPLETION_COUNT, Math.max(0, Math.floor(history.completionCount))),
   }
