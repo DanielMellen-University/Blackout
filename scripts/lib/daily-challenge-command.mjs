@@ -59,7 +59,74 @@ export function dailyChallengeToday() {
   return new Date().toISOString().slice(0, 10)
 }
 
-function parseDailyChallengeBaseUrl(value) {
+function loadDailyChallengeModules(loader) {
+  return Promise.all([
+    loader.ssrLoadModule('/src/systems/CourseLibrary.ts'),
+    loader.ssrLoadModule('/src/core/WorldSeed.ts'),
+  ])
+}
+
+/**
+ * Resolve one UTC day through the same rotation the flight plan uses:
+ * resolveCourseDefinition on daily-ops at noon UTC, and the replay link
+ * through worldSeedReplayUrl. The link is verified by parsing it back:
+ * its day param must round-trip to this date and its seed param must
+ * match the resolved seed, or the day fails instead of printing a
+ * link that would launch a different challenge.
+ */
+function resolveDailyChallengeDay(library, worldSeed, date, baseUrl) {
+  const timestamp = library.dailyOpsTimestampForDayKey(date)
+  if (timestamp === null) {
+    throw new CommandError(`Cannot resolve Daily challenge for ${date}: not a valid UTC day.`)
+  }
+  const resolved = library.resolveCourseDefinition(library.courseDefinitionForId('daily-ops'), timestamp)
+  if (resolved.seed === null || resolved.profile === null) {
+    throw new CommandError(`Cannot resolve Daily challenge for ${date}: no seed or profile.`)
+  }
+  const replayLink = worldSeed.worldSeedReplayUrl(baseUrl, resolved.seed, 'daily-ops', date)
+  if (replayLink === null) {
+    throw new CommandError(`Cannot build a replay link for ${date}.`)
+  }
+  let replayDay = null
+  let replaySeed = null
+  try {
+    const params = new URL(replayLink).searchParams
+    const dayTimestamp = library.dailyOpsTimestampForDayKey(params.get('day'))
+    replayDay = dayTimestamp === null ? null : library.dailyOpsDayKey(dayTimestamp)
+    replaySeed = Number(params.get('seed'))
+  } catch {
+    throw new CommandError(`Cannot verify the replay link for ${date}.`)
+  }
+  if (replayDay !== date || replaySeed !== resolved.seed) {
+    throw new CommandError(`Replay link for ${date} resolves to ${replayDay ?? 'nothing'} / seed ${replaySeed}, not this challenge.`)
+  }
+  return {
+    date,
+    course: 'daily-ops',
+    label: 'Daily challenge',
+    seed: resolved.seed,
+    profile: resolved.profile,
+    weather: resolved.weather ?? null,
+    timeOfDay: resolved.timeOfDay ?? null,
+    runId: library.courseRunId(library.courseDefinitionForId('daily-ops'), timestamp),
+    replayLink,
+    replayDay,
+    replaySeed,
+  }
+}
+
+export async function resolveDailyChallengeDays(loader, dates, baseUrl) {
+  const [library, worldSeed] = await loadDailyChallengeModules(loader)
+  const days = dates.map(date => resolveDailyChallengeDay(library, worldSeed, date, baseUrl))
+  return {
+    course: 'daily-ops',
+    label: 'Daily challenge',
+    from: dates[0],
+    to: dates[dates.length - 1],
+    days,
+  }
+}
+
   if (value === undefined) return DAILY_CHALLENGE_DEFAULT_BASE_URL
   let url
   try {
