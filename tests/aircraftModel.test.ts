@@ -15,6 +15,7 @@ import {
   controlSurfaceTargets,
   controlSurfaceTargetsInto,
 } from '../src/aircraft/Aircraft'
+import { InputManager } from '../src/core/InputManager'
 import {
   contactSweepBroadphaseTravel,
   contactSweepDistance,
@@ -696,6 +697,39 @@ describe('rebuilt aircraft', () => {
 
     expect(forward(-1)).toBeLessThan(0)
     expect(forward(1)).toBeGreaterThan(0)
+  })
+
+  it('turns the nose toward screen left on A and screen right on D (rear chase view)', () => {
+    setContactHeightSampler(() => 0)
+    // With the nose at +Z, port is +X, and the rear chase camera projects +X to screen left.
+    type KeyListener = (event: { code: string; preventDefault(): void }) => void
+    const listeners = new Map<string, KeyListener>()
+    const target = {
+      addEventListener(type: string, listener: KeyListener): void {
+        listeners.set(type, listener)
+      },
+      removeEventListener(type: string): void {
+        listeners.delete(type)
+      },
+    } as unknown as Window
+    const input = new InputManager(target)
+    const noseX = (code: string): number => {
+      listeners.get('keydown')?.({ code, preventDefault() {} })
+      const yaw = input.sampleWithDt(1 / 60).yaw
+      listeners.get('keyup')?.({ code, preventDefault() {} })
+      const aircraft = new Aircraft()
+      aircraft.position.set(0, 1000, 0)
+      aircraft.velocity.set(0, 0, 150)
+      aircraft.controls.yaw = yaw
+      for (let i = 0; i < 60; i++) aircraft.step(1 / 60)
+      return new Vector3(0, 0, 1).applyQuaternion(aircraft.orientation).x
+    }
+    try {
+      expect(noseX('KeyA')).toBeGreaterThan(0)
+      expect(noseX('KeyD')).toBeLessThan(0)
+    } finally {
+      input.dispose()
+    }
   })
 
   it('gently trims pitch and bank only when stability assist is enabled', () => {
