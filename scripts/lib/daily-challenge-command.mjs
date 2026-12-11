@@ -127,6 +127,7 @@ export async function resolveDailyChallengeDays(loader, dates, baseUrl) {
   }
 }
 
+function parseDailyChallengeBaseUrl(value) {
   if (value === undefined) return DAILY_CHALLENGE_DEFAULT_BASE_URL
   let url
   try {
