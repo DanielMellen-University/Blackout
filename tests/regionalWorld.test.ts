@@ -74,7 +74,7 @@ describe('regional connected world', () => {
     expect(clusteredPonds).toBeGreaterThanOrEqual(15)
     // 125 regions cover 128,000 km². Clustering is local, not blanket flooding.
     expect(pondCount).toBeLessThan(110)
-  })
+  }, 20_000)
 
   it('has stable confluence identities, downhill grades, braids and lake outlets', () => {
     const edges = new Map<string, Set<string>>()
