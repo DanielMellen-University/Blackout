@@ -58,3 +58,60 @@ export function dailyChallengeDates(from, to) {
 export function dailyChallengeToday() {
   return new Date().toISOString().slice(0, 10)
 }
+
+function parseDailyChallengeBaseUrl(value) {
+  if (value === undefined) return DAILY_CHALLENGE_DEFAULT_BASE_URL
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    throw new CommandError(`Invalid --base-url ${JSON.stringify(value)}: not a URL.\n${DAILY_CHALLENGE_USAGE}`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new CommandError(`Invalid --base-url ${JSON.stringify(value)}: expected http or https.\n${DAILY_CHALLENGE_USAGE}`)
+  }
+  return value
+}
+
+/**
+ * One day (--date), one bounded range (--from/--to), or today by default.
+ * --date and --from/--to do not mix; --from without --to (and vice versa)
+ * is a usage error, not a silent default.
+ */
+export function parseDailyChallengeArgs(args) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      date: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      format: { type: 'string', default: 'text' },
+      'base-url': { type: 'string' },
+      help: { type: 'boolean' },
+    },
+    allowPositionals: true,
+  })
+  if (values.help) return { help: true }
+  if (values.format !== 'text' && values.format !== 'json') {
+    throw new CommandError(`Invalid --format ${JSON.stringify(values.format)}. Expected text or json.\n${DAILY_CHALLENGE_USAGE}`)
+  }
+  const baseUrl = parseDailyChallengeBaseUrl(values['base-url'])
+  if (values.date !== undefined) {
+    if (values.from !== undefined || values.to !== undefined) {
+      throw new CommandError(`--date does not combine with --from/--to.\n${DAILY_CHALLENGE_USAGE}`)
+    }
+    const date = parseDailyChallengeDate(values.date)
+    return { from: date, to: date, format: values.format, baseUrl }
+  }
+  if ((values.from === undefined) !== (values.to === undefined)) {
+    throw new CommandError(`--from and --to must be given together.\n${DAILY_CHALLENGE_USAGE}`)
+  }
+  if (values.from === undefined) {
+    const today = dailyChallengeToday()
+    return { from: today, to: today, format: values.format, baseUrl }
+  }
+  const from = parseDailyChallengeDate(values.from)
+  const to = parseDailyChallengeDate(values.to)
+  return { from, to, format: values.format, baseUrl }
+}
+
