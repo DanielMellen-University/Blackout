@@ -127,6 +127,35 @@ export async function resolveDailyChallengeDays(loader, dates, baseUrl) {
   }
 }
 
+export function formatDailyChallengeReport(report, format) {
+  if (format === 'json') return `${JSON.stringify(report, null, 2)}\n`
+  const count = report.days.length
+  const lines = [`Daily challenge ${report.from} to ${report.to} (${count} day${count === 1 ? '' : 's'}):`]
+  for (const day of report.days) {
+    const time = day.timeOfDay === null ? '' : ` timeOfDay ${day.timeOfDay}`
+    lines.push(`${day.date} | Daily challenge | seed ${day.seed} | profile ${day.profile} | weather ${day.weather ?? 'none'}${time} | run ${day.runId}`)
+    lines.push(`  replay ${day.replayLink}`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
+export async function runDailyChallengeCommand(args) {
+  const parsed = parseDailyChallengeArgs(args)
+  if (parsed.help) {
+    console.log(DAILY_CHALLENGE_USAGE)
+    return 0
+  }
+  const dates = dailyChallengeDates(parsed.from, parsed.to)
+  const loader = await openReplayLoader()
+  try {
+    const report = await resolveDailyChallengeDays(loader, dates, parsed.baseUrl)
+    process.stdout.write(formatDailyChallengeReport(report, parsed.format))
+    return 0
+  } finally {
+    await loader.close()
+  }
+}
+
 function parseDailyChallengeBaseUrl(value) {
   if (value === undefined) return DAILY_CHALLENGE_DEFAULT_BASE_URL
   let url
