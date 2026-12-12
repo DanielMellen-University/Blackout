@@ -1,10 +1,15 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { summarizeFlightFrames } from './lib/review-frame-metrics.mjs'
+import { expectedAirborneGates, passesAirborneFinish } from './lib/airborne-finish.mjs'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/tmp/blackout-b19-tools/node_modules/playwright/index.mjs')
 const theme = process.env.REVIEW_COURSE || 'training-orbit'
 const seeds = (process.env.REVIEW_SEEDS || '42').split(',')
 const part = process.env.REVIEW_PART || 'a'
+// REVIEW_PART=airborne REVIEW_COURSE=waterway-run REVIEW_SEEDS=1337 REVIEW_EXPECTED_GATES=12
+const airborne = part === 'airborne'
+const expectedGates = airborne ? expectedAirborneGates(process.env.REVIEW_EXPECTED_GATES) : undefined
+if (airborne && process.env.REVIEW_SMOKE === '1') throw Error('Airborne acceptance requires a full flight')
 const capture = process.env.REVIEW_CAPTURE === '1'
 const profile = process.env.REVIEW_PROFILE === '1'
 const wallLimitSeconds = Number(process.env.REVIEW_WALL_SECONDS || 600)
@@ -19,7 +24,7 @@ try {
  await browserCdp.detach()
  for (const seed of seeds) {
   const dir = `docs/reviews/generator/${part}/${theme}-${seed}`
-  if (process.env.REVIEW_RESUME === '1') {
+  if (!airborne && process.env.REVIEW_RESUME === '1') {
    try {
     const prior=JSON.parse(await readFile(`${dir}/run.json`,'utf8'))
     const current=JSON.parse(await readFile('docs/reviews/generator/hooks-build/browser-build.json','utf8'))
@@ -130,7 +135,6 @@ try {
   final.recordRetention=await page.evaluate(()=>JSON.parse(localStorage.getItem('blackout.seededRandomRecords.r32')||'[]'))
   const {frameTimes,captureWindows,heapMB}=await page.evaluate(()=>({frameTimes:window.__reviewFrameTimes,captureWindows:window.__reviewCaptures,heapMB:performance.memory?.usedJSHeapSize/1048576}))
   const metrics={...summarizeFlightFrames(frameTimes),heapMB}
-  const timingEligible=!capture&&!profile&&!smoke
   if(capture){await captureStill('final.jpg');pictures.push('final.jpg')}
   if(cdp){
    const complete=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve))
@@ -140,9 +144,12 @@ try {
    await writeFile(`${dir}/trace.json.gz`,gzipSync(trace))
   }
   const refillPass=final.nitroRefills.length >= (smoke ? 1 : final.total) && final.nitroRefills.every(r=>Math.abs(r.after.fraction-Math.min(1,r.before.fraction+1.25/final.total))<1e-6)
-  const pass=refillPass&&errors.length===0&&final.course===theme&&(part==='a'||final.seed===Number(seed))&&(smoke?(shot||(!capture&&final.next>=1)):final.status==='landed'&&final.phase==='complete'&&final.next===final.total&&final.resultsOpen)
-  await writeFile(`${dir}/run.json`,JSON.stringify({theme,seed,part,smoke,capture,profile,wallLimitSeconds,wallSeconds:(Date.now()-started)/1000,frameTimes,captureWindows,captureFences,timingEligible,timingStart,browserInfo,pass,errors,knownFallback,pictures,metrics,build,final,samples},null,2)+'\n')
-  console.log('RESULT',JSON.stringify({theme,seed,part,smoke,timingEligible,pass,metrics}))
+  const pass = refillPass && errors.length === 0 && (airborne
+    ? passesAirborneFinish(final, { course: theme, seed: Number(seed), gates: expectedGates })
+    : final.course===theme&&(part==='a'||final.seed===Number(seed))&&(smoke?(shot||(!capture&&final.next>=1)):final.status==='landed'&&final.phase==='complete'&&final.next===final.total&&final.resultsOpen))
+  const timingEligible = !capture && !profile && !smoke && (!airborne || pass)
+  await writeFile(`${dir}/run.json`,JSON.stringify({theme,seed,part,expectedGates,smoke,capture,profile,wallLimitSeconds,wallSeconds:(Date.now()-started)/1000,frameTimes,captureWindows,captureFences,timingEligible,timingStart,browserInfo,pass,errors,knownFallback,pictures,metrics,build,final,samples},null,2)+'\n')
+  console.log('RESULT',JSON.stringify({theme,seed,part,expectedGates,smoke,timingEligible,pass,metrics}))
   await context.close()
   if(!pass)throw Error(`Failed ${theme} ${seed}`)
  }
