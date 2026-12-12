@@ -42,17 +42,20 @@ export function *fitRoadTerrainSteps(positions: number[], offsets: number[], ind
   // Open addressing stores vertex indices rather than allocating coordinate
   // strings and Map entries for every emitted corner. Compare the exact same
   // Float32 X/Z/offset identity used by the renderer and the previous weld.
-  let table = new Uint32Array(2 ** Math.ceil(Math.log2(Math.max(16, offsets.length * 2)))), used = 0
+  let table = new Uint32Array(2 ** Math.ceil(Math.log2(Math.max(64, offsets.length * 2)))), used = 0
   const floats = new Float32Array(3), bits = new Uint32Array(floats.buffer)
   const hash = (x: number, z: number, offset: number): number => {
     floats[0] = Math.fround(x) || 0; floats[1] = Math.fround(z) || 0; floats[2] = Math.fround(offset) || 0
     return (Math.imul(bits[0]! ^ (bits[0]! >>> 16), 0x45d9f3b) ^
       Math.imul(bits[1]! ^ (bits[1]! >>> 16), 0x119de1f3) ^ bits[2]!) >>> 0
   }
-  const grow = () => {
+  function *grow(): Generator<void> {
     const old = table
     table = new Uint32Array(old.length * 2)
-    for (const entry of old) if (entry) {
+    for (let slotIndex = 0; slotIndex < old.length; slotIndex++) {
+      if (slotIndex > 0 && slotIndex % 4096 === 0) yield
+      const entry = old[slotIndex]!
+      if (!entry) continue
       const i = entry - 1
       let slot = hash(positions[i * 3]!, positions[i * 3 + 2]!, offsets[i]!) & (table.length - 1)
       while (table[slot]) slot = (slot + 1) & (table.length - 1)
@@ -80,7 +83,6 @@ export function *fitRoadTerrainSteps(positions: number[], offsets: number[], ind
     table[slot] = i + 1
   }
   const add = (v: Vertex): number => {
-    if ((used + 1) * 2 >= table.length) grow()
     const slot = slotFor(v), found = table[slot]!
     if (found) return found - 1
     const index = offsets.length
@@ -157,6 +159,10 @@ export function *fitRoadTerrainSteps(positions: number[], offsets: number[], ind
       clip(second, first, 2, top)
       clip(first, second, 3, top + cell)
       if (second.count < 3) continue
+      // Grow between cells so the assembly scheduler can interrupt rehashing.
+      // At most two ten-point polygons follow, well within the 32 free slots
+      // guaranteed by the minimum table size and half-full threshold.
+      if ((used + 1) * 2 >= table.length) yield* grow()
       const diagonal = left + top + cell
       // A vertical edge can lie exactly on the diagonal. Emit that face once.
       let onDiagonal = true
