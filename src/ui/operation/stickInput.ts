@@ -107,7 +107,7 @@ export class OperationStickInput {
     return {
       pitch: mergeAxis(this.axis('KeyW', 'KeyS'), gamepadPitch),
       roll: mergeAxis(this.axis('KeyD', 'KeyA'), gamepadRoll),
-      yaw: mergeAxis(this.axis('KeyE', 'KeyQ'), gamepadYaw),
+      yaw: mergeAxis(this.axis('KeyQ', 'KeyE'), gamepadYaw),
       throttle: this.throttle,
       boost: this.keys.has('Space') || buttons[0]?.pressed === true,
       airbrake: this.keys.has('KeyB') || buttons[4]?.pressed === true,

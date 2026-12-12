@@ -26,13 +26,13 @@ export type CameraSensitivity = 'low' | 'normal' | 'high'
 export type CameraSpeedFraming = 'subtle' | 'standard' | 'wide'
 export type HudDisplay = 'full' | 'minimal'
 
-export const KEYBOARD_YAW_STORAGE_KEY = 'blackout.keyboardYaw'
-/** Arcade default yaw: A turns right, D turns left. Pilots can invert it in Controls. */
-export const DEFAULT_KEYBOARD_YAW: KeyboardYawPreference = 'a-right'
+export const KEYBOARD_YAW_STORAGE_KEY = 'blackout.keyboardYaw.v3'
+/** Default yaw: A turns left (+1), D turns right (-1). */
+export const DEFAULT_KEYBOARD_YAW: KeyboardYawPreference = 'a-left'
 export const KEYBOARD_SCHEME_STORAGE_KEY = 'blackout.keyboardScheme'
 /** Preserve the shipped A/D yaw, Q/E roll layout. */
 export const DEFAULT_KEYBOARD_SCHEME: KeyboardControlScheme = 'arcade'
-export const KEYBOARD_ROLL_STORAGE_KEY = 'blackout.keyboardRoll'
+export const KEYBOARD_ROLL_STORAGE_KEY = 'blackout.keyboardRoll.v3'
 export const DEFAULT_KEYBOARD_ROLL: KeyboardRollPreference = 'q-left'
 export const KEYBOARD_PITCH_STORAGE_KEY = 'blackout.keyboardPitch'
 export const DEFAULT_KEYBOARD_PITCH: KeyboardPitchPreference = 'w-up'
@@ -127,21 +127,16 @@ export function normalizeKeyboardYawPreference(
   value: unknown,
   fallback: KeyboardYawPreference = DEFAULT_KEYBOARD_YAW,
 ): KeyboardYawPreference {
-  if (value === 'a-right' || value === 'a-left') return value
-  return fallback === 'a-left' ? 'a-left' : DEFAULT_KEYBOARD_YAW
+  if (value === 'a-left' || value === 'a-right') return value
+  return fallback === 'a-right' ? 'a-right' : DEFAULT_KEYBOARD_YAW
 }
 
-// Older builds persisted direction even on first launch, including reversed
-// mappings. Only honor right-first controls explicitly saved after the fix.
 export function readKeyboardYawPreference(
   storage: Pick<Storage, 'getItem'> | null | undefined,
   fallback: KeyboardYawPreference = DEFAULT_KEYBOARD_YAW,
 ): KeyboardYawPreference {
   try {
-    const saved = storage?.getItem(KEYBOARD_YAW_STORAGE_KEY)
-    if (saved === 'v2:a-right') return 'a-right'
-    if (saved === 'a-right') return 'a-left'
-    return normalizeKeyboardYawPreference(saved, fallback)
+    return normalizeKeyboardYawPreference(storage?.getItem(KEYBOARD_YAW_STORAGE_KEY), fallback)
   } catch {
     return normalizeKeyboardYawPreference(undefined, fallback)
   }
@@ -152,10 +147,7 @@ export function writeKeyboardYawPreference(
   preference: KeyboardYawPreference,
 ): void {
   try {
-    storage?.setItem(
-      KEYBOARD_YAW_STORAGE_KEY,
-      normalizeKeyboardYawPreference(preference) === 'a-right' ? 'v2:a-right' : 'a-left',
-    )
+    storage?.setItem(KEYBOARD_YAW_STORAGE_KEY, normalizeKeyboardYawPreference(preference))
   } catch {
     /* Storage is optional. */
   }
@@ -171,7 +163,7 @@ export function normalizeKeyboardRollPreference(
   value: unknown,
   fallback: KeyboardRollPreference = DEFAULT_KEYBOARD_ROLL,
 ): KeyboardRollPreference {
-  if (value === 'q-right' || value === 'q-left') return value
+  if (value === 'q-left' || value === 'q-right') return value
   return fallback === 'q-right' ? 'q-right' : DEFAULT_KEYBOARD_ROLL
 }
 
@@ -180,10 +172,7 @@ export function readKeyboardRollPreference(
   fallback: KeyboardRollPreference = DEFAULT_KEYBOARD_ROLL,
 ): KeyboardRollPreference {
   try {
-    const saved = storage?.getItem(KEYBOARD_ROLL_STORAGE_KEY)
-    if (saved === 'v2:q-right') return 'q-right'
-    if (saved === 'q-right') return 'q-left'
-    return normalizeKeyboardRollPreference(saved, fallback)
+    return normalizeKeyboardRollPreference(storage?.getItem(KEYBOARD_ROLL_STORAGE_KEY), fallback)
   } catch {
     return normalizeKeyboardRollPreference(undefined, fallback)
   }
@@ -194,10 +183,7 @@ export function writeKeyboardRollPreference(
   preference: KeyboardRollPreference,
 ): void {
   try {
-    storage?.setItem(
-      KEYBOARD_ROLL_STORAGE_KEY,
-      normalizeKeyboardRollPreference(preference) === 'q-right' ? 'v2:q-right' : 'q-left',
-    )
+    storage?.setItem(KEYBOARD_ROLL_STORAGE_KEY, normalizeKeyboardRollPreference(preference))
   } catch {
     /* Storage is optional. */
   }
