@@ -77,6 +77,8 @@ export interface ChallengeResult {
   /** Best score that existed before this sortie was committed. */
   previousBestScore?: number
   isNewBest: boolean
+  /** Only a successful score write permits replacing its splits and ghost. */
+  bestScoreSaved?: boolean
   /** Gate split trace for this run, captured only when a gate is cleared. */
   gateSplits?: number[]
   /** Persisted best-run gate split trace, if this course has one. */
@@ -1492,8 +1494,8 @@ export class ChallengeRun {
     }
     const newBadges = earnedBadges.filter((badge) => !priorBadges.includes(badge))
     writeMasteryBadges(this.storage, this.courseId, allBadges)
-    if (isNewBest) {
-      this.writeBest(totalScore)
+    const bestScoreSaved = isNewBest && this.writeBest(totalScore)
+    if (bestScoreSaved) {
       this.writeBestTrace()
       this.bestGateSplits = this.gateSplits.slice()
     }
@@ -1525,6 +1527,7 @@ export class ChallengeRun {
       bestScore,
       previousBestScore: previousBest,
       isNewBest,
+      bestScoreSaved,
       gateSplits: this.gateSplits.slice(),
       bestGateSplits: comparisonBestSplits,
       paceDeltaSec,
@@ -1759,14 +1762,17 @@ export class ChallengeRun {
     }
   }
 
-  private writeBest(score: number): void {
+  private writeBest(score: number): boolean {
+    if (!this.storage) return false
     try {
-      this.storage?.setItem(
+      this.storage.setItem(
         courseBestScoreStorageKey(this.courseId),
         String(Math.min(MAX_BEST_SCORE, Math.max(0, Math.floor(score)))),
       )
+      return true
     } catch {
       // Private browsing/storage denial should never block a completed run.
+      return false
     }
   }
 
