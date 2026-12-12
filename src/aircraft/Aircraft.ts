@@ -1,6 +1,7 @@
 import {
   Box3,
   Group,
+  LoaderUtils,
   MathUtils,
   Mesh,
   MeshPhysicalMaterial,
@@ -251,11 +252,18 @@ export class Aircraft {
     const loadToken = ++this.modelLoadToken
     let loadedModel: Object3D | null = null
     try {
-      // Keep the optional asset pipeline out of the initial game bundle. The
-      // procedural F-35 is already playable, so only fetch the GLB loader when
-      // a model replacement is actually requested.
+      // SPA hosts can serve index.html with status 200 for a missing model.
+      // Check the same response we will parse, without a second asset request.
+      const response = await fetch(url)
+      if (!response.ok || response.headers.get('content-type')?.toLowerCase().startsWith('text/html')) return false
+      const data = await response.arrayBuffer()
+      if (this.disposed || loadToken !== this.modelLoadToken) return false
+
+      // Permit both binary GLB and JSON glTF even on generic static hosts.
+      const binary = data.byteLength >= 12 && new DataView(data).getUint32(0) === 0x676c5446 // glTF
+      if (!binary && !new TextDecoder().decode(data).trimStart().startsWith('{')) return false
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
-      const gltf = await new GLTFLoader().loadAsync(url)
+      const gltf = await new GLTFLoader().parseAsync(data, LoaderUtils.extractUrlBase(url))
       const model = gltf.scene
       loadedModel = model
       model.name = 'model'
