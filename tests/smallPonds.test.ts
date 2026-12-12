@@ -1,15 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { basinDistance, waterLandmarks, type WaterBasin } from '../src/world/Hydrology'
 import { setWorldSeed } from '../src/world/noise'
 
-// Both tests used to loop 3 seeds x 25 catchments, and every setWorldSeed
-// clears the hydrology caches, so the file built 151 catchments (six cold
-// seed builds) and either test could pass vitest's 5 s timeout on a loaded
-// CI runner. The contour and island checks read the same landmark arrays,
-// so one pass per seed now collects the basins once, each seed in its
-// own test (25 builds, well under the timeout), and the assertion tests
-// below read the collected basins without building anything. Tests in a file
-// run in declaration order, which this file relies on.
 const SEEDS = [1, 42, 1337]
 const collected: { seed: number; basin: WaterBasin }[] = []
 
@@ -29,10 +21,10 @@ function collectSeed(seed: number): void {
 }
 
 describe('small pond contours', () => {
+  // Build each seed's 25 catchments once, even when only one assertion runs.
+  // Separate hooks retain the original five-second budget per seed.
   for (const seed of SEEDS) {
-    it(`collects small basins for seed ${seed}`, () => {
-      collectSeed(seed)
-    })
+    beforeAll(() => collectSeed(seed), 5_000)
   }
 
   it('keeps small basins substantial, varied, rounded, and within existing bounds', () => {
