@@ -106,7 +106,7 @@ export class OperationStickInput {
     this.throttle = clamp01(this.throttle)
     return {
       pitch: mergeAxis(this.axis('KeyW', 'KeyS'), gamepadPitch),
-      roll: mergeAxis(this.axis('KeyD', 'KeyA'), gamepadRoll),
+      roll: mergeAxis(this.axis('KeyA', 'KeyD'), gamepadRoll),
       yaw: mergeAxis(this.axis('KeyQ', 'KeyE'), gamepadYaw),
       throttle: this.throttle,
       boost: this.keys.has('Space') || buttons[0]?.pressed === true,
