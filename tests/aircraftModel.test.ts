@@ -1,3 +1,4 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { AdditiveBlending, DoubleSide, Box3, BoxGeometry, Euler, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Raycaster, Vector3 } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -846,6 +847,60 @@ describe('rebuilt aircraft', () => {
     expect(geometryDispose).toHaveBeenCalledTimes(1)
     expect(materialDispose).toHaveBeenCalledTimes(1)
     expect(model.children).toHaveLength(0)
+  })
+
+  describe('optional model response', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    it.each([
+      [404, 'text/plain', 'missing'],
+      [200, 'text/html; charset=utf-8', '<!doctype html><title>Blackout</title>'],
+      [200, 'application/octet-stream', '  <html>fallback</html>'],
+      [200, 'application/octet-stream', ''],
+    ] as const)('keeps the procedural model without parsing %i %s', async (status, type, body) => {
+      const fetchModel = vi.fn(async () => new Response(body, { status, headers: { 'Content-Type': type } }))
+      vi.stubGlobal('fetch', fetchModel)
+      const parse = vi.spyOn(GLTFLoader.prototype, 'parse')
+      const aircraft = new Aircraft()
+      const original = aircraft.mesh.getObjectByName('model')
+      await expect(aircraft.tryLoadModel()).resolves.toBe(false)
+      expect(fetchModel).toHaveBeenCalledTimes(1)
+      expect(parse).not.toHaveBeenCalled()
+      expect(aircraft.mesh.getObjectByName('model')).toBe(original)
+      expect(aircraft.usingPlaceholder).toBe(true)
+      aircraft.dispose()
+    })
+
+    it.each(['glb', 'gltf'])('resolves relative assets and installs a parsed %s scene', async format => {
+      // No external model ships here. Parse an empty GLB and supply the existing
+      // procedural geometry at the parser boundary for the replacement check.
+      const json = new TextEncoder().encode('{"asset":{"version":"2.0"},"scenes":[{}],"scene":0} ')
+      const binary = new ArrayBuffer(20 + json.length)
+      new Uint32Array(binary, 0, 5).set([0x46546c67, 2, binary.byteLength, json.length, 0x4e4f534a])
+      new Uint8Array(binary, 20).set(json)
+      const data = format === 'glb' ? binary : json.buffer
+      const fetchModel = vi.fn(async () => new Response(data))
+      vi.stubGlobal('fetch', fetchModel)
+      const parse = GLTFLoader.prototype.parseAsync
+      const parsed = vi.spyOn(GLTFLoader.prototype, 'parseAsync').mockImplementationOnce(async function (
+        this: GLTFLoader, bytes, path,
+      ) {
+        const result = await parse.call(this, bytes, path)
+        result.scene.add(createF35Model())
+        return result
+      })
+      const aircraft = new Aircraft()
+      const original = aircraft.mesh.getObjectByName('model')
+      await expect(aircraft.tryLoadModel('/custom/optional.' + format)).resolves.toBe(true)
+      expect(fetchModel).toHaveBeenCalledTimes(1)
+      expect(parsed).toHaveBeenCalledWith(data, '/custom/')
+      expect(aircraft.mesh.getObjectByName('model')).not.toBe(original)
+      expect(aircraft.usingPlaceholder).toBe(false)
+      aircraft.dispose()
+    })
   })
 
   it('cancels optional model hydration after aircraft disposal', async () => {
