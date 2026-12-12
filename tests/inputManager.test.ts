@@ -1,3 +1,11 @@
+import { Vector3 } from 'three'
+import { Aircraft } from '../src/aircraft/Aircraft'
+import { setContactHeightSampler } from '../src/world/ground'
+import {
+  KEYBOARD_ROLL_STORAGE_KEY, KEYBOARD_YAW_STORAGE_KEY,
+  readKeyboardRollPreference, readKeyboardYawPreference,
+  writeKeyboardRollPreference, writeKeyboardYawPreference,
+} from '../src/core/FlightPreferences'
 import { describe, expect, it, vi } from 'vitest'
 import { GAMEPAD_POLL_INTERVAL, InputManager, normalizeGamepadAxis } from '../src/core/InputManager'
 
@@ -116,6 +124,53 @@ describe('flight input one-shot controls', () => {
     input.dispose()
   })
 
+  it.each(['arcade', 'conventional'] as const)('repairs old A/D direction on %s and honors later inversion', scheme => {
+    const saved = new Map([[KEYBOARD_YAW_STORAGE_KEY, 'a-right'], [KEYBOARD_ROLL_STORAGE_KEY, 'q-left']])
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+    }
+    const fake = fakeWindow()
+    const input = new InputManager(fake.target)
+    input.setKeyboardControlScheme(scheme)
+    const check = (left: number) => {
+      input.setKeyboardYawPreference(readKeyboardYawPreference(storage))
+      input.setKeyboardRollPreference(readKeyboardRollPreference(storage))
+      // Seen from behind with the nose at +Z, +X is screen left.
+      // A left turn moves the nose toward +X or lowers the +X wing.
+      for (const key of ['KeyA', 'KeyD']) {
+        fake.fire('keydown', key)
+        const controls = input.sampleWithDt(1 / 60)
+        const aircraft = new Aircraft()
+        aircraft.position.set(0, 1000, 0)
+        aircraft.velocity.set(0, 0, 150)
+        aircraft.controls.yaw = controls.yaw
+        aircraft.controls.roll = controls.roll
+        fake.fire('keyup', key)
+        for (let frame = 0; frame < 15; frame++) aircraft.step(1 / 60)
+        const movement = scheme === 'arcade'
+          ? new Vector3(0, 0, 1).applyQuaternion(aircraft.orientation).x
+          : -new Vector3(1, 0, 0).applyQuaternion(aircraft.orientation).y
+        expect(Math.sign(movement)).toBe(key === 'KeyA' ? left : -left)
+      }
+    }
+    setContactHeightSampler(() => 0)
+    try {
+      check(1)
+      saved.set(KEYBOARD_ROLL_STORAGE_KEY, 'q-right')
+      check(1)
+      writeKeyboardYawPreference(storage, 'a-right')
+      writeKeyboardRollPreference(storage, 'q-right')
+      check(-1)
+      writeKeyboardYawPreference(storage, 'a-left')
+      writeKeyboardRollPreference(storage, 'q-left')
+      check(1)
+    } finally {
+      setContactHeightSampler(null)
+      input.dispose()
+    }
+  })
+
   it('preserves the explicit A-right / D-left preference override', () => {
     const fake = fakeWindow()
     const input = new InputManager(fake.target)
@@ -150,10 +205,10 @@ describe('flight input one-shot controls', () => {
     input.setKeyboardRollPreference('q-left')
 
     fake.fire('keydown', 'KeyQ')
-    expect(input.sampleWithDt(0).roll).toBe(-1)
+    expect(input.sampleWithDt(0).roll).toBe(1)
     fake.fire('keyup', 'KeyQ')
     fake.fire('keydown', 'KeyE')
-    expect(input.sampleWithDt(0).roll).toBe(1)
+    expect(input.sampleWithDt(0).roll).toBe(-1)
 
     input.dispose()
   })
@@ -668,7 +723,7 @@ describe('flight input one-shot controls', () => {
     input.setKeyboardPitchPreference(null as never)
     input.setKeyboardControlScheme('joystick' as never)
     expect(input.keyboardYaw).toBe('a-left')
-    expect(input.keyboardRoll).toBe('q-right')
+    expect(input.keyboardRoll).toBe('q-left')
     expect(input.keyboardPitch).toBe('w-up')
     expect(input.keyboardScheme).toBe('arcade')
     input.setKeyboardBindings({ boost: 'KeyG', airbrake: 'KeyG', gear: 'Escape' } as never)
@@ -680,12 +735,12 @@ describe('flight input one-shot controls', () => {
 
     input.dispose()
     input.setKeyboardYawPreference('a-right')
-    input.setKeyboardRollPreference('q-left')
+    input.setKeyboardRollPreference('q-right')
     input.setKeyboardPitchPreference('w-down')
     input.setKeyboardControlScheme('conventional')
     input.setStabilityAssist(true)
     expect(input.keyboardYaw).toBe('a-left')
-    expect(input.keyboardRoll).toBe('q-right')
+    expect(input.keyboardRoll).toBe('q-left')
     expect(input.keyboardPitch).toBe('w-up')
     expect(input.keyboardScheme).toBe('arcade')
     expect(input.stabilityAssistEnabled).toBe(false)
