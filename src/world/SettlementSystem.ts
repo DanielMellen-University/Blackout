@@ -1,6 +1,6 @@
 import { getTerrainProfile } from './TerrainProfile'
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group,
   InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, Scene, SphereGeometry,
   MeshBasicMaterial, type Camera,
 } from 'three'
@@ -18,6 +18,7 @@ import type { RegionalRoadEndpoint, RegionalRoadLink } from './RegionalRoads'
 import { MAX_ROAD_PROFILE_POINTS, MAX_ROAD_SUPPORTS, bridgeSupportPoints, groundRoadJunction } from './RoadSurface'
 import { MAX_SETTLEMENT_GROUND_PATCHES, MAX_SETTLEMENT_GROUND_VERTICES } from './SettlementGround'
 import { fitRoadTerrainSteps } from './RoadTerrainFit'
+import { computeSurfaceNormals } from './SurfaceNormals'
 import { SurfaceDraper } from './SurfaceDraper'
 import { groundSamplerRevision } from './ground'
 import type { SettlementWorkerReply, SettlementWorkerRequest, ProtectedSettlementSpec } from './settlement.worker'
@@ -527,11 +528,26 @@ function *createRoadGeometrySteps(roads: SettlementRoad[], originX: number, orig
   })
   yield
   const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  if (groundOffset !== undefined) geometry.setAttribute('groundOffset', new Float32BufferAttribute(offsets, 1))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals(); geometry.computeBoundingSphere()
-  return geometry
+  let complete = false
+  try {
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    if (groundOffset !== undefined) geometry.setAttribute('groundOffset', new Float32BufferAttribute(offsets, 1))
+    geometry.setIndex(indices)
+    if (terrainFit) {
+      // Regional roads can span several cells. Give the scheduler a chance to
+      // stop between buffer conversion, indexed normals and bounds.
+      yield
+      geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.length), 3))
+      computeSurfaceNormals(geometry)
+      yield
+    } else geometry.computeVertexNormals()
+    geometry.computeBoundingSphere()
+    complete = true
+    return geometry
+  } finally {
+    // Until this generator returns, the parent root cannot dispose this mesh.
+    if (!complete) geometry.dispose()
+  }
 }
 
 /** Split long centerlines into readable dashes without adding draw calls. */

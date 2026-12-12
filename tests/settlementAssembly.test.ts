@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Mesh, PerspectiveCamera, Scene } from 'three'
+import { BufferGeometry, Group, InstancedMesh, Mesh, PerspectiveCamera, Scene } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettlementSystem } from '../src/world/SettlementSystem'
 import type { SettlementPlan, SettlementRoad } from '../src/world/SettlementPlan'
@@ -109,6 +109,38 @@ describe('cooperative settlement attachment', () => {
       expect(b.hitObstacle(3100, 114, 3000)).toBe(a.hitObstacle(3100, 114, 3000))
       expect(b.hitObstacle(3100, 114, 3000)).toBe(true)
     } finally { a.dispose(); b.dispose() }
+  })
+
+  it('can cancel a private regional road between buffer, normal and bounds work', () => {
+    const system = new SettlementSystem(new Scene(), () => 100)
+    const s = internals(system)
+    const from = { id: 'a', x: 2800, z: 3000, biome: 'plains' } as RegionalRoadEndpoint
+    const road = plan().roads[0]!
+    const index = vi.spyOn(BufferGeometry.prototype, 'setIndex')
+    try {
+      for (const withNormals of [false, true]) {
+        index.mockClear()
+        const steps = s.buildRegionalRoadSteps(road, from, { ...from, id: 'b', x: 3400 })
+        for (let i = 0; i < 10000 && !index.mock.calls.length; i++) {
+          if (steps.next().done) throw new Error('Road published before its buffer checkpoint')
+        }
+        const geometry = index.mock.contexts[0] as BufferGeometry
+        expect(geometry.getAttribute('normal')).toBeUndefined()
+        const dispose = vi.spyOn(geometry, 'dispose')
+        if (withNormals) {
+          expect(steps.next().done).toBe(false)
+          const reference = geometry.clone()
+          reference.computeVertexNormals()
+          expect(geometry.getAttribute('normal').array).toEqual(reference.getAttribute('normal').array)
+          reference.dispose()
+        }
+        expect(geometry.boundingSphere).toBeNull()
+        steps.return(undefined as never)
+        expect(dispose).toHaveBeenCalledTimes(1)
+        expect(s.root.children).toHaveLength(0)
+        expect(s.draper.surfaces).toHaveLength(0)
+      }
+    } finally { system.dispose() }
   })
 
   it('uses separate frames and cancels departed work without publishing or retaining drape buffers', () => {
