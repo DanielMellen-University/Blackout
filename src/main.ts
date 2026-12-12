@@ -2463,7 +2463,7 @@ export async function boot(): Promise<void> {
             if (finished) {
               const previousPilotRank = currentPilotRank
               const previousPilotCommendations = currentPilotCommendations
-              ghost.commitIfBest(finished.isNewBest, finished.totalScore)
+              ghost.commitIfBest(finished.bestScoreSaved === true, finished.totalScore)
               ghost.setVisible(false)
               const opsUpdate = recordOpsCompletion(
                 qualityStorage,

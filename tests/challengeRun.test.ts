@@ -1611,6 +1611,41 @@ describe('ChallengeRun', () => {
     expect(retryResult.newNegativeGRecord).toBe(true)
   })
 
+  it('keeps the previous splits and withholds ghost replacement when the best score write fails', () => {
+    const id = 'seed:quota'
+    const store = new Map<string, string>()
+    let rejectScore = false
+    const run = new ChallengeRun({
+      getItem: key => store.get(key) ?? null,
+      setItem: (key, value) => {
+        if (rejectScore && key === 'blackout.best.' + id) throw new DOMException('Full', 'QuotaExceededError')
+        store.set(key, value)
+      },
+    })
+    const finish = (seconds: number) => {
+      run.reset(id, 2)
+      for (let i = 0; i < 2; i++) {
+        run.update(seconds, 8)
+        run.recordGate(1)
+      }
+      return run.finishAirborne()!
+    }
+    const prior = finish(3)
+    rejectScore = true
+    const faster = finish(2)
+    expect(faster.totalScore).toBeGreaterThan(prior.totalScore)
+    expect(store.get('blackout.best.' + id)).toBe(String(prior.totalScore))
+    expect(store.get('blackout.trace.' + id)).toBe('[3,6]')
+    expect(faster).toMatchObject({ isNewBest: true, bestScoreSaved: false, bestTimeSec: 4, completionCount: 2 })
+    expect(JSON.parse(store.get('blackout.history.' + id)!)).toMatchObject({ bestTimeSec: 4, completionCount: 2 })
+
+    rejectScore = false
+    const retry = finish(2)
+    expect(retry).toMatchObject({ bestScoreSaved: true, bestGateSplits: [3, 6], isNewBestTime: false })
+    expect(store.get('blackout.trace.' + id)).toBe('[2,4]')
+    expect(finish(2)).toMatchObject({ isNewBest: false, bestScoreSaved: false })
+  })
+
   it('persists gate splits and reports ahead or behind pace on retry', () => {
     const store = new Map<string, string>()
     const scoreStore = {
