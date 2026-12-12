@@ -96,3 +96,27 @@ it('keeps clip and weld scratch independent when rough fits are interleaved', ()
   expect(b.positions).toEqual(expectedB.positions); expect(b.offsets).toEqual(expectedB.offsets)
   expect(ra.value).toEqual(ia); expect(rb.value).toEqual(ib)
 })
+
+it('yields during a large weld table rebuild and can discard the unfinished fit', () => {
+  // A full half-table forces a rebuild on the first clipped cell. Include
+  // unused vertices to isolate the rebuild from the 64-triangle yield.
+  const positions = [0, 1, 0, 40, 1, 0, 0, 1, 40]
+  const offsets = [1, 1, 1]
+  for (let i = 3; i < 8192; i++) {
+    positions.push(-i, 1, -i)
+    offsets.push(1)
+  }
+  const source = [0, 1, 2]
+  const interrupted = fitRoadTerrainSteps(positions, offsets, source, 0, 0)
+  expect(interrupted.next().done).toBe(false)
+  expect(interrupted.next().done).toBe(false)
+  interrupted.return([])
+  expect(offsets).toHaveLength(8192)
+  expect(positions).toHaveLength(8192 * 3)
+
+  const small = positions.slice(0, 9)
+  const expected = fit(small, [1, 1, 1], source)
+  const actual = fit(positions, offsets, source)
+  expect(actual.indices.map(i => i < 3 ? i : i - 8189)).toEqual(expected.indices)
+  expect(positions.slice(8192 * 3)).toEqual(small.slice(9))
+})
