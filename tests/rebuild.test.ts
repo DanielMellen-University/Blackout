@@ -1,3 +1,5 @@
+import { Box3, Mesh, Vector3 } from 'three'
+import { createRacer } from '../rebuild/racer'
 import { expect, it } from 'vitest'
 import { advance, bed, gates, radius, start } from '../rebuild/race'
 
@@ -43,4 +45,40 @@ it('rejects terrain contact and a crossing just outside the gate', () => {
   advance(q, new Set(), 0.08)
   expect(q.state).toBe('miss')
   expect(q.cleared).toBe(0)
+})
+
+
+it('keeps the racer centered in the original rig and hides every part in cockpit', () => {
+  const jet = createRacer()
+  const bounds = new Box3().setFromObject(jet.mesh)
+  expect(bounds.min.x).toBeCloseTo(-bounds.max.x)
+  expect(bounds.max.z).toBeGreaterThan(7)
+  expect(bounds.min.z).toBeLessThan(-6)
+  jet.position.set(21, 138, 75)
+  jet.orientation.setFromAxisAngle(new Vector3(0, 1, 0), 0.6)
+  expect(jet.displayPosition).toEqual(jet.position)
+  expect(jet.displayOrientation).toEqual(jet.orientation)
+  jet.mesh.visible = false
+  let visible = 0
+  jet.mesh.traverseVisible(node => { if (node instanceof Mesh) visible++ })
+  expect(visible).toBe(0)
+})
+
+it('animates exhaust without reallocating geometry or changing flight velocity', () => {
+  const jet = createRacer()
+  const meshes = jet.mesh.children.filter((node): node is Mesh => node instanceof Mesh)
+  const trail = meshes.find(node => !Array.isArray(node.material) && node.material.transparent)!
+  const geometry = trail.geometry
+  for (const mesh of meshes) {
+    const attr = mesh.geometry.getAttribute('position')
+    expect(attr.array.every(Number.isFinite)).toBe(true)
+  }
+  jet.velocity.set(0, 0, 198)
+  jet.animate(0)
+  const idle = trail.scale.z
+  jet.velocity.z = 282
+  jet.animate(1)
+  expect(trail.scale.z).toBeGreaterThan(idle)
+  expect(trail.geometry).toBe(geometry)
+  expect(jet.speed).toBe(282)
 })

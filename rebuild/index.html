@@ -46,7 +46,7 @@ Shift accelerate &nbsp; · &nbsp; Space brake &nbsp; · &nbsp; C camera &nbsp; �
 <script type="module">
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
-import { Aircraft } from '../src/aircraft/Aircraft'
+import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { advance, start, bed, gates, radius } from './race.ts'
 
@@ -57,8 +57,8 @@ const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
 setGroundHeightSampler((x,z) => Math.max(0, bed(x,z)))
-const jet = new Aircraft() // Visual and camera rig only. No legacy flight step.
-jet.addTo(scene)
+const jet = createRacer()
+scene.add(jet.mesh)
 scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
 const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
@@ -195,9 +195,7 @@ function pose(){
   jet.position.set(p.x,p.y,p.z)
   jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
   jet.velocity.set(0,0,p.speed).applyQuaternion(jet.orientation)
-  jet.displayPosition.copy(jet.position)
-  jet.displayOrientation.copy(jet.orientation)
-  jet.syncMesh()
+  jet.animate(p.time)
 }
 const rotation=new T.Euler()
 const fmt=t=>t.toFixed(2)+' s'
