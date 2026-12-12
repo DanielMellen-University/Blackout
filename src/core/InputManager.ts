@@ -242,8 +242,8 @@ export class InputManager {
     const yawFirst = this.keyboardControlScheme === 'conventional' ? 'KeyQ' : 'KeyA'
     const yawSecond = this.keyboardControlScheme === 'conventional' ? 'KeyE' : 'KeyD'
     const keyboardYaw = this.keyboardYawPreference === 'a-left'
-      ? this.axis(yawSecond, yawFirst)
-      : this.axis(yawFirst, yawSecond)
+      ? this.axis(yawFirst, yawSecond)
+      : this.axis(yawSecond, yawFirst)
     this.controls.yaw = mergeAxis(keyboardYaw, this.gamepadYaw)
     const rollFirst = this.keyboardControlScheme === 'conventional' ? 'KeyA' : 'KeyQ'
     const rollSecond = this.keyboardControlScheme === 'conventional' ? 'KeyD' : 'KeyE'

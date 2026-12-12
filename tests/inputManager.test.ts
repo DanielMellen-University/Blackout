@@ -108,10 +108,10 @@ describe('flight input one-shot controls', () => {
     const input = new InputManager(fake.target)
 
     fake.fire('keydown', 'KeyA')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
     fake.fire('keyup', 'KeyA')
     fake.fire('keydown', 'KeyD')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
 
     input.dispose()
   })
@@ -122,10 +122,10 @@ describe('flight input one-shot controls', () => {
     input.setKeyboardYawPreference('a-right')
 
     fake.fire('keydown', 'KeyA')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
     fake.fire('keyup', 'KeyA')
     fake.fire('keydown', 'KeyD')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
 
     input.dispose()
   })
@@ -136,10 +136,10 @@ describe('flight input one-shot controls', () => {
     input.setKeyboardYawPreference('a-left')
 
     fake.fire('keydown', 'KeyA')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
     fake.fire('keyup', 'KeyA')
     fake.fire('keydown', 'KeyD')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
 
     input.dispose()
   })
@@ -170,10 +170,10 @@ describe('flight input one-shot controls', () => {
     expect(input.sampleWithDt(0).roll).toBe(-1)
     fake.fire('keyup', 'KeyD')
     fake.fire('keydown', 'KeyQ')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
     fake.fire('keyup', 'KeyQ')
     fake.fire('keydown', 'KeyE')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
 
     input.dispose()
   })
