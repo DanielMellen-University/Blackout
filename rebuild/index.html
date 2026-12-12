@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackout · Copper Narrows</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080f20;color:#f2f7ff;font:600 clamp(11px,1.15vw,16px)/1.4 system-ui;overflow:hidden}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%}
+header,footer{position:fixed;left:2.5vw;right:2.5vw;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+header{top:3vh}footer{bottom:3vh;align-items:end}
+.box,section{background:#080f20ee;box-shadow:0 6px 24px #060c212b;border:1px solid #a4caff33;border-radius:10px;padding:.65em 1em}
+b,small{display:block;font:bold .78em/1.6 monospace;letter-spacing:.14em;color:#96cdfd;text-transform:uppercase}
+strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
+em{font-style:normal;color:#ffb557}
+#track{display:flex;gap:4px;margin-top:.35em}i{height:4px;background:#42516a;width:1.45em;border-radius:4px}
+i.done{background:#88d6ff}i.live{background:#ffb557}
+#guide{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font:700 1em/1.4 monospace}
+#panel{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);width:min(94vw,480px);padding:1.15em 1.6em;text-align:center}
+h1{font:900 clamp(22px,3vw,38px)/1.12 system-ui;letter-spacing:-.04em;margin:.1em 0}
+p{margin:.55em 0;color:#cedef4}
+button{background:#ffb557;color:#080f20;border:0;border-radius:6px;font:800 1em system-ui;cursor:pointer;padding:.72em 2.3em;margin-top:.45em}
+button:hover{background:#ffd290}
+body:has(section:not([hidden])) footer{display:none}
+@media(max-width:640px){.brand{display:none}#guide{position:static;transform:none} .box{padding:.5em}}
+</style>
+<canvas></canvas>
+<header>
+<div class="box brand"><b>Blackout</b>Copper Narrows</div>
+<div class="box"><b id="progress"></b><div id="track"></div></div>
+<div class="box"><b id="mode"></b><strong id="timer"></strong></div>
+</header>
+<footer>
+<div class="box"><b>Speed · kt</b><strong id="speed"></strong></div>
+<div class="box" id="guide"></div>
+<div class="box"><b>AGL · m</b><strong id="agl"></strong></div>
+</footer>
+<section id="panel">
+<small id="tag">Blackout &nbsp; / &nbsp; Canyon circuit &nbsp; · &nbsp; 6.4 km</small>
+<h1 id="title">Copper Narrows</h1>
+<p id="detail">Fly through all eight gold rings. Fastest time wins.</p>
+<p>A / D steer &nbsp; · &nbsp; W / S climb and dive &nbsp; · &nbsp; Q / E roll<br>
+Shift accelerate &nbsp; · &nbsp; Space brake &nbsp; · &nbsp; C camera &nbsp; · &nbsp; R retry</p>
+<button id="play">Fly now &nbsp; ↵</button>
+</section>
+<script type="module">
+import * as T from 'three'
+import { CameraSystem } from '../src/camera/CameraSystem'
+import { Aircraft } from '../src/aircraft/Aircraft'
+import { setGroundHeightSampler } from '../src/world/ground'
+import { advance, start, bed, gates, radius } from './race.ts'
+
+const el = id => document.getElementById(id)
+const canvas = document.querySelector('canvas')
+const renderer = new T.WebGLRenderer({canvas, antialias:true})
+const scene = new T.Scene()
+const views = new CameraSystem(canvas)
+views.attachToScene(scene)
+setGroundHeightSampler((x,z) => Math.max(0, bed(x,z)))
+const jet = new Aircraft() // Visual and camera rig only. No legacy flight step.
+jet.addTo(scene)
+scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
+const sun = new T.DirectionalLight(0xffce8a,3)
+sun.position.set(-5,4,7)
+scene.add(sun)
+scene.fog = new T.FogExp2(0xffc79b,0.00056)
+function resize(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+  renderer.setSize(innerWidth,innerHeight,false)
+  views.resize(innerWidth,innerHeight)
+}
+resize()
+window.addEventListener('resize',resize)
+
+// World-space sky, rock strata and ripples all use the same low sun.
+const vertexShader = `
+varying vec3 world;
+void main(){
+  world=(modelMatrix*vec4(position,1.)).xyz;
+  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+}`
+function surface(geometry,fragmentShader){
+  const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
+    vertexShader, side:T.DoubleSide, fragmentShader:`
+      varying vec3 world;
+      const vec3 lightDir = vec3(-.31,.135,.941);
+      void main(){
+        vec3 ray=normalize(world-cameraPosition);
+        float glow=max(dot(ray,lightDir),0.);
+        float haze=1.-exp(-dot(world-cameraPosition,world-cameraPosition)*.00000025);
+        vec3 horizon=vec3(1.,.706,.54)+vec3(.17,.21,.18)*pow(glow,18.);
+        ${fragmentShader}
+      }`
+  }))
+  scene.add(mesh)
+  return mesh
+}
+const sky=surface(new T.SphereGeometry(3400,48,24),`
+  vec3 col=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
+  col+=vec3(.6,.36,.13)*pow(glow,155.);
+  col=mix(col,vec3(1.,.996,.85),smoothstep(.9991,.9993,glow));
+  gl_FragColor=vec4(col,1.);
+`)
+sky.material.depthWrite=false
+sky.renderOrder=-2
+// Each mesh spans a short reach, so the renderer culls the canyon behind us.
+for(let tile=-2;tile<20;tile++){
+  const geo=new T.PlaneGeometry(4400,480,192,32)
+  const pos=geo.attributes.position
+  for(let j=0;j<pos.count;j++){
+    const x=pos.getX(j)
+    const z=tile*480+240-pos.getY(j)
+    pos.setXYZ(j,x,bed(x,z),z)
+  }
+  surface(geo,`
+    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+    float diffuse=max(dot(n,normalize(vec3(-.73,.42,.55))),0.);
+    float y=world.y+9.*sin(world.z*.007)+3.*sin(world.x*.026);
+    float band=.52+.25*sin(y*.26)+.18*sin(y*.095)+.05*sin(y*1.34);
+    vec3 rock=mix(vec3(.44,.19,.20),vec3(.94,.51,.285),band);
+    vec3 col=mix(vec3(.235,.163,.262)+rock*.18,rock+.16,diffuse);
+    col+=.13*smoothstep(120.,410.,world.y);
+    col=mix(col,vec3(.98,.65,.4),.54*(1.-smoothstep(2.,12.,world.y)));
+    gl_FragColor=vec4(mix(col,horizon,haze),1.);
+  `)
+}
+const water=surface(new T.PlaneGeometry(2600,11000).rotateX(-Math.PI/2),`
+  float r=sin(world.z*1.2+sin(world.x*.12))+sin(world.z*.43+world.x*.055);
+  vec3 col=mix(vec3(.07,.29,.39),vec3(.31,.68,.72),.46+.06*r);
+  float glint=max(dot(reflect(ray,vec3(0.,1.,0.)),lightDir),0.);
+  col+=vec3(.95,.57,.28)*pow(glint,65.)*(1.+r*.41);
+  gl_FragColor=vec4(mix(col,horizon,haze),1.);
+`)
+water.position.z=4000
+
+const rim=new T.TorusGeometry(radius,3,8,96)
+const edge=new T.TorusGeometry(radius,4.7,8,96)
+const rings=gates.map(({x,y,z})=>{
+  const group=new T.Group()
+  const core=new T.Mesh(rim,new T.MeshBasicMaterial({color:0xffcf62,fog:false}))
+  const outline=new T.Mesh(edge,new T.MeshBasicMaterial({color:0x482937,side:T.BackSide}))
+  group.add(core,outline)
+  group.position.set(x,y,z)
+  scene.add(group)
+  el('track').append(document.createElement('i'))
+  return group
+})
+
+const keys=new Set()
+let p=start(), phase='ready', last=performance.now(), best=Infinity
+function play(){
+  keys.clear()
+  p=start()
+  phase='racing'
+  el('panel').hidden=true
+  last=performance.now()
+  pose()
+  views.setMode(views.mode,jet)
+}
+function panel(title,detail){
+  el('title').textContent=title
+  el('tag').textContent='Copper Narrows   /   '+p.cleared+' of 8 cleared'
+  el('detail').textContent=detail
+  el('play').textContent=phase==='pause'?'Resume ↵':'Fly again ↵'
+  el('panel').hidden=false
+}
+function pause(){
+  keys.clear()
+  if(phase==='racing'){
+    phase='pause'
+    panel('Paused','Press Enter to resume or R to start over.')
+  }
+}
+function action(){
+  if(phase==='pause'){
+    phase='racing'
+    last=performance.now()
+    el('panel').hidden=true
+  }else if(phase!=='racing')play()
+}
+el('play').onclick=action
+window.addEventListener('blur',pause)
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  if(['Space','Enter'].includes(e.code))e.preventDefault()
+  if(e.repeat)return
+  if(e.code==='Enter')action()
+  else if(e.code==='KeyR')play()
+  else if(e.code==='Escape')phase==='pause'?action():pause()
+  else if(e.code==='KeyC')views.toggleMode(jet)
+  else if(phase==='racing')keys.add(e.code)
+})
+function pose(){
+  jet.position.set(p.x,p.y,p.z)
+  jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
+  jet.velocity.set(0,0,p.speed).applyQuaternion(jet.orientation)
+  jet.displayPosition.copy(jet.position)
+  jet.displayOrientation.copy(jet.orientation)
+  jet.syncMesh()
+}
+const rotation=new T.Euler()
+const fmt=t=>t.toFixed(2)+' s'
+function frame(now){
+  const dt=Math.min(.08,Math.max(0,(now-last)/1000))
+  last=now
+  if(phase==='racing'){
+    advance(p,keys,dt)
+    phase=p.state
+    if(phase==='finish'){
+      best=Math.min(best,p.time)
+      panel('Circuit complete',fmt(p.time)+'   ·   Session best '+fmt(best))
+    }else if(phase!=='racing')panel(phase==='miss'?'Gate missed':'Terrain contact',fmt(p.time)+'   ·   R to retry')
+  }
+  pose()
+  views.update(jet,dt)
+  sky.position.copy(views.camera.position)
+  rings.forEach((ring,i)=>{
+    ring.visible=i>=p.cleared && i<=p.cleared+1
+    ring.children[0].material.color.set(i===p.cleared?0xffce55:0xc3edff)
+    el('track').children[i].className=i<p.cleared?'done':i===p.cleared?'live':''
+  })
+  el('progress').textContent=p.cleared+' / 8 cleared'
+  el('timer').textContent=fmt(p.time)
+  el('mode').textContent=views.mode
+  el('speed').textContent=Math.round(p.speed*1.944)
+  el('agl').textContent=Math.round(p.y-Math.max(0,bed(p.x,p.z)))
+  const gate=gates[p.cleared]
+  if(gate){
+    const dx=gate.x-p.x,dy=gate.y-p.y,dz=gate.z-p.z
+    const cue=Math.abs(dx)<20?'•':dx>0?'◀':'▶'
+    const climb=Math.abs(dy)<20?'':dy>0?' ↑':' ↓'
+    el('guide').textContent=cue+'  GATE '+(p.cleared+1)+'  ·  '+Math.round(Math.hypot(dx,dy,dz))+' m'+climb
+  }
+  renderer.render(scene,views.camera)
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</html>
