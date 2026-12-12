@@ -48,7 +48,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, bed, gates, radius } from './race.ts'
+import { advance, start, bed, river, gates, radius } from './race.ts'
 
 const el = id => document.getElementById(id)
 const canvas = document.querySelector('canvas')
@@ -73,16 +73,41 @@ resize()
 window.addEventListener('resize',resize)
 
 // World-space sky, rock strata and ripples all use the same low sun.
+// One repeatable, mipmapped grain field for both stone and water.
+const grain=new Uint8Array(256*256)
+let seed=73
+for(let i=0;i<grain.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  grain[i]=seed>>>24
+}
+const texture=new T.DataTexture(grain,256,256,T.RedFormat)
+texture.wrapS=texture.wrapT=T.RepeatWrapping
+texture.magFilter=T.LinearFilter
+texture.minFilter=T.LinearMipmapLinearFilter
+texture.generateMipmaps=true
+texture.needsUpdate=true
+const clock={value:0}
 const vertexShader = `
-varying vec3 world;
+varying vec3 world, slope;
+varying float elevation;
 void main(){
+  elevation=position.y;
+  slope=normal;
   world=(modelMatrix*vec4(position,1.)).xyz;
+  #ifdef RIVER
+    world.y=0.;
+  #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
-function surface(geometry,fragmentShader){
+function surface(geometry,fragmentShader,defines={}){
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
+    uniforms:{grain:{value:texture},clock}, defines,
     vertexShader, side:T.DoubleSide, fragmentShader:`
-      varying vec3 world;
+      varying vec3 world, slope;
+      varying float elevation;
+      uniform sampler2D grain;
+      uniform float clock;
+      float noiseAt(vec2 p){return texture2D(grain,p/256.).r-.5;}
       const vec3 lightDir = vec3(-.31,.135,.941);
       void main(){
         vec3 ray=normalize(world-cameraPosition);
@@ -103,35 +128,61 @@ const sky=surface(new T.SphereGeometry(3400,48,24),`
 `)
 sky.material.depthWrite=false
 sky.renderOrder=-2
-// Each mesh spans a short reach, so the renderer culls the canyon behind us.
+// Spend the existing grid columns near the racing line. Adjacent tiles
+// evaluate identical edge normals from the continuous collision surface.
 for(let tile=-2;tile<20;tile++){
-  const geo=new T.PlaneGeometry(4400,480,192,32)
+  const geo=new T.PlaneGeometry(192,480,192,32)
   const pos=geo.attributes.position
+  const strip=new T.PlaneGeometry(48,480,48,32)
+  const channel=strip.attributes.position
+  let waterIndex=0
   for(let j=0;j<pos.count;j++){
-    const x=pos.getX(j)
-    const z=tile*480+240-pos.getY(j)
-    pos.setXYZ(j,x,bed(x,z),z)
+    const u=pos.getX(j), z=tile*480+240-pos.getY(j)
+    const x=river(z)+u*6.5+Math.sign(u)*Math.max(0,Math.abs(u)-68)**2*2
+    const y=bed(x,z)
+    pos.setXYZ(j,x,y,z)
+    geo.attributes.normal.setXYZ(j,bed(x-8,z)-bed(x+8,z),16,bed(x,z-8)-bed(x,z+8))
+    // Identical triangles on each bank make the depth tint meet the shoreline.
+    if(Math.abs(u)<=24)channel.setXYZ(waterIndex++,x,y,z)
   }
+  geo.normalizeNormals()
   surface(geo,`
-    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-    float diffuse=max(dot(n,normalize(vec3(-.73,.42,.55))),0.);
-    float y=world.y+9.*sin(world.z*.007)+3.*sin(world.x*.026);
-    float band=.52+.25*sin(y*.26)+.18*sin(y*.095)+.05*sin(y*1.34);
-    vec3 rock=mix(vec3(.44,.19,.20),vec3(.94,.51,.285),band);
-    vec3 col=mix(vec3(.235,.163,.262)+rock*.18,rock+.16,diffuse);
+    vec3 n=normalize(slope);
+    vec2 plan=world.xz;
+    float broad=noiseAt(plan*.012);
+    vec2 face=vec2(world.z+world.x*.67,world.y+world.x*.23);
+    float cuts=noiseAt(face*vec2(.084,.018))+.45*noiseAt(face*vec2(.27,.052));
+    float grit=noiseAt(face*.52)+.45*noiseAt(plan*1.32);
+    float layer=world.y+9.*sin(world.z*.007)+3.*sin(world.x*.026)+broad*7.+cuts*2.;
+    float strata=noiseAt(vec2(layer*.115,world.z*.0018))+.38*noiseAt(vec2(layer*.63,1.));
+    float light=dot(n,normalize(vec3(-.81,.46,.42)))+.22*cuts;
+    float ledge=smoothstep(.64,.97,n.y);
+    vec3 stone=mix(vec3(.53,.21,.16),vec3(1.,.62,.34),clamp(.43+strata+.34*broad,0.,1.));
+    stone+=vec3(.22,.21,.16)*ledge;
+    vec3 col=mix(vec3(.135,.109,.195)+stone*.28,stone,smoothstep(-.26,.83,light));
+    col*=.91+.25*cuts+.19*grit+.16*broad;
     col+=.13*smoothstep(120.,410.,world.y);
-    col=mix(col,vec3(.98,.65,.4),.54*(1.-smoothstep(2.,12.,world.y)));
+    float sand=1.-smoothstep(2.,14.,world.y+3.*broad+grit);
+    col=mix(col,vec3(.87,.55,.33)+.18*grit+.12*broad,sand);
+    col*=.73+.27*smoothstep(0.,2.4,world.y);
     gl_FragColor=vec4(mix(col,horizon,haze),1.);
   `)
+  surface(strip,`
+    vec2 flow=world.xz+vec2(0.,clock*1.9);
+    float curl=noiseAt(flow*.071);
+    float ripples=noiseAt(flow*vec2(.21,.86)+curl)+.48*noiseAt(flow*vec2(.51,1.6)-clock);
+    float depth=max(0.,-elevation);
+    float shallow=1.-smoothstep(0.,6.,depth+curl);
+    vec3 col=mix(vec3(.035,.205,.285),vec3(.19,.73,.65),shallow);
+    col+=.085*ripples+.07*curl;
+    col=mix(col,vec3(.56,.73,.81),.58*pow(1.-abs(ray.y),3.));
+    vec3 wave=normalize(vec3(.08*curl,1.,.14*ripples));
+    float glint=max(dot(reflect(ray,wave),lightDir),0.);
+    col+=vec3(1.,.69,.36)*pow(glint,114.)*(.74+ripples);
+    float foam=1.-smoothstep(.04,.39,depth+.4*ripples+.21*curl);
+    gl_FragColor=vec4(mix(mix(col,vec3(.92,.97,.87),foam*.8),horizon,haze),1.);
+  `,{RIVER:1})
 }
-const water=surface(new T.PlaneGeometry(2600,11000).rotateX(-Math.PI/2),`
-  float r=sin(world.z*1.2+sin(world.x*.12))+sin(world.z*.43+world.x*.055);
-  vec3 col=mix(vec3(.07,.29,.39),vec3(.31,.68,.72),.46+.06*r);
-  float glint=max(dot(reflect(ray,vec3(0.,1.,0.)),lightDir),0.);
-  col+=vec3(.95,.57,.28)*pow(glint,65.)*(1.+r*.41);
-  gl_FragColor=vec4(mix(col,horizon,haze),1.);
-`)
-water.position.z=4000
 
 const rim=new T.TorusGeometry(radius,3,8,96)
 const edge=new T.TorusGeometry(radius,4.7,8,96)
@@ -230,6 +281,7 @@ function frame(now){
     const climb=Math.abs(dy)<20?'':dy>0?' ↑':' ↓'
     el('guide').textContent=cue+'  GATE '+(p.cleared+1)+'  ·  '+Math.round(Math.hypot(dx,dy,dz))+' m'+climb
   }
+  clock.value=p.time
   renderer.render(scene,views.camera)
   requestAnimationFrame(frame)
 }
