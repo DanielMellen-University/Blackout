@@ -27,8 +27,8 @@ export type CameraSpeedFraming = 'subtle' | 'standard' | 'wide'
 export type HudDisplay = 'full' | 'minimal'
 
 export const KEYBOARD_YAW_STORAGE_KEY = 'blackout.keyboardYaw'
-/** Conventional flight-deck yaw: A turns left, D turns right. */
-export const DEFAULT_KEYBOARD_YAW: KeyboardYawPreference = 'a-left'
+/** Arcade default yaw: A turns right, D turns left. Pilots can invert it in Controls. */
+export const DEFAULT_KEYBOARD_YAW: KeyboardYawPreference = 'a-right'
 export const KEYBOARD_SCHEME_STORAGE_KEY = 'blackout.keyboardScheme'
 /** Preserve the shipped A/D yaw, Q/E roll layout. */
 export const DEFAULT_KEYBOARD_SCHEME: KeyboardControlScheme = 'arcade'
@@ -128,7 +128,7 @@ export function normalizeKeyboardYawPreference(
   fallback: KeyboardYawPreference = DEFAULT_KEYBOARD_YAW,
 ): KeyboardYawPreference {
   if (value === 'a-right' || value === 'a-left') return value
-  return fallback === 'a-right' ? 'a-right' : DEFAULT_KEYBOARD_YAW
+  return fallback === 'a-left' ? 'a-left' : DEFAULT_KEYBOARD_YAW
 }
 
 // Older builds persisted direction even on first launch, including reversed

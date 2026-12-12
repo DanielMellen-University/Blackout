@@ -111,15 +111,16 @@ describe('flight input one-shot controls', () => {
     }
   })
 
-  it('maps the default A/D keys to conventional left/right yaw', () => {
+  it('maps the default A/D keys to A-right / D-left yaw', () => {
     const fake = fakeWindow()
     const input = new InputManager(fake.target)
+    expect(input.keyboardYaw).toBe('a-right')
 
     fake.fire('keydown', 'KeyA')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
     fake.fire('keyup', 'KeyA')
     fake.fire('keydown', 'KeyD')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
 
     input.dispose()
   })
@@ -225,10 +226,10 @@ describe('flight input one-shot controls', () => {
     expect(input.sampleWithDt(0).roll).toBe(-1)
     fake.fire('keyup', 'KeyD')
     fake.fire('keydown', 'KeyQ')
-    expect(input.sampleWithDt(0).yaw).toBe(1)
+    expect(input.sampleWithDt(0).yaw).toBe(-1)
     fake.fire('keyup', 'KeyQ')
     fake.fire('keydown', 'KeyE')
-    expect(input.sampleWithDt(0).yaw).toBe(-1)
+    expect(input.sampleWithDt(0).yaw).toBe(1)
 
     input.dispose()
   })
@@ -722,7 +723,7 @@ describe('flight input one-shot controls', () => {
     input.setKeyboardRollPreference(42 as never)
     input.setKeyboardPitchPreference(null as never)
     input.setKeyboardControlScheme('joystick' as never)
-    expect(input.keyboardYaw).toBe('a-left')
+    expect(input.keyboardYaw).toBe('a-right')
     expect(input.keyboardRoll).toBe('q-left')
     expect(input.keyboardPitch).toBe('w-up')
     expect(input.keyboardScheme).toBe('arcade')
@@ -734,12 +735,12 @@ describe('flight input one-shot controls', () => {
     expect(input.stabilityAssistEnabled).toBe(false)
 
     input.dispose()
-    input.setKeyboardYawPreference('a-right')
+    input.setKeyboardYawPreference('a-left')
     input.setKeyboardRollPreference('q-right')
     input.setKeyboardPitchPreference('w-down')
     input.setKeyboardControlScheme('conventional')
     input.setStabilityAssist(true)
-    expect(input.keyboardYaw).toBe('a-left')
+    expect(input.keyboardYaw).toBe('a-right')
     expect(input.keyboardRoll).toBe('q-left')
     expect(input.keyboardPitch).toBe('w-up')
     expect(input.keyboardScheme).toBe('arcade')
