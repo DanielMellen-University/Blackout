@@ -48,7 +48,7 @@ import {
  * record.
  *
  * Import is validate-then-apply: the whole backup is checked before
- * anything is written, so a rejected import leaves saved data intact.
+ * anything is written. Recovery after a storage failure is best effort.
  * Preview the import first with previewPilotBackupImport; it writes
  * nothing.
  */
@@ -329,9 +329,64 @@ export function importPilotBackup(
   if (!storage || typeof storage.setItem !== 'function') {
     return { ok: false, errors: ['storage is unavailable'] }
   }
-  const store = storage ?? null
-  const writable = storage as PilotBackupStorage & Required<Pick<PilotBackupStorage, 'setItem'>>
-  const backup = parsed.backup
+  // The ordinary record helpers tolerate denied storage. Stage their writes
+  // in memory and remember read failures so they cannot look like empty saves.
+  const writes = new Map<string, string>()
+  const originals = new Map<string, string | null>()
+  let readFailed = false
+  const getItem = (key: string): string | null => {
+    if (!originals.has(key)) {
+      try {
+        originals.set(key, storage.getItem(key))
+      } catch {
+        readFailed = true
+        return null
+      }
+    }
+    return originals.get(key) ?? null
+  }
+  const summary = stagePilotBackup({
+    getItem,
+    setItem(key, value) {
+      getItem(key) // Also snapshot write-only keys such as a winning trace.
+      writes.set(key, value)
+    },
+  }, parsed.backup)
+  if (readFailed) return { ok: false, errors: ['storage could not be read'] }
+
+  const applied: string[] = []
+  for (const [key, value] of writes) {
+    try {
+      storage.setItem(key, value)
+      applied.push(key)
+    } catch {
+      // Web Storage has no multi-key transaction. Undo successful writes in
+      // reverse order and keep trying even if storage also denies a rollback.
+      const errors = [key === SEEDED_RANDOM_RECORDS_STORAGE_KEY
+        ? 'storage refused the seeded records manifest'
+        : 'storage refused the pilot records']
+      let incomplete = false
+      for (const priorKey of applied.reverse()) {
+        const prior = originals.get(priorKey)
+        try {
+          if (prior != null) storage.setItem(priorKey, prior)
+          else if (storage.removeItem) storage.removeItem(priorKey)
+          else incomplete = true
+        } catch {
+          incomplete = true
+        }
+      }
+      if (incomplete) errors.push('rollback incomplete: some pilot records may have changed')
+      return { ok: false, errors }
+    }
+  }
+  return { ok: true, summary }
+}
+
+function stagePilotBackup(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  backup: PilotBackup,
+): PilotBackupImportSummary {
   const summary: PilotBackupImportSummary = {
     coursesAdded: 0,
     coursesMerged: 0,
@@ -349,28 +404,28 @@ export function importPilotBackup(
     ...Object.keys(backup.records.ghost),
   ])
   for (const courseId of [...courseIds].sort()) {
-    const bestLocal = readBestCourseScore(store, courseId)
+    const bestLocal = readBestCourseScore(storage, courseId)
     const bestImported = backup.records.best[courseId] ?? 0
-    const hadLocal = bestLocal > 0 || readCourseHistory(store, courseId) !== null ||
-      readBestCoursePrecisionStreak(store, courseId) > 0 ||
-      readMasteryBadges(store, courseId).length > 0
+    const hadLocal = bestLocal > 0 || readCourseHistory(storage, courseId) !== null ||
+      readBestCoursePrecisionStreak(storage, courseId) > 0 ||
+      readMasteryBadges(storage, courseId).length > 0
     const importedWins = bestImported > bestLocal
     if (importedWins && bestImported > 0) {
       storage.setItem(`${COURSE_BEST_STORAGE_PREFIX}${courseId}`, String(bestImported))
     }
-    const mergedHistory = mergeCourseHistory(store, courseId, backup.records.history[courseId], importedWins)
+    const mergedHistory = mergeCourseHistory(storage, courseId, backup.records.history[courseId], importedWins)
     if (mergedHistory) {
       storage.setItem(
         `${COURSE_HISTORY_STORAGE_PREFIX}${courseId}`,
         serializeCourseHistory(mergedHistory),
       )
     }
-    const streakLocal = readBestCoursePrecisionStreak(store, courseId)
+    const streakLocal = readBestCoursePrecisionStreak(storage, courseId)
     const streakImported = backup.records.streak[courseId] ?? 0
     if (streakImported > streakLocal) {
       storage.setItem(`${COURSE_STREAK_STORAGE_PREFIX}${courseId}`, String(streakImported))
     }
-    const badgesLocal = readMasteryBadges(store, courseId)
+    const badgesLocal = readMasteryBadges(storage, courseId)
     const badgesImported = backup.records.badges[courseId] ?? []
     const badgesMerged = mergeBadges(badgesLocal, badgesImported)
     if (!arraysEqual(badgesMerged, badgesLocal)) {
@@ -398,27 +453,22 @@ export function importPilotBackup(
       summary.coursesMerged += 1
     } else summary.coursesKept += 1
   }
-  const localFavorites = readCourseFavoriteIds(store)
+  const localFavorites = readCourseFavoriteIds(storage)
   const mergedFavorites = mergeCourseIdList(localFavorites, backup.favorites, COURSE_FAVORITES_LIMIT)
   summary.favoritesAdded = mergedFavorites.filter(id => !localFavorites.includes(id))
-  if (summary.favoritesAdded.length > 0) writeCourseFavoriteIds(writable, mergedFavorites)
-  const localRecents = readRecentCourseIds(store)
+  if (summary.favoritesAdded.length > 0) writeCourseFavoriteIds(storage, mergedFavorites)
+  const localRecents = readRecentCourseIds(storage)
   const mergedRecents = mergeCourseIdList(localRecents, backup.recents, COURSE_RECENTS_LIMIT)
   summary.recentsAdded = mergedRecents.filter(id => !localRecents.includes(id))
-  if (summary.recentsAdded.length > 0) writeRecentCourseIds(writable, mergedRecents)
-  const seededBefore = readSeededRandomRecords(store)
+  if (summary.recentsAdded.length > 0) writeRecentCourseIds(storage, mergedRecents)
+  const seededBefore = readSeededRandomRecords(storage)
   const mergedSeeded = mergeSeededRecords(seededBefore, backup.seededRandomRecords)
   summary.seededAdded = mergedSeeded.filter(entry => !seededBefore.some(before => before.id === entry.id)).length
   if (summary.seededAdded > 0 || mergedSeeded.length !== seededBefore.length ||
     mergedSeeded.some((entry, index) => entry.touched !== seededBefore[index]?.touched)) {
-    try {
-      storage.setItem(SEEDED_RANDOM_RECORDS_STORAGE_KEY, JSON.stringify(mergedSeeded))
-    } catch {
-      // Storage denial must not report a partial import as clean.
-      return { ok: false, errors: ['storage refused the seeded records manifest'] }
-    }
+    storage.setItem(SEEDED_RANDOM_RECORDS_STORAGE_KEY, JSON.stringify(mergedSeeded))
   }
-  return { ok: true, summary }
+  return summary
 }
 
 function pilotRecordKeys(storage: PilotBackupStorage | null | undefined): string[] {
