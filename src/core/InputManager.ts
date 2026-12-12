@@ -248,8 +248,8 @@ export class InputManager {
     this.controls.yaw = mergeAxis(keyboardYaw, this.gamepadYaw)
     const rollFirst = this.keyboardControlScheme === 'conventional' ? 'KeyA' : 'KeyQ'
     const rollSecond = this.keyboardControlScheme === 'conventional' ? 'KeyD' : 'KeyE'
-    // Positive roll input rotates around -Z, lowering the left wing.
-    const keyboardRoll = this.keyboardRollPreference === 'q-right'
+    // FlightModel applies tOz = -controls.roll * rollRate (+1 rolls right, -1 rolls left).
+    const keyboardRoll = this.keyboardRollPreference === 'q-left'
       ? this.axis(rollSecond, rollFirst)
       : this.axis(rollFirst, rollSecond)
     this.controls.roll = mergeAxis(keyboardRoll, this.gamepadRoll)
