@@ -294,3 +294,64 @@ describe('pilot backup validation', () => {
     expect(local.snapshot()).toEqual(before)
   })
 })
+
+describe('pilot backup storage failures', () => {
+  const best = `blackout.best.${COURSE}`
+  const streak = `blackout.streak.${COURSE}`
+  const favorites = 'blackout.course-favorites'
+  const recents = 'blackout.course-recents'
+  const manifest = 'blackout.seededRandomRecords.r32.s2'
+  const original = { [best]: '01000', [favorites]: '[ "storm-run" ]', unrelated: 'untouched' }
+  const raw = JSON.stringify(exportPilotBackup(createStorage({
+    [best]: '48000', [streak]: '5', [favorites]: '["range-sweep"]', [recents]: '["storm-run"]',
+    [manifest]: JSON.stringify([{ id: COURSE, touched: 1700 }]),
+  })))
+
+  it.each([streak, favorites, recents, manifest])('restores exact values when %s fails', key => {
+    const local = createStorage(original)
+    const set = local.setItem!
+    let failed = false
+    local.setItem = (k, value) => {
+      if (k === key) {
+        failed = true
+        throw new Error('quota')
+      }
+      set(k, value)
+    }
+    expect(importPilotBackup(local, raw).ok).toBe(false)
+    expect(failed).toBe(true)
+    expect(local.snapshot()).toEqual(original)
+    local.setItem = set
+    expect(importPilotBackup(local, raw).ok).toBe(true)
+    expect(local.getItem(best)).toBe('48000')
+    expect(local.getItem(streak)).toBe('5')
+  })
+
+  it('does not write when reading a local record fails', () => {
+    const local = createStorage(original)
+    const get = local.getItem
+    local.getItem = key => {
+      if (key === streak) throw new Error('denied')
+      return get(key)
+    }
+    let writes = 0
+    local.setItem = () => { writes++ }
+    expect(importPilotBackup(local, raw).ok).toBe(false)
+    expect(writes).toBe(0)
+  })
+
+  it('reports incomplete recovery but still restores earlier keys', () => {
+    const local = createStorage(original)
+    const set = local.setItem!
+    local.setItem = (key, value) => {
+      if (key === favorites) throw new Error('quota')
+      set(key, value)
+    }
+    local.removeItem = () => { throw new Error('denied') }
+    const result = importPilotBackup(local, raw)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.join(' ')).toContain('incomplete')
+    expect(local.getItem(best)).toBe(original[best])
+    expect(local.getItem(streak)).toBe('5')
+  })
+})
