@@ -2,6 +2,7 @@ import { flightConfig } from '../aircraft/flightConfig'
 import { createDefaultControls, type ControlState } from './types'
 import {
   DEFAULT_KEYBOARD_YAW,
+  DEFAULT_KEYBOARD_ROLL,
   normalizeKeyboardYawPreference,
   normalizeKeyboardRollPreference,
   normalizeKeyboardPitchPreference,
@@ -59,7 +60,7 @@ export class InputManager {
   private gamepadMissingPolls = 0
   private gamepadConnectionQueued: 'connected' | 'disconnected' | null = null
   private keyboardYawPreference: KeyboardYawPreference = DEFAULT_KEYBOARD_YAW
-  private keyboardRollPreference: KeyboardRollPreference = 'q-right'
+  private keyboardRollPreference: KeyboardRollPreference = DEFAULT_KEYBOARD_ROLL
   private keyboardPitchPreference: KeyboardPitchPreference = 'w-up'
   private keyboardControlScheme: KeyboardControlScheme = 'arcade'
   private keyboardBindings: KeyboardBindings = {
@@ -247,7 +248,8 @@ export class InputManager {
     this.controls.yaw = mergeAxis(keyboardYaw, this.gamepadYaw)
     const rollFirst = this.keyboardControlScheme === 'conventional' ? 'KeyA' : 'KeyQ'
     const rollSecond = this.keyboardControlScheme === 'conventional' ? 'KeyD' : 'KeyE'
-    const keyboardRoll = this.keyboardRollPreference === 'q-left'
+    // Positive roll input rotates around -Z, lowering the left wing.
+    const keyboardRoll = this.keyboardRollPreference === 'q-right'
       ? this.axis(rollSecond, rollFirst)
       : this.axis(rollFirst, rollSecond)
     this.controls.roll = mergeAxis(keyboardRoll, this.gamepadRoll)

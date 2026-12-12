@@ -33,7 +33,7 @@ export const KEYBOARD_SCHEME_STORAGE_KEY = 'blackout.keyboardScheme'
 /** Preserve the shipped A/D yaw, Q/E roll layout. */
 export const DEFAULT_KEYBOARD_SCHEME: KeyboardControlScheme = 'arcade'
 export const KEYBOARD_ROLL_STORAGE_KEY = 'blackout.keyboardRoll'
-export const DEFAULT_KEYBOARD_ROLL: KeyboardRollPreference = 'q-right'
+export const DEFAULT_KEYBOARD_ROLL: KeyboardRollPreference = 'q-left'
 export const KEYBOARD_PITCH_STORAGE_KEY = 'blackout.keyboardPitch'
 export const DEFAULT_KEYBOARD_PITCH: KeyboardPitchPreference = 'w-up'
 export const KEYBOARD_BINDINGS_STORAGE_KEY = 'blackout.keyboardBindings'
@@ -131,12 +131,17 @@ export function normalizeKeyboardYawPreference(
   return fallback === 'a-right' ? 'a-right' : DEFAULT_KEYBOARD_YAW
 }
 
+// Older builds persisted direction even on first launch, including reversed
+// mappings. Only honor right-first controls explicitly saved after the fix.
 export function readKeyboardYawPreference(
   storage: Pick<Storage, 'getItem'> | null | undefined,
   fallback: KeyboardYawPreference = DEFAULT_KEYBOARD_YAW,
 ): KeyboardYawPreference {
   try {
-    return normalizeKeyboardYawPreference(storage?.getItem(KEYBOARD_YAW_STORAGE_KEY), fallback)
+    const saved = storage?.getItem(KEYBOARD_YAW_STORAGE_KEY)
+    if (saved === 'v2:a-right') return 'a-right'
+    if (saved === 'a-right') return 'a-left'
+    return normalizeKeyboardYawPreference(saved, fallback)
   } catch {
     return normalizeKeyboardYawPreference(undefined, fallback)
   }
@@ -149,7 +154,7 @@ export function writeKeyboardYawPreference(
   try {
     storage?.setItem(
       KEYBOARD_YAW_STORAGE_KEY,
-      normalizeKeyboardYawPreference(preference),
+      normalizeKeyboardYawPreference(preference) === 'a-right' ? 'v2:a-right' : 'a-left',
     )
   } catch {
     /* Storage is optional. */
@@ -167,7 +172,7 @@ export function normalizeKeyboardRollPreference(
   fallback: KeyboardRollPreference = DEFAULT_KEYBOARD_ROLL,
 ): KeyboardRollPreference {
   if (value === 'q-right' || value === 'q-left') return value
-  return fallback === 'q-left' ? 'q-left' : DEFAULT_KEYBOARD_ROLL
+  return fallback === 'q-right' ? 'q-right' : DEFAULT_KEYBOARD_ROLL
 }
 
 export function readKeyboardRollPreference(
@@ -175,7 +180,10 @@ export function readKeyboardRollPreference(
   fallback: KeyboardRollPreference = DEFAULT_KEYBOARD_ROLL,
 ): KeyboardRollPreference {
   try {
-    return normalizeKeyboardRollPreference(storage?.getItem(KEYBOARD_ROLL_STORAGE_KEY), fallback)
+    const saved = storage?.getItem(KEYBOARD_ROLL_STORAGE_KEY)
+    if (saved === 'v2:q-right') return 'q-right'
+    if (saved === 'q-right') return 'q-left'
+    return normalizeKeyboardRollPreference(saved, fallback)
   } catch {
     return normalizeKeyboardRollPreference(undefined, fallback)
   }
@@ -188,7 +196,7 @@ export function writeKeyboardRollPreference(
   try {
     storage?.setItem(
       KEYBOARD_ROLL_STORAGE_KEY,
-      normalizeKeyboardRollPreference(preference),
+      normalizeKeyboardRollPreference(preference) === 'q-right' ? 'v2:q-right' : 'q-left',
     )
   } catch {
     /* Storage is optional. */
