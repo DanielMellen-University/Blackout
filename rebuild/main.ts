@@ -200,7 +200,7 @@ type Phase='ready'|'pause'|ReturnType<typeof start>['state']
 let p=start(), phase:Phase='ready', last=performance.now(), best=Infinity
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
-const objective=free?'Explore the coast. Release a turn to hold your new heading.':
+const objective=free?'W/S pitch the nose. Release to hold the climb or dive. Roll with Q/E, then pull with W to turn.':
   'Fly through all eight gold rings in order. Pale blue marks the next ring.'
 el('goal').textContent=objective+(free?'':' Release a turn to straighten out.')
 el('location').textContent=place
@@ -285,8 +285,9 @@ window.addEventListener('keydown',e=>{
 })
 function pose(){
   jet.position.set(p.x,p.y,p.z)
-  jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
-  jet.velocity.set(0,0,p.speed).applyQuaternion(jet.orientation)
+  if(free)jet.orientation.copy(p.attitude)
+  else jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
+  jet.velocity.copy(p.direction).multiplyScalar(p.speed)
   if(phase!=='ready')jet.animate(p.time,boosting())
 }
 const rotation=new T.Euler()

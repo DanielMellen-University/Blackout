@@ -1,3 +1,5 @@
+import { Quaternion, Vector3 } from 'three'
+
 // World +Z is down-course. In the rear view +X is the pilot's left.
 const { sin, cos, abs, max, min, hypot, exp } = Math
 export const radius = 57 * 1.5
@@ -23,7 +25,35 @@ export function bed(x: number, z: number) {
 
 export function start() {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
-    speed: 198, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    attitude: new Quaternion(), direction: new Vector3(0,0,1),
+    pitchRate: 0, rollRate: 0, speed: 198, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+}
+
+const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
+const rotation = new Quaternion(), aim = new Vector3()
+
+// In free flight the nose can pass through vertical. Keep attitude in
+// local axes so a pull while rolled follows the wings through the turn.
+function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
+  const oldBank = p.bank
+  const rate = turn * oldBank > 0 ? 11 : turn ? 5 : 8
+  p.bank += (-turn * .94 - oldBank) * (1 - exp(-rate * dt))
+  p.rollRate += (roll * 3.5 - p.rollRate) * (1 - exp(-(roll ? 12 : 23) * dt))
+  p.pitchRate += (pull * .76 - p.pitchRate) * (1 - exp(-(pull ? 10 : 18) * dt))
+
+  // Bank builds the turn. A small direct component keeps taps useful.
+  // The same input carves a wider arc under boost.
+  const steer = .24 * turn - .76 * (turn * p.bank > 0 ? 0 : p.bank) / .94
+  const turnRate = steer * .59 * min(1.25,198 / p.speed)
+  p.attitude.premultiply(rotation.setFromAxisAngle(up, turnRate * dt))
+    .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank + p.rollRate * dt))
+    .multiply(rotation.setFromAxisAngle(right, -p.pitchRate * dt)).normalize()
+
+  // Momentum follows the nose with a short lag, including on reversal.
+  aim.copy(nose).applyQuaternion(p.attitude)
+  p.direction.lerp(aim, 1 - exp(-10 * dt)).normalize()
+  if (hypot(aim.x,aim.z) > .0001) p.yaw = Math.atan2(aim.x,aim.z)
+  p.pitch = Math.asin(max(-1,min(1,aim.y)))
 }
 
 export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain?: (x:number,z:number)=>number) {
@@ -34,20 +64,28 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   for (let i = 0; i < count && p.state === 'racing'; i++) {
     const turn = axis('KeyA', 'KeyD')
-    p.speed = damp(p.speed, 198 + 84 * axis('ShiftLeft', 'Space'), 1.7)
-    p.yaw = terrain ? p.yaw + turn * .59 * dt : damp(p.yaw, turn * 0.59, 5)
-    p.pitch = damp(p.pitch, axis('KeyW', 'KeyS') * 0.32, 6)
-    // Free flight reverses heading immediately. Unwind the previous lean
-    // faster until level, then use the usual entry and release response.
-    const reversing = terrain && turn * p.bank > 0
-    p.bank = damp(p.bank, -turn * 0.68, reversing ? 9 : 5)
-    p.roll += axis('KeyE', 'KeyQ') * 3.5 * dt
-    const forward = p.speed * cos(p.pitch)
+    const pull = axis('KeyW', 'KeyS'), roll = axis('KeyE', 'KeyQ')
+    if (terrain) {
+      freeStep(p, turn, pull, roll, dt)
+    } else {
+      // Course assist returns the nose to the route on release.
+      p.yaw = damp(p.yaw, turn * .59, 5)
+      p.pitch = damp(p.pitch, pull * .32, 6)
+      p.bank = damp(p.bank, -turn * .68, 5)
+      p.rollRate = damp(p.rollRate, roll * 3.5, roll ? 12 : 23)
+      p.roll += p.rollRate * dt
+      p.direction.set(cos(p.pitch)*sin(p.yaw), sin(p.pitch), cos(p.pitch)*cos(p.yaw))
+    }
+    const power = axis('ShiftLeft', 'Space')
+    const drag = 9 * p.bank * p.bank + 5 * p.pitchRate * p.pitchRate
+    const target = 198 + 84 * power - 34 * p.direction.y - drag
+    p.speed = damp(p.speed, target, power ? 1.7 : 1.05)
+    const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
     const gate = gates[p.cleared]!
-    const slice = terrain ? dt : min(dt, (gate.z - p.z) / (forward * cos(p.yaw)))
-    p.x += forward * sin(p.yaw) * slice
-    p.y += p.speed * sin(p.pitch) * slice
-    p.z += forward * cos(p.yaw) * slice
+    const slice = terrain ? dt : min(dt, (gate.z - p.z) / vz)
+    p.x += vx * slice
+    p.y += vy * slice
+    p.z += vz * slice
     p.time += slice
     if (p.y <= max(0, (terrain ?? bed)(p.x, p.z)) + 2) p.state = 'impact'
     else if (!terrain && gate.z - p.z < 1e-7) {
@@ -56,9 +94,9 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       // Preserve the remainder of this frame at intermediate gates.
       if (p.state === 'racing') {
         const rest = dt - slice
-        p.x += forward * sin(p.yaw) * rest
-        p.y += p.speed * sin(p.pitch) * rest
-        p.z += forward * cos(p.yaw) * rest
+        p.x += vx * rest
+        p.y += vy * rest
+        p.z += vz * rest
         p.time += rest
       }
     }
