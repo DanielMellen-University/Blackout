@@ -4,13 +4,28 @@ import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { advance, start, bed, river, gates, radius } from './race.ts'
 
+import { ground, level, steps } from './inlet'
+import { rockShader, waterShader } from './surfaces'
+const free=new URLSearchParams(location.search).has('flight')
+const groundAt=free?ground:bed
 const el = (id:string) => document.getElementById(id)!
+if(free){
+  document.title='Blackout · Silver Inlet'
+  document.querySelector('.brand')!.lastChild!.textContent='Silver Inlet'
+  el('title').textContent='Silver Inlet'
+  el('tag').textContent='Blackout  /  Free flight'
+  el('detail').textContent='Explore the coast. Hold A or D to turn and release to keep your heading.'
+  el('switch').textContent='Copper Narrows'
+  el('switch').setAttribute('href','./')
+  el('track').hidden=true
+  el('track').style.display='none'
+}
 const canvas = document.querySelector('canvas')!
 const renderer = new T.WebGLRenderer({canvas, antialias:true})
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
-setGroundHeightSampler((x,z) => Math.max(0, bed(x,z)))
+setGroundHeightSampler((x,z) => Math.max(0, groundAt(x,z)))
 const jet = createRacer()
 scene.add(jet.mesh)
 scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
@@ -41,21 +56,34 @@ texture.minFilter=T.LinearMipmapLinearFilter
 texture.generateMipmaps=true
 texture.needsUpdate=true
 const clock={value:0}
+const focus={value:new T.Vector2()}
 const vertexShader = `
+#ifdef GRID
+  attribute vec3 coarse,coarseNormal;
+  uniform vec2 focus;
+  uniform float spacing;
+#endif
 varying vec3 world, slope;
 varying float elevation;
 void main(){
-  elevation=position.y;
-  slope=normal;
-  world=(modelMatrix*vec4(position,1.)).xyz;
+  #ifdef GRID
+    vec2 d=abs(position.xz-focus);
+    float blend=smoothstep(20.,29.,max(d.x,d.y)/spacing);
+    world=mix(position,coarse,blend);
+    slope=mix(normal,coarseNormal,blend);
+  #else
+    slope=normal;
+    world=(modelMatrix*vec4(position,1.)).xyz;
+  #endif
+  elevation=world.y;
   #ifdef RIVER
     world.y=0.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
-function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={}){
+function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step=0){
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{grain:{value:texture},clock}, defines,
+    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step}}, defines,
     vertexShader, side:T.DoubleSide, fragmentShader:`
       varying vec3 world, slope;
       varying float elevation;
@@ -68,6 +96,13 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={}){
         float glow=max(dot(ray,lightDir),0.);
         float haze=1.-exp(-dot(world-cameraPosition,world-cameraPosition)*.00000025);
         vec3 horizon=vec3(1.,.706,.54)+vec3(.17,.21,.18)*pow(glow,18.);
+        #ifdef GRID
+          float dist=length(world-cameraPosition);
+          float veil=.62*(1.-exp(-dist*.000108))+.46*smoothstep(10800.,18500.,dist);
+          vec3 skyColor=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
+          vec3 air=mix(vec3(.61,.71,.84),skyColor,smoothstep(3000.,15600.,dist));
+          veil=min(veil,1.);
+        #endif
         ${fragmentShader}
       }`
   }))
@@ -84,7 +119,14 @@ sky.material.depthWrite=false
 sky.renderOrder=-2
 // Spend the existing grid columns near the racing line. Adjacent tiles
 // evaluate identical edge normals from the continuous collision surface.
-for(let tile=-2;tile<20;tile++){
+const levels=free?steps.map(step=>{
+  const grid=level(step)
+  for(const mesh of [surface(grid.geo,rockShader,{GRID:1},step),surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)]){
+    mesh.frustumCulled=false
+  }
+  return grid
+}):[]
+if(!free)for(let tile=-2;tile<20;tile++){
   const geo=new T.PlaneGeometry(192,480,192,32)
   const pos=geo.attributes.position!
   const strip=new T.PlaneGeometry(48,480,48,32)
@@ -140,7 +182,7 @@ for(let tile=-2;tile<20;tile++){
 
 const rim=new T.TorusGeometry(radius,3,8,96)
 const edge=new T.TorusGeometry(radius,4.7,8,96)
-const rings=gates.map(({x,y,z})=>{
+const rings=(free?[]:gates).map(({x,y,z})=>{
   const group=new T.Group()
   const core=new T.Mesh(rim,new T.MeshBasicMaterial({color:0xffcf62,fog:false}))
   const outline=new T.Mesh(edge,new T.MeshBasicMaterial({color:0x482937,side:T.BackSide}))
@@ -164,7 +206,7 @@ function play(){
 }
 function panel(title:string,detail:string){
   el('title').textContent=title
-  el('tag').textContent='Copper Narrows   /   '+p.cleared+' of 8 cleared'
+  el('tag').textContent=free?'Silver Inlet  /  Free flight':'Copper Narrows   /   '+p.cleared+' of 8 cleared'
   el('detail').textContent=detail
   el('play').textContent=phase==='pause'?'Resume ↵':'Fly again ↵'
   el('panel').hidden=false
@@ -208,7 +250,7 @@ function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
   if(phase==='racing'){
-    advance(p,keys,dt)
+    advance(p,keys,dt,free?ground:undefined)
     phase=p.state
     if(phase==='finish'){
       best=Math.min(best,p.time)
@@ -216,6 +258,8 @@ function frame(now:number){
     }else if(phase!=='racing')panel(phase==='miss'?'Gate missed':'Terrain contact',fmt(p.time)+'   ·   R to retry')
   }
   pose()
+  focus.value.set(p.x,p.z)
+  for(const grid of levels)grid.update(p.x,p.z)
   views.update(jet,dt)
   sky.position.copy(views.camera.position)
   rings.forEach((ring,i)=>{
@@ -223,13 +267,14 @@ function frame(now:number){
     ring.core.material.color.set(i===p.cleared?0xffce55:0xc3edff)
     el('track').children[i]!.className=i<p.cleared?'done':i===p.cleared?'live':''
   })
-  el('progress').textContent=p.cleared+' / 8 cleared'
+  el('progress').textContent=free?'Free flight':p.cleared+' / 8 cleared'
   el('timer').textContent=fmt(p.time)
   el('mode').textContent=views.mode
   el('speed').textContent=String(Math.round(p.speed*1.944))
-  el('agl').textContent=String(Math.round(p.y-Math.max(0,bed(p.x,p.z))))
+  el('agl').textContent=String(Math.round(p.y-Math.max(0,groundAt(p.x,p.z))))
   const gate=gates[p.cleared]
-  if(gate){
+  if(free)el('guide').textContent=String((360-Math.round(p.yaw*180/Math.PI)%360)%360).padStart(3,'0')+'°'
+  else if(gate){
     const dx=gate.x-p.x,dy=gate.y-p.y,dz=gate.z-p.z
     const cue=Math.abs(dx)<20?'•':dx>0?'◀':'▶'
     const climb=Math.abs(dy)<20?'':dy>0?' ↑':' ↓'

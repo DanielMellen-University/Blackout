@@ -26,7 +26,7 @@ export function start() {
     speed: 198, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
-export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number) {
+export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain?: (x:number,z:number)=>number) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact and gate crossings independent of display rate.
   const count = Math.ceil(seconds * 120)
@@ -35,19 +35,19 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   for (let i = 0; i < count && p.state === 'racing'; i++) {
     const turn = axis('KeyA', 'KeyD')
     p.speed = damp(p.speed, 198 + 84 * axis('ShiftLeft', 'Space'), 1.7)
-    p.yaw = damp(p.yaw, turn * 0.59, 5)
+    p.yaw = terrain ? p.yaw + turn * .59 * dt : damp(p.yaw, turn * 0.59, 5)
     p.pitch = damp(p.pitch, axis('KeyW', 'KeyS') * 0.32, 6)
     p.bank = damp(p.bank, -turn * 0.68, 5)
     p.roll += axis('KeyE', 'KeyQ') * 3.5 * dt
     const forward = p.speed * cos(p.pitch)
     const gate = gates[p.cleared]!
-    const slice = min(dt, (gate.z - p.z) / (forward * cos(p.yaw)))
+    const slice = terrain ? dt : min(dt, (gate.z - p.z) / (forward * cos(p.yaw)))
     p.x += forward * sin(p.yaw) * slice
     p.y += p.speed * sin(p.pitch) * slice
     p.z += forward * cos(p.yaw) * slice
     p.time += slice
-    if (p.y <= max(0, bed(p.x, p.z)) + 2) p.state = 'impact'
-    else if (gate.z - p.z < 1e-7) {
+    if (p.y <= max(0, (terrain ?? bed)(p.x, p.z)) + 2) p.state = 'impact'
+    else if (!terrain && gate.z - p.z < 1e-7) {
       if (hypot(p.x - gate.x, p.y - gate.y) > radius) p.state = 'miss'
       else if (++p.cleared === gates.length) p.state = 'finish'
       // Preserve the remainder of this frame at intermediate gates.

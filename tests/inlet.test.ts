@@ -1,0 +1,53 @@
+import { expect, it } from 'vitest'
+import { fjord, ground, level, steps } from '../rebuild/inlet'
+import { advance, start } from '../rebuild/race'
+
+it('reuses the grid and samples only entering strips in either direction',()=>{
+  const l=level(10)
+  const position=l.geo.getAttribute('position')
+  expect(l.update(0,0)).toBe(65*65)
+  expect(l.update(10,9)).toBe(0)
+  expect(l.update(21,9)).toBe(130)
+  expect(l.update(-1,9)).toBe(260)
+  l.update(21940,-830)
+  l.update(0,0)
+  expect(l.geo.getAttribute('position')).toBe(position)
+  for(let i=0;i<position.count;i++){
+    expect(position.getY(i)).toBeCloseTo(fjord(position.getX(i),position.getZ(i)),3)
+  }
+})
+
+it('matches collapsed edges to the next grid across positive and negative shifts',()=>{
+  for(const step of steps.slice(0,-1)){
+    const fine=level(step),parent=level(2*step)
+    for(const [x,z] of [[-1,0],[0,-1],[0,0],[2.1,3.8]] as const){
+      fine.update(x*step,z*step)
+      parent.update(x*step,z*step)
+      const outer=fine.geo.getAttribute('coarse'),inner=parent.geo.getAttribute('position')
+      const used=new Set(parent.geo.index!.array)
+      const at=(i:number)=>[inner.getX(i),inner.getY(i),inner.getZ(i)].join()
+      const points=new Set(Array.from(used,at))
+      for(let i=0;i<outer.count;i++){
+        if(i>=65 && i<65*64 && i%65!==0 && i%65!==64)continue
+        if(!points.has([outer.getX(i),outer.getY(i),outer.getZ(i)].join()))
+          throw new Error('Missing edge vertex '+i+' at spacing '+step)
+      }
+      expect(used.size).toBe(65*65-31*31)
+    }
+  }
+})
+
+it('flies past the circuit distance, turns back, and uses the surface for contact',()=>{
+  const jet=start()
+  advance(jet,new Set(['KeyW']),36,ground)
+  expect(jet.z).toBeGreaterThan(6400)
+  expect(jet.cleared).toBe(0)
+  advance(jet,new Set(['KeyA']),Math.PI/.59,ground)
+  const z=jet.z
+  advance(jet,new Set(),1,ground)
+  expect(jet.z).toBeLessThan(z)
+  expect(jet.state).toBe('racing')
+  jet.y=ground(jet.x,jet.z)+1
+  advance(jet,new Set(),.01,ground)
+  expect(jet.state).toBe('impact')
+})
