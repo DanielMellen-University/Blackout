@@ -1,49 +1,97 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.svg">
 <meta name="last-release" content="v0.13.0 / Systems expansion">
 <title>Blackout · Copper Narrows</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#080f20;color:#f2f7ff;font:600 clamp(11px,1.15vw,16px)/1.4 system-ui;overflow:hidden}
-canvas{position:fixed;inset:0;display:block;width:100%;height:100%}
-header,footer{position:fixed;left:2.5vw;right:2.5vw;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
-header{top:3vh}footer{bottom:3vh;align-items:end}
-.box,section{background:#080f20ee;box-shadow:0 6px 24px #060c212b;border:1px solid #a4caff33;border-radius:10px;padding:.65em 1em}
-b,small{display:block;font:bold .78em/1.6 monospace;letter-spacing:.14em;color:#96cdfd;text-transform:uppercase}
-strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
-em{font-style:normal;color:#ffb557}
-#track{display:flex;gap:4px;margin-top:.35em}i{height:4px;background:#42516a;width:1.45em;border-radius:4px}
-i.done{background:#88d6ff}i.live{background:#ffb557}
-#guide{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font:700 1em/1.4 monospace}
-#panel{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);width:min(94vw,480px);padding:1.15em 1.6em;text-align:center}
-h1{font:900 clamp(22px,3vw,38px)/1.12 system-ui;letter-spacing:-.04em;margin:.1em 0}
-p{margin:.55em 0;color:#cedef4}
-button{background:#ffb557;color:#080f20;border:0;border-radius:6px;font:800 1em system-ui;cursor:pointer;padding:.72em 2.3em;margin-top:.45em}
-button:hover{background:#ffd290}
-body:has(section:not([hidden])) footer{display:none}
-@media(max-width:640px){.brand{display:none}#guide{position:static;transform:none} .box{padding:.5em}}
-</style>
-<canvas></canvas>
-<header>
-<div class="box brand"><b>Blackout</b>Copper Narrows</div>
-<div class="box"><b id="progress"></b><div id="track"></div></div>
-<div class="box"><b id="mode"></b><strong id="timer"></strong></div>
-</header>
-<footer>
-<div class="box"><b>Speed · kt</b><strong id="speed"></strong></div>
-<div class="box" id="guide"></div>
-<div class="box"><b>AGL · m</b><strong id="agl"></strong></div>
-</footer>
-<section id="panel">
-<small id="tag">Blackout &nbsp; / &nbsp; Canyon circuit &nbsp; · &nbsp; 6.4 km</small>
-<h1 id="title">Copper Narrows</h1>
-<p id="detail">Fly through all eight gold rings. Fastest time wins.</p>
-<p>A / D steer &nbsp; · &nbsp; W / S climb and dive &nbsp; · &nbsp; Q / E roll<br>
-Shift accelerate &nbsp; · &nbsp; Space brake &nbsp; · &nbsp; C camera &nbsp; · &nbsp; R retry</p>
-<a id="switch" style="color:#96cdfd;margin-right:1.5em" href="?flight">Free flight</a><button id="play">Fly now &nbsp; ↵</button>
-</section>
+<link rel="stylesheet" href="/rebuild/deck.css">
+</head>
+<body>
+<canvas tabindex="-1" aria-label="Flight view"></canvas>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="wings" viewBox="0 0 64 28">
+    <path fill="currentColor" d="M0 2h23l9 16 9-16h23l-5 6H45l-2 3h13l-5 6H40l-6 10h-4l-6-10H13l-5-6h13l-2-3H5z"/>
+  </symbol>
+  <symbol id="canyon" viewBox="0 0 100 56">
+    <path d="M0 47 21 24l3-17 17 1-3 21-10 18M6 48l20-21 4-19m5 38 9-14 4-12h8l6 18 10 9M57 20l8-8 2-8h20l-1 18 12 24M66 11l8 19 14 17m-87 4h95M51 40c-21 5 20 4 1 14"/>
+  </symbol>
+  <symbol id="inlet" viewBox="0 0 100 56">
+    <path d="M0 45 27 16l12 12L59 2l36 43M18 26l8-2 5 5 3-5m12-4 10-6 4 8 5-5 12 8M26 45l13-17m19 17 17-15M4 46h86m-76 4h42m8 0h14m-47 4h32"/>
+  </symbol>
+</svg>
+<div id="loading" role="status">
+  <svg class="insignia" aria-hidden="true"><use href="#wings"/></svg>
+  <div class="wordmark">BLACKOUT<span>/</span></div>
+  <div class="runway"></div>
+  <b id="stage">Loading flight deck</b>
+  <noscript>Enable JavaScript to fly.</noscript>
+</div>
+<div id="hud" hidden>
+  <header>
+    <div class="box brand"><b>Blackout</b><span id="location"></span></div>
+    <div class="box"><b id="progress"></b><div id="track"></div></div>
+    <div class="box"><b id="mode"></b><strong id="timer"></strong></div>
+  </header>
+  <footer>
+    <div class="box" id="power"><b>Speed · kt</b><strong id="speed"></strong><b id="boost">» Boost</b></div>
+    <div class="box" id="guide"></div>
+    <div class="box"><b>AGL · m</b><strong id="agl"></strong></div>
+  </footer>
+</div>
+<main id="panel" hidden>
+  <div class="deck">
+    <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Flight simulator</div>
+    <h1 class="wordmark">BLACKOUT<span>/</span></h1>
+    <div id="plan">
+      <div class="rule"><b>Flight plan</b></div>
+      <nav aria-label="Flight plan">
+        <a id="copper" href="./">
+          <span><b>Gate race &nbsp; / &nbsp; 6.4 km</b>Copper Narrows</span>
+          <svg aria-hidden="true"><use href="#canyon"/></svg>
+        </a>
+        <a id="silver" href="?flight">
+          <span><b>Free flight</b>Silver Inlet</span>
+          <svg aria-hidden="true"><use href="#inlet"/></svg>
+        </a>
+      </nav>
+    </div>
+    <div id="report" hidden><b id="tag"></b><h2 id="title"></h2></div>
+    <p id="detail"></p>
+    <button id="play" class="primary"><span>Launch flight</span><kbd>Enter ↵</kbd></button>
+    <div class="actions">
+      <button id="restart" hidden>Retry <kbd>R</kbd></button>
+      <button id="help">How to play <kbd>H</kbd></button>
+      <button id="home" hidden>Main menu</button>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="manual">
+  <div class="rule"><b>Blackout &nbsp; / &nbsp; Flight manual</b></div>
+  <h2 id="manual">How to play</h2>
+  <p id="goal"></p>
+  <div class="columns">
+    <div>
+      <b>Flight</b>
+      <div><kbd>A</kbd><kbd>D</kbd>Turn left / right</div>
+      <div><kbd>W</kbd><kbd>S</kbd>Climb / dive</div>
+      <div><kbd>Q</kbd><kbd>E</kbd>Roll left / right</div>
+      <div><kbd>Left Shift</kbd>Hold to boost</div>
+      <div><kbd>Space</kbd>Hold to brake</div>
+    </div>
+    <div>
+      <b>View &amp; session</b>
+      <div><kbd>C</kbd>Chase / orbit / cockpit</div>
+      <div><kbd>Middle drag</kbd>Look around</div>
+      <div><kbd>Wheel</kbd>Zoom outside</div>
+      <div><kbd>Esc</kbd>Pause / resume</div>
+      <div><kbd>R</kbd>Restart flight</div>
+    </div>
+  </div>
+  <p>Speed is in knots. AGL shows metres above the surface.</p>
+  <button class="primary" id="back" autofocus>Back <kbd>Esc</kbd></button>
+</dialog>
 <script type="module" src="/rebuild/main.ts"></script>
+</body>
 </html>

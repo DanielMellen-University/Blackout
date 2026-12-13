@@ -9,17 +9,10 @@ import { rockShader, waterShader } from './surfaces'
 const free=new URLSearchParams(location.search).has('flight')
 const groundAt=free?ground:bed
 const el = (id:string) => document.getElementById(id)!
-if(free){
-  document.title='Blackout · Silver Inlet'
-  document.querySelector('.brand')!.lastChild!.textContent='Silver Inlet'
-  el('title').textContent='Silver Inlet'
-  el('tag').textContent='Blackout  /  Free flight'
-  el('detail').textContent='Explore the coast. Hold A or D to turn and release to keep your heading.'
-  el('switch').textContent='Copper Narrows'
-  el('switch').setAttribute('href','./')
-  el('track').hidden=true
-  el('track').style.display='none'
-}
+const place=free?'Silver Inlet':'Copper Narrows'
+document.title='Blackout · '+place
+el('stage').textContent='Preparing '+place
+await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
 const renderer = new T.WebGLRenderer({canvas, antialias:true})
 const scene = new T.Scene()
@@ -33,7 +26,9 @@ const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
 scene.add(sun)
 scene.fog = new T.FogExp2(0xffc79b,0.00056)
+let resized=true
 function resize(){
+  resized=true
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
   renderer.setSize(innerWidth,innerHeight,false)
   views.resize(innerWidth,innerHeight)
@@ -194,76 +189,144 @@ const rings=(free?[]:gates).map(({x,y,z})=>{
 })
 
 const keys=new Set<string>()
-let p=start(), phase='ready', last=performance.now(), best=Infinity
-function play(){
+const boosting=()=>keys.has('ShiftLeft')&&!keys.has('Space')
+type Phase='ready'|'pause'|ReturnType<typeof start>['state']
+let p=start(), phase:Phase='ready', last=performance.now(), best=Infinity
+const manual=document.querySelector('dialog')!
+const plan=el('plan'), deck=el('panel'), playButton=el('play')
+const objective=free?'Explore the coast. Release a turn to hold your new heading.':
+  'Fly through all eight gold rings in order. Pale blue marks the next ring.'
+el('goal').textContent=objective+(free?'':' Release a turn to straighten out.')
+el('location').textContent=place
+el('track').hidden=free
+const selected=el(free?'silver':'copper')
+selected.setAttribute('aria-current','true')
+selected.onclick=e=>{e.preventDefault();playButton.focus()}
+
+function showPanel(title:string,detail:string){
+  const ready=phase==='ready'
   keys.clear()
-  p=start()
-  phase='racing'
-  el('panel').hidden=true
-  last=performance.now()
-  pose()
-  views.setMode(views.mode,jet)
-}
-function panel(title:string,detail:string){
+  el('hud').hidden=true
+  deck.hidden=false
+  plan.hidden=!ready
+  el('report').hidden=ready
+  el('restart').hidden=phase!=='pause'
+  el('home').hidden=ready
   el('title').textContent=title
-  el('tag').textContent=free?'Silver Inlet  /  Free flight':'Copper Narrows   /   '+p.cleared+' of 8 cleared'
+  el('tag').textContent=place+'  /  '+(free?'Free flight':p.cleared+' of 8 cleared')
   el('detail').textContent=detail
-  el('play').textContent=phase==='pause'?'Resume ↵':'Fly again ↵'
-  el('panel').hidden=false
+  playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
+  playButton.focus({preventScroll:true})
+  deck.scrollTop=0
+}
+function fly(resume=false){
+  keys.clear()
+  phase='racing'
+  if(!resume){
+    p=start()
+    jet.mesh.visible=true
+    pose()
+    views.setMode(views.mode,jet)
+  }
+  deck.hidden=true
+  el('hud').hidden=false
+  canvas.focus()
+  last=performance.now()
 }
 function pause(){
-  keys.clear()
-  if(phase==='racing'){
-    phase='pause'
-    panel('Paused','Press Enter to resume or R to start over.')
-  }
+  if(phase!=='racing')return
+  phase='pause'
+  showPanel('Paused',fmt(p.time)+'   ·   '+el('speed').textContent+' kt   ·   '+el('agl').textContent+' m AGL')
 }
-function action(){
-  if(phase==='pause'){
-    phase='racing'
-    last=performance.now()
-    el('panel').hidden=true
-  }else if(phase!=='racing')play()
+function home(){
+  phase='ready'
+  p=start()
+  jet.mesh.visible=true
+  showPanel('',objective)
 }
-el('play').onclick=action
+playButton.onclick=()=>fly(phase==='pause')
+el('restart').onclick=()=>fly()
+el('home').onclick=home
+function help(){
+  manual.showModal()
+  manual.scrollTop=0
+}
+el('help').onclick=help
+el('back').onclick=()=>manual.close()
 window.addEventListener('blur',pause)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey)return
-  if(['Space','Enter'].includes(e.code))e.preventDefault()
-  if(e.repeat)return
-  if(e.code==='Enter')action()
-  else if(e.code==='KeyR')play()
-  else if(e.code==='Escape')phase==='pause'?action():pause()
-  else if(e.code==='KeyC')views.toggleMode(jet)
-  else if(phase==='racing')keys.add(e.code)
+  if(e.metaKey||e.ctrlKey||e.altKey||manual.open||!el('loading').hidden)return
+  if(e.repeat && e.code!=='Tab'){e.preventDefault();return}
+  if(e.code==='Escape'){
+    if(phase==='pause')fly(true)
+    else pause()
+  }else if(e.code==='KeyR')fly()
+  else if(phase!=='racing'){
+    // Keep native Enter/Space activation for links and buttons.
+    if(e.code==='KeyH')help()
+    else if(e.code==='Enter' && document.activeElement===document.body)playButton.click()
+    else if(phase==='ready' && ['ArrowUp','ArrowDown'].includes(e.code)){
+      e.preventDefault()
+      el(e.code==='ArrowUp'?'copper':'silver').focus()
+    }
+  }else if(e.code==='KeyC')views.toggleMode(jet)
+  else{
+    if(e.code==='Space')e.preventDefault()
+    keys.add(e.code)
+  }
 })
 function pose(){
   jet.position.set(p.x,p.y,p.z)
   jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
   jet.velocity.set(0,0,p.speed).applyQuaternion(jet.orientation)
-  jet.animate(p.time)
+  if(phase!=='ready')jet.animate(p.time,boosting())
 }
 const rotation=new T.Euler()
 const fmt=(t:number)=>t.toFixed(2)+' s'
+// Keep menu composition independent of the player's three camera rigs.
+const portrait=new T.PerspectiveCamera(35,1,.1,views.camera.far)
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
+function titleView(now:number){
+  const narrow=innerWidth<=720 && innerHeight>540
+  const drift=reduceMotion.matches?0:Math.sin(now*.00032)
+  const angle=(free?-.13:.12)+.038*drift
+  const compact=innerWidth<1020
+  const distance=narrow?24*innerHeight/innerWidth:Math.max(18,(compact?48:43)*innerHeight/innerWidth)
+  jet.position.y=free?208:270
+  jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
+  portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
+  portrait.lookAt(jet.position)
+  const shift=compact ? .238 : .205
+  portrait.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*shift,narrow?innerHeight*.275:0,innerWidth,innerHeight)
+  jet.animate(reduceMotion.matches?0:now*.001)
+  return portrait
+}
 function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
+  if(!resized && phase!=='ready' && phase!=='racing'){
+    requestAnimationFrame(frame)
+    return
+  }
+  resized=false
   if(phase==='racing'){
     advance(p,keys,dt,free?ground:undefined)
     phase=p.state
     if(phase==='finish'){
       best=Math.min(best,p.time)
-      panel('Circuit complete',fmt(p.time)+'   ·   Session best '+fmt(best))
-    }else if(phase!=='racing')panel(phase==='miss'?'Gate missed':'Terrain contact',fmt(p.time)+'   ·   R to retry')
+      showPanel('Circuit complete',fmt(p.time)+'   ·   Session best '+fmt(best))
+    }else if(phase!=='racing')showPanel(phase==='miss'?'Gate missed':'Terrain contact',fmt(p.time)+'   ·   R to retry')
   }
   pose()
   focus.value.set(p.x,p.z)
   for(const grid of levels)grid.update(p.x,p.z)
-  views.update(jet,dt)
-  sky.position.copy(views.camera.position)
+  if(phase==='racing')views.update(jet,dt)
+  const camera=phase==='ready'?titleView(now):views.camera
+  sky.position.copy(camera.position)
   rings.forEach((ring,i)=>{
-    ring.group.visible=i>=p.cleared && i<=p.cleared+1
+    ring.group.visible=phase!=='ready' && i>=p.cleared && i<=p.cleared+1
     ring.core.material.color.set(i===p.cleared?0xffce55:0xc3edff)
     el('track').children[i]!.className=i<p.cleared?'done':i===p.cleared?'live':''
   })
@@ -281,7 +344,12 @@ function frame(now:number){
     el('guide').textContent=cue+'  GATE '+(p.cleared+1)+'  ·  '+Math.round(Math.hypot(dx,dy,dz))+' m'+climb
   }
   clock.value=p.time
-  renderer.render(scene,views.camera)
+  el('power').classList.toggle('active',boosting())
+  renderer.render(scene,camera)
+  if(!el('loading').hidden){
+    el('loading').hidden=true
+    home()
+  }
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

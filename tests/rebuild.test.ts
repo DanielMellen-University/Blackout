@@ -129,3 +129,22 @@ it('keeps the exterior within the previous model budget and mirrors the sculpted
     }
   }
 })
+
+it('flares on boost, holds on pause and resets on retry at the same speed', () => {
+  const jet = createRacer()
+  const plume = jet.mesh.children[2]!
+  jet.velocity.z = 198
+  jet.animate(0)
+  const idle = plume.scale.z
+  jet.animate(.2, true)
+  const boosted = plume.scale.z
+  expect(boosted).toBeGreaterThan(3 * idle)
+  jet.animate(.2, false)
+  expect(plume.scale.z).toBe(boosted)
+  jet.animate(.3, false)
+  expect(plume.scale.z).toBeLessThan(boosted)
+  expect(plume.scale.z).toBeGreaterThan(idle)
+  jet.animate(0)
+  expect(plume.scale.z).toBe(idle)
+  expect(jet.speed).toBe(198)
+})

@@ -1,6 +1,6 @@
 # Blackout · Copper Narrows
 
-Select **Free flight** on the opening panel or open `/?flight` to explore Silver Inlet. A and D turn the jet. Release to hold the new heading. Use the Copper Narrows link on the pause panel to return.
+Select **Free flight** on the opening panel or open `/?flight` to explore Silver Inlet. A and D turn the jet. Release to hold the new heading. Press Esc and choose **Main menu** to change flights. Press H in a menu for **How to play**. Use Tab to move between controls and Enter to activate the focused choice.
 
 This standalone preview starts in the air above a canyon. Cross all eight gold rings in order. The pale ring shows the following gate. Missing a gate or hitting the surface ends the attempt.
 
@@ -12,7 +12,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | A / D | Steer left / right |
 | W / S | Climb / dive |
 | Q / E | Roll |
-| Left Shift / Space | Accelerate / brake |
+| Left Shift / Space | Hold to boost / brake |
 | C | Cycle chase, orbit and cockpit |
 | Middle drag / wheel | Look around / zoom in external views |
 

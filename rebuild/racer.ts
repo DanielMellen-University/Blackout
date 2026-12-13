@@ -181,15 +181,43 @@ export function createRacer(){
   }))
   glow.position.z=-6.38
   mesh.add(glow)
-  const trail=new T.Mesh(new T.CylinderGeometry(.59,.018,1,32,1,true).translate(0,-.5,0).rotateX(Math.PI/2),
+  // Project the plume onto a single bounded volume. Distance to the
+  // centreline gives a soft edge even looking directly down the trail.
+  const trail=new T.Mesh(new T.BoxGeometry(2.65,2.65,1).translate(0,0,-.5),
     new T.ShaderMaterial({
       transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{heat,time},
-      vertexShader:`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec2 q;uniform float heat,time;
+      vertexShader:`
+        varying vec3 eyePoint, origin, axis;
         void main(){
-          float light=.22+.078*sin(q.y*28.+time*32.);
-          vec3 c=mix(vec3(1.,.32,.04),vec3(.12,.56,1.),heat);
-          gl_FragColor=vec4(c,light*q.y*q.y);
+          origin=modelViewMatrix[3].xyz;
+          axis=-modelViewMatrix[2].xyz;
+          eyePoint=origin+mat3(modelViewMatrix)*position;
+          gl_Position=projectionMatrix*vec4(eyePoint,1.);
+        }`,
+      fragmentShader:`
+        varying vec3 eyePoint, origin, axis;
+        uniform float time,heat;
+        void main(){
+          vec3 ray=normalize(eyePoint);
+          vec3 a=origin-ray*dot(ray,origin);
+          vec3 b=axis-ray*dot(ray,axis);
+          float t=clamp(-dot(a,b)/max(.0001,dot(b,b)),0.,1.);
+          vec3 delta=a+t*b;
+          float r=length(delta);
+          float wave=sin(44.*t-19.*time+delta.y*11.);
+          float curl=sin(25.*t-14.*time+8.*delta.x);
+          float pulse=.5+.5*cos(21.*t+.36*wave);
+          float width=(.51+.065*pulse)*(1.-.72*t)+t*(.056*wave+.042*curl);
+          float d=r/max(.08,width);
+          float envelope=1.-smoothstep(.22,1.,t+.029*curl);
+          float core=exp(-d*d*3.)*(.13+1.55*pulse*pulse);
+          float shell=exp(-abs(d-.82)*6.);
+          float haze=exp(-r*r*2.35)*(1.-smoothstep(1.,1.3,r));
+          vec3 tint=mix(vec3(1.,.19,.025),vec3(.18,.29,1.),heat);
+          vec3 hot=mix(vec3(1.,.64,.16),vec3(.26,.84,1.),heat);
+          vec3 color=tint*(.6*haze+.57*shell+.66*exp(-d*d));
+          color+=hot*core+vec3(.9,.84,1.)*pow(max(0.,1.-d),3.);
+          gl_FragColor=vec4(color,envelope*(.5+.35*heat));
         }`
     }))
   trail.position.z=-6.4
@@ -199,10 +227,12 @@ export function createRacer(){
     orientation:mesh.quaternion, displayOrientation:mesh.quaternion,
     velocity:new T.Vector3(), status:'flying', engineState:{afterburnerActive:false},
     get speed(){return this.velocity.length()},
-    animate(seconds:number){
-      heat.value=T.MathUtils.clamp((this.speed-198)/84,0,1)
+    animate(seconds:number,boosting=false){
+      const dt=seconds-time.value
+      const target=boosting?1:T.MathUtils.clamp((this.speed-198)/84,0,1)*.5
+      heat.value=dt<0||seconds===0?0:T.MathUtils.damp(heat.value,target,boosting?13:7,dt)
       time.value=seconds
-      trail.scale.z=(.86+heat.value*2.25)*(.96+.04*Math.sin(seconds*37))
+      trail.scale.z=(1.48+heat.value*3.94)*(.98+.02*Math.sin(seconds*29))
     }
   }
 }
