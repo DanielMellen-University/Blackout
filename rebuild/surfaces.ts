@@ -20,10 +20,17 @@ export const rockShader=`
   float fracture=noiseAt(vec2(world.x-.43*world.z,world.y+.26*world.z)*vec2(.026,.008)+wash);
   float deposit=n.y+.26*wash+.33*fracture+.18*cleft+.12*facet+.08*seam;
   float altitude=world.y+385.*wash+172.*cleft+95.*seam-115.*n.x;
-  float snow=smoothstep(792.,922.,altitude+360.*(deposit-.74))
+  // A sheltered slate basin beyond the eastern ridge. Warp the margins
+  // with the same folds as the rock so the transition follows the slopes.
+  vec2 basinXZ=world.xz-vec2(-4300.,4600.);
+  vec2 basinUV=vec2(basinXZ.x+.36*basinXZ.y,basinXZ.y-.18*basinXZ.x)/vec2(3300.,2500.);
+  float slate=1.-smoothstep(.2,1.,dot(basinUV,basinUV)+.36*wash+.15*cleft);
+  float snow=smoothstep(792.,922.,altitude+360.*(deposit-.74)-260.*slate)
     *smoothstep(.625,.783,deposit+.06*smoothstep(900.,1650.,world.y));
   vec3 base=mix(vec3(.195,.206,.264),vec3(.616,.474,.375),clamp(.47+wash*.66+seam*.26+.34*cleft,0.,1.));
   base=mix(base,vec3(.59,.397,.227),smoothstep(.79,1.08,n.y+wash*.21));
+  vec3 shale=mix(vec3(.095,.19,.235),vec3(.42,.51,.46),smoothstep(.56,1.,deposit));
+  base=mix(base,shale+base*.14,slate);
   base=mix(vec3(.8,.68,.49),base,smoothstep(1.,13.,world.y+wash*7.));
   vec3 shadow=base*vec3(.28,.39,.58)+vec3(.03,.051,.1);
   vec3 lit=base*vec3(1.54,1.19,.84)+vec3(.18,.092,.035);
