@@ -198,11 +198,23 @@ void main(){
   }
   // New graphics use the same panel seams, reflections and tip lights.
   if(pattern!=0){
-    if(region<.5 && y>.22 && z> -4.65 && z<5.1){
+    if(region<.5 && y>.22 && z> -4.65 && z<(pattern==1?6.3:5.1)){
       float lane=x+.28*max(0.,z-3.7);
-      if(pattern==1 && lane<.63){
-        paint=lane<.42?flare:carbon;
-        paint=mix(paint,amber,band(lane-.55,.03));
+      if(pattern==1){
+        // Taper the stripe to a point ahead of the canopy and aft of the deck.
+        float width=.78-.17*smoothstep(.1,1.6,z)-.61*smoothstep(3.55,6.3,z)-.49*smoothstep(2.7,4.65,-z);
+        float edge=x-width;
+        if(edge<0.){
+          paint=carbon;
+          float stripe=x-.62*width;
+          if(stripe<0.)paint=flare;
+          paint=mix(paint,amber,band(x-.81*width,.045*width));
+          if(z<.55 && stripe<0.){
+            float arrow=z+1.34*abs(x);
+            paint=mix(paint,carbon,band(arrow+2.1,.105));
+            paint=mix(paint,amber,band(arrow+2.43,.065));
+          }
+        }
       }
       if(pattern==4 && z<.35){
         float sweep=abs(z+1.9)-1.6*lane;
@@ -218,10 +230,13 @@ void main(){
       bool wing=region<2.5, fin=region>3.5;
       float d=fin?u-.35*v:(wing?x-.43*z-4.65:x-.48*(z+4.)-3.25);
       if(pattern==1){
-        paint=fin?carbon:pearl;
-        if(d>(fin?1.85:1.62))paint=flare;
-        paint=mix(paint,amber,band(d-(fin?1.72:1.49),.04));
-        if(!fin && v<.2)paint=slate;
+        float sweep=fin?u-.48*v-1.5:(wing?x-.65*z-5.76:x-.63*(z+4.)-3.88);
+        sweep/=wing?1.:.64;
+        paint=sweep<-.63 && !fin?pearl:carbon;
+        paint=mix(paint,flare,band(sweep,.31));
+        paint=mix(paint,amber,band(sweep+.46,.041));
+        paint=mix(paint,pearl,band(sweep-.57,.068));
+        if(!fin && v<.2)paint=mix(paint,slate,.32);
       }else if(pattern==2){
         float split=fin?u-1.25:(wing?x+.48*z-2.64:x+.48*(z+4.)-2.42);
         paint=split<0.?pearl:carbon;
