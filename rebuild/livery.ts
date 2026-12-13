@@ -203,12 +203,14 @@ void main(){
       if(pattern==1){
         // Taper the stripe to a point ahead of the canopy and aft of the deck.
         float width=.78-.17*smoothstep(.1,1.6,z)-.61*smoothstep(3.55,6.3,z)-.49*smoothstep(2.7,4.65,-z);
-        float edge=x-width;
+        // Fold all three color bands around the aft point together.
+        float across=max(x,-z-4.22+.54*x);
+        float edge=across-width;
         if(edge<0.){
           paint=carbon;
-          float stripe=x-.62*width;
+          float stripe=across-.62*width;
           if(stripe<0.)paint=flare;
-          paint=mix(paint,amber,band(x-.81*width,.045*width));
+          paint=mix(paint,amber,band(across-.81*width,.045*width));
           if(z<.55 && stripe<0.){
             float arrow=z+1.34*abs(x);
             paint=mix(paint,carbon,band(arrow+2.1,.105));
@@ -227,7 +229,7 @@ void main(){
         paint=mix(paint,carbon,band(edge,.53));
         paint=mix(paint,amber,band(edge-.42,.045));
       }
-      if(pattern==3 && z< -2.2+.57*x)paint=carbon;
+      if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
       float d=fin?u-.35*v:(wing?x-.43*z-4.65:x-.48*(z+4.)-3.25);
