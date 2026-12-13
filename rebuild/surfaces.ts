@@ -7,8 +7,12 @@ export const rockShader=`
   float facet=noiseAt(world.xz*.043+world.y*.011+cleft);
   float fold=world.y+world.x*.31+wash*62.+cleft*18.;
   float seam=noiseAt(vec2(face.x*.023,fold*.071))+.48*noiseAt(face*.34);
-  float grit=noiseAt(face*.7)+.52*noiseAt(world.xz*1.68);
-  float fleck=noiseAt(face*vec2(.18,.092)+cleft);
+  // Cross the main grain with a second vertical projection. Where one
+  // runs edge-on to a cliff, the other still resolves the rock face.
+  vec2 crossFace=vec2(world.x-.79*world.z,world.y-.24*world.z);
+  float wall=1.-smoothstep(.47,.86,n.y);
+  float grit=noiseAt(crossFace*vec2(.74,1.08))+.52*noiseAt(face*1.68);
+  float fleck=noiseAt(crossFace*vec2(.16,.29)+vec2(cleft,seam));
   float sun=dot(n,normalize(vec3(-.72,.44,.53)))+.27*facet+.15*seam+.19*fleck;
 
   // Let snow collect on shelves and in clefts. Even above the snowline
@@ -24,7 +28,7 @@ export const rockShader=`
   vec3 shadow=base*vec3(.28,.39,.58)+vec3(.03,.051,.1);
   vec3 lit=base*vec3(1.54,1.19,.84)+vec3(.18,.092,.035);
   vec3 col=mix(shadow,lit,smoothstep(-.06,.74,sun));
-  col*=.93+.35*grit+.25*seam+.19*cleft+.19*fleck+.22*fracture;
+  col*=.93+(.35+.16*wall)*grit+.25*seam+.19*cleft+(.19+.17*wall)*fleck+.22*fracture;
   vec3 ice=mix(vec3(.39,.505,.69),vec3(1.,.94,.862),smoothstep(.01,.76,sun));
   col=mix(col,ice*(.974+.079*grit+.067*seam),snow);
   col*=.6+.4*smoothstep(0.,3.,world.y);
