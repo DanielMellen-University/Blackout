@@ -46,7 +46,8 @@ export function customize(material:ShaderMaterial){
   }
   function option(group:string,label:string,select:()=>void){
     const button=document.createElement('button')
-    button.textContent=label
+    // Preserve the saved pattern ID from the first release.
+    button.textContent=label==='Original'?'Racer 07':label
     button.dataset.choice=label
     button.onclick=()=>{select();refresh()}
     dialog.querySelector(group)!.append(button)

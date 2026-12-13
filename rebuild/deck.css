@@ -154,6 +154,7 @@ body:has(#hangar[open]) #panel{visibility:hidden}
 #patterns,#schemes{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
 #hangar button{padding:.6em}
 #hangar [aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#303449;box-shadow:inset 3px 0 var(--sun)}
+#schemes{grid-template-columns:repeat(3,minmax(0,1fr))}
 #schemes button{min-width:0;flex-direction:column;gap:.34em}
 #schemes span{display:flex;width:86%;height:.85em;transform:skew(-17deg);border-radius:2px;overflow:hidden}
 #schemes i{flex:1;height:100%;width:auto;border-radius:0}
@@ -164,7 +165,7 @@ body:has(#hangar[open]) #panel{visibility:hidden}
   #hangar::backdrop{background:linear-gradient(0deg,#030a1cb0,transparent 85%)}
   #hangar .eyebrow{display:none}
   #hangar h2{font-size:1.6em;margin:0}
-  #schemes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #patterns{grid-template-columns:repeat(3,minmax(0,1fr))}
   #hangar button{padding:.37em}
 }
 #turntable{position:fixed;inset:0 0 0 46%;touch-action:none;cursor:grab;user-select:none}
@@ -175,3 +176,11 @@ body:has(#hangar[open]) #panel{visibility:hidden}
   #turntable{inset:0 0 62dvh}
   .orbitTools{bottom:4px;font-size:12px}
 }
+
+@media(max-height:620px) and (min-width:701px){
+  #hangar{padding:1em}
+  #hangar .rule{margin:.5em 0 .35em}
+  #hangar button{padding:.39em;min-height:34px}
+  #hangar h2{font-size:1.85em}
+}
+#hangar .actions{position:sticky;bottom:0;background:#0b162a;box-shadow:0 0 0 6px #0b162a;border-radius:7px}

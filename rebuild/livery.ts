@@ -204,6 +204,15 @@ void main(){
         paint=lane<.42?flare:carbon;
         paint=mix(paint,amber,band(lane-.55,.03));
       }
+      if(pattern==4 && z<.35){
+        float sweep=abs(z+1.9)-1.6*lane;
+        paint=mix(paint,carbon,band(sweep,.68));
+        paint=mix(paint,flare,band(sweep,.37));
+      }
+      if(pattern==5 && z<.42){
+        paint=mix(paint,carbon,band(x,.53));
+        paint=mix(paint,amber,band(x-.42,.045));
+      }
       if(pattern==3 && z< -2.2+.57*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
@@ -220,6 +229,25 @@ void main(){
         paint=mix(paint,amber,band(split-1.02,.05));
         if(p.x<0.)paint=split<0.?carbon:flare;
         if(p.x<0.)paint=mix(paint,pearl,band(split-.43,.27));
+      }else if(pattern==4){
+        // Mirrored arcs sweep across both wings and repeat on the fins.
+        float arc=fin?u-1.52+.46*v:(wing?z+1.8+.24*(x-3.45)*(x-3.45):z+4.9+.2*(x-2.7)*(x-2.7));
+        float scale=wing?1.:.59;
+        arc/=scale;
+        paint=mix(carbon,slate,smoothstep(-1.6,1.6,arc));
+        paint=mix(paint,pearl,band(arc,.88));
+        paint=mix(paint,flare,band(arc-.17,.48));
+        paint=mix(paint,amber,band(arc+.52,.061));
+      }else if(pattern==5){
+        float lane=fin?u-1.54:(wing?x-4.8:x-3.04);
+        paint=lane<0.?pearl:carbon;
+        paint=mix(paint,flare,band(lane,.48));
+        paint=mix(paint,amber,band(lane+.58,.04));
+        if(wing && p.x>0. && abs(lane)<.48){
+          float check=mod(floor((lane+.48)/.24)+floor((z+2.)/.24),2.);
+          vec3 tile=dot(pearl,vec3(.21,.72,.07))<.45?amber:pearl;
+          paint=mix(carbon,tile,check);
+        }
       }else{
         paint=wing?pearl:flare;
         if(wing && v<.28)paint=slate;

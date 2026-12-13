@@ -1,6 +1,6 @@
 import type { ShaderMaterial } from 'three'
 
-export const patterns=['Original','Center stripe','Split wings','Contrast tail'] as const
+export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint'] as const
 // Body, dark trim, panels, racing graphic and pinstripe, in display space.
 type Scheme = readonly [string,string,string,string,string]
 export const schemes={
@@ -9,7 +9,10 @@ export const schemes={
   'Glacier':['#ecfbff','#071c37','#48759b','#00cbea','#1963ff'],
   'Ember':['#b71c31','#200d22','#632337','#ffad36','#ffefd2'],
   'Orchid':['#513396','#190f38','#8569bf','#ff64bc','#76fff6'],
-  'Circuit':['#1a2831','#060d16','#51626c','#b5f530','#fffac7']
+  'Circuit':['#1a2831','#060d16','#51626c','#b5f530','#fffac7'],
+  'Lagoon':['#037776','#061e33','#064458','#67ffce','#ffda75'],
+  'Solar':['#ffc13b','#191527','#87512c','#f33823','#fff4dc'],
+  'Royale':['#261439','#090922','#633c83','#ffbd53','#fff1bc']
 } as const satisfies Record<string,Scheme>
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}
