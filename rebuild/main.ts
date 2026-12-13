@@ -3,7 +3,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, cruise, bed, river, gates, radius } from './race.ts'
+import { advance, start, cruise, nitroSeconds, bed, river, gates, radius } from './race.ts'
 
 import { ground, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
@@ -210,7 +210,7 @@ el('track').hidden=free
 const dial=el('dial')
 dial.hidden=!free
 el('power').hidden=free
-if(free)el('goal').textContent+=' Hold Left Shift for 5 s of nitro. Release to recharge in 20 s.'
+if(free)el('goal').textContent+=' Hold Left Shift for '+nitroSeconds+' s of nitro. Release to recharge in 20 s.'
 const selected=el(free?'silver':'copper')
 selected.setAttribute('aria-current','true')
 selected.onclick=e=>{e.preventDefault();playButton.focus()}
@@ -375,7 +375,7 @@ function frame(now:number){
     el('reserve').textContent=Math.round(p.charge*100)+'%'
     el('status').textContent=p.burning?'Boost':p.depleted?'Release ⇧':p.charge<.999?'Refill':'Nitro'
     dial.style.setProperty('--fill',String(p.charge))
-    dial.style.setProperty('--thrust',String(Math.min(1,p.speed/1000)))
+    dial.style.setProperty('--thrust',String(p.speed/(p.speed+cruise)))
     dial.classList.toggle('burn',p.burning)
   }
   el('power').classList.toggle('active',boosting())

@@ -23,7 +23,8 @@ export function bed(x: number, z: number) {
     + 4 * sin(x / 21 + z / 66) + 2 * cos(z / 17)
 }
 
-export const cruise = 500, nitroSpeed = 1000
+export const cruise = 1000, nitroSeconds = 7.5
+const acceleration = 150
 
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
@@ -108,7 +109,8 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact and gate crossings independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
-  const count = Math.ceil(seconds * (terrain ? max(120, p.speed/2, (nitroSpeed+34)/2) : 120))
+  const sweepSpeed = max(cruise,p.speed) + (acceleration+34)*min(seconds,nitroSeconds)
+  const count = Math.ceil(seconds * (terrain ? sweepSpeed/2 : 120))
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   if (terrain && count && p.state === 'racing') {
@@ -136,13 +138,19 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.
       if (!keys.has('ShiftLeft')) p.depleted = false
       p.burning = power > 0 && !p.depleted && p.charge > 0
-      p.charge = min(1, p.charge + (p.burning ? -dt/5 : dt/20))
+      p.charge = min(1, p.charge + (p.burning ? -dt/nitroSeconds : dt/20))
       if (p.charge < 1e-10) {
         p.charge = 0
         p.depleted = true
       }
-      const target = p.burning ? nitroSpeed : power < 0 ? 215 : cruise
-      p.speed = damp(p.speed, target - loss, p.burning ? 5 : power < 0 ? 3 : 1.65)
+      if (p.burning) {
+        // Add thrust throughout the burn, regardless of entry speed.
+        p.speed += (acceleration - loss) * dt
+      } else {
+        const braking = power < 0
+        const target = braking ? 215 - loss : cruise - max(0,loss)
+        p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
+      }
       if (p.depleted) p.burning = false
     } else {
       p.speed = damp(p.speed, 198 + 84 * power - loss, power ? 1.7 : 1.05)

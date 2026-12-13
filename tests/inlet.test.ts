@@ -101,9 +101,9 @@ it('banks into mirrored turns, responds to reversals and settles after release',
     advance(p, new Set(), .8, flat)
     expect(Math.abs(p.yaw - released)).toBeLessThan(.09)
     expect(p.bank).toBeCloseTo(bank, 6)
-    expect(p.speed).toBeLessThan(500)
+    expect(p.speed).toBeLessThan(1000)
     advance(p, new Set(), 6, flat)
-    expect(p.speed).toBeCloseTo(500, 1)
+    expect(p.speed).toBeCloseTo(1000, 1)
     expect(p.bank).toBeCloseTo(bank, 6)
   }
 })
@@ -111,13 +111,14 @@ it('banks into mirrored turns, responds to reversals and settles after release',
 it('holds pitch, exchanges speed for height and lets momentum catch the nose', () => {
   for (const sign of [1,-1]) {
     const p = start(true)
-    p.y = 800
+    p.y = 1600
     advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .48, flat)
     expect(p.direction.y * sign).toBeLessThan(Math.sin(p.pitch) * sign)
     advance(p, new Set(), .8, flat)
     expect(p.pitch * sign).toBeGreaterThan(.45)
-    expect((500 - p.speed) * sign).toBeGreaterThan(4)
-    expect((p.y - 800) * sign).toBeGreaterThan(40)
+    if (sign > 0) expect(p.speed).toBeLessThan(996)
+    else expect(p.speed).toBeLessThanOrEqual(1000)
+    expect((p.y - 1600) * sign).toBeGreaterThan(40)
   }
 })
 
@@ -143,20 +144,21 @@ it('pulls in the rolled direction and loops through vertical at different frame 
 
 it('accelerates, exhausts once and recharges without pulsing under a held key',()=>{
   const p=start(true), shift=new Set(['ShiftLeft'])
-  expect(p.speed).toBe(500)
+  expect(p.speed).toBe(1000)
   advance(p,shift,.6,flat)
-  expect(p.speed).toBeCloseTo(975,0)
-  advance(p,shift,4.4,flat)
+  expect(p.speed).toBeCloseTo(1090,0)
+  advance(p,shift,6.9,flat)
+  expect(p.speed).toBeCloseTo(2125,0)
   expect(p.charge).toBe(0)
   expect(p.burning).toBe(false)
   advance(p,shift,1,flat)
   expect(p.burning).toBe(false)
-  expect(p.speed).toBeLessThan(610)
+  expect(p.speed).toBeCloseTo(1394,0)
   advance(p,new Set(),19,flat)
   expect(p.charge).toBeCloseTo(1)
   advance(p,shift,1,flat)
   expect(p.burning).toBe(true)
-  expect(p.charge).toBeCloseTo(.8)
+  expect(p.charge).toBeCloseTo(1-1/7.5)
 })
 
 it('detects a rolled wing touching water and clears the contact on retry',()=>{
@@ -171,7 +173,7 @@ it('detects a rolled wing touching water and clears the contact on retry',()=>{
 
 it('catches narrow ridges under a wing between frames at nitro speed',()=>{
   const p=start(true)
-  p.speed=1000
+  p.speed=2400
   advance(p,new Set(['ShiftLeft']),.08,(x,z)=>x>6 && z>21 && z<24 ? 140 : -30)
   expect(p.impact?.water).toBe(false)
   expect(p.z).toBeLessThan(28)
