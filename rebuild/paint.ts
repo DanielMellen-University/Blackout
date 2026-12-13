@@ -12,7 +12,7 @@ export const schemes={
   'Circuit':['#1a2831','#060d16','#51626c','#b5f530','#fffac7'],
   'Lagoon':['#037776','#061e33','#064458','#67ffce','#ffda75'],
   'Solar':['#ffc13b','#191527','#87512c','#f33823','#fff4dc'],
-  'Royale':['#261439','#090922','#633c83','#ffbd53','#fff1bc']
+  'Royale':['#261439','#090922','#633c83','#ffbd53','#ff940f']
 } as const satisfies Record<string,Scheme>
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}
