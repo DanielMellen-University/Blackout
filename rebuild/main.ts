@@ -1,3 +1,4 @@
+import { makeImpact } from './impact'
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
@@ -19,6 +20,7 @@ const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
 setGroundHeightSampler((x,z) => Math.max(0, groundAt(x,z)))
+const burst=free?makeImpact(scene):null
 const jet = createRacer()
 scene.add(jet.mesh)
 scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
@@ -196,7 +198,7 @@ const rings=(free?[]:gates).map(({x,y,z})=>{
 
 const keys=new Set<string>()
 const boosting=()=>free?p.burning:keys.has('ShiftLeft')&&!keys.has('Space')
-type Phase='ready'|'pause'|ReturnType<typeof start>['state']
+type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
 let p=start(free), phase:Phase='ready', last=performance.now(), best=Infinity
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
@@ -230,6 +232,7 @@ function showPanel(title:string,detail:string){
   deck.scrollTop=0
 }
 function fly(resume=false){
+  burst?.clear()
   keys.clear()
   phase='racing'
   if(!resume){
@@ -249,6 +252,7 @@ function pause(){
   showPanel('Paused',fmt(p.time)+'   ·   '+el('speed').textContent+' kt   ·   '+el('agl').textContent+' m AGL')
 }
 function home(){
+  burst?.clear()
   phase='ready'
   p=start(free)
   jet.mesh.visible=true
@@ -317,7 +321,7 @@ function titleView(now:number){
 function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
-  if(!resized && phase!=='ready' && phase!=='racing'){
+  if(!resized && phase!=='burst' && phase!=='ready' && phase!=='racing'){
     requestAnimationFrame(frame)
     return
   }
@@ -325,7 +329,13 @@ function frame(now:number){
   if(phase==='racing'){
     advance(p,keys,dt,free?ground:undefined)
     phase=p.state
-    if(phase==='finish'){
+    if(p.impact && burst){
+      phase='burst'
+      keys.clear()
+      el('hud').hidden=true
+      jet.mesh.visible=false
+      burst.begin(p.impact,p.direction,ground)
+    }else if(phase==='finish'){
       best=Math.min(best,p.time)
       showPanel('Circuit complete',fmt(p.time)+'   ·   Session best '+fmt(best))
     }else if(phase!=='racing')showPanel(phase==='miss'?'Gate missed':'Terrain contact',fmt(p.time)+'   ·   R to retry')
@@ -334,7 +344,11 @@ function frame(now:number){
   focus.value.set(p.x,p.z)
   for(const grid of levels)grid.update(p.x,p.z)
   if(phase==='racing')views.update(jet,dt)
-  const camera=phase==='ready'?titleView(now):views.camera
+  if(phase==='burst' && burst?.update(dt,innerWidth/innerHeight)){
+    phase='impact'
+    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R to retry')
+  }
+  const camera=phase==='ready'?titleView(now):burst && p.impact?burst.camera:views.camera
   sky.position.copy(camera.position)
   rings.forEach((ring,i)=>{
     ring.group.visible=phase!=='ready' && i>=p.cleared && i<=p.cleared+1

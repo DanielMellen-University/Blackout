@@ -28,7 +28,7 @@ export const cruise = 500, nitroSpeed = 1000
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
     attitude: new Quaternion(), direction: new Vector3(0,0,1),
-    steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -61,10 +61,34 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
   p.pitch = Math.asin(max(-1,min(1,aim.y)))
 }
 
+// Local hull samples follow the visible aircraft, never its exhaust.
+const hull = [
+  [0,0,0,1.12], [0,0,3,.81], [0,0,5.4,.46], [0,0,7.42,.18],
+  [0,0,-3,.99], [0,0,-5.65,.78], [0,1.12,1.4,.58],
+  ...[-1,1].flatMap(side=>[
+    [side*2,0,-1,.45], [side*4.3,-.12,-2,.2], [side*6.35,-.1,-2.85,.14],
+    [side*3.85,-.4,-5.85,.15], [side*2.67,2.35,-5.3,.15]
+  ])
+].map(([x,y,z,r])=>({offset:new Vector3(x,y,z), radius:r!}))
+const sample = new Vector3()
+function contact(p:ReturnType<typeof start>, terrain:(x:number,z:number)=>number){
+  for (const {offset,radius} of hull) {
+    sample.copy(offset).applyQuaternion(p.attitude)
+    const x=p.x+sample.x, z=p.z+sample.z, h=terrain(x,z)
+    if (p.y+sample.y-radius<=max(0,h)) {
+      p.impact={point:new Vector3(x,max(0,h),z),water:h<=0}
+      p.state='impact'
+      p.burning=false
+      return
+    }
+  }
+}
+
 export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain?: (x:number,z:number)=>number) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact and gate crossings independent of display rate.
-  const count = Math.ceil(seconds * 120)
+  // Sweep in at most two-metre steps, even through a long nitro frame.
+  const count = Math.ceil(seconds * (terrain ? max(120, p.speed/2, (nitroSpeed+34)/2) : 120))
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   for (let i = 0; i < count && p.state === 'racing'; i++) {
@@ -106,8 +130,9 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
     p.y += vy * slice
     p.z += vz * slice
     p.time += slice
-    if (p.y <= max(0, (terrain ?? bed)(p.x, p.z)) + 2) p.state = 'impact'
-    else if (!terrain && gate.z - p.z < 1e-7) {
+    if (terrain) contact(p,terrain)
+    else if (p.y <= max(0, bed(p.x, p.z)) + 2) p.state = 'impact'
+    else if (gate.z - p.z < 1e-7) {
       if (hypot(p.x - gate.x, p.y - gate.y) > radius) p.state = 'miss'
       else if (++p.cleared === gates.length) p.state = 'finish'
       // Preserve the remainder of this frame at intermediate gates.

@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { fjord, ground, level, steps } from '../rebuild/inlet'
 import { advance, start } from '../rebuild/race'
@@ -150,4 +151,23 @@ it('accelerates, exhausts once and recharges without pulsing under a held key',(
   advance(p,shift,1,flat)
   expect(p.burning).toBe(true)
   expect(p.charge).toBeCloseTo(.8)
+})
+
+it('detects a rolled wing touching water and clears the contact on retry',()=>{
+  const p=start(true)
+  p.y=5
+  p.attitude.setFromAxisAngle(new Vector3(0,0,1),Math.PI/2)
+  advance(p,new Set(),.01,()=>-40)
+  expect(p.impact?.water).toBe(true)
+  expect(p.impact?.point.x).toBeCloseTo(.1)
+  expect(start(true).impact).toBeNull()
+})
+
+it('catches narrow ridges under a wing between frames at nitro speed',()=>{
+  const p=start(true)
+  p.speed=1000
+  advance(p,new Set(['ShiftLeft']),.08,(x,z)=>x>6 && z>21 && z<24 ? 140 : -30)
+  expect(p.impact?.water).toBe(false)
+  expect(p.z).toBeLessThan(28)
+  expect(p.burning).toBe(false)
 })
