@@ -2,25 +2,31 @@
 export const rockShader=`
   vec3 n=normalize(slope);
   vec2 face=vec2(world.x*.79+world.z,world.y+.24*world.x);
-  float grainy=noiseAt(face*.75)+.54*noiseAt(world.xz*1.68);
-  float wash=noiseAt(world.xz*.006)+.5*noiseAt(face*.023);
-  float fold=world.y+42.*sin(world.x*.004+world.z*.002)+wash*19.;
-  float seam=noiseAt(vec2(face.x*.013,fold*.13))+.5*noiseAt(face*.32);
-  float cracks=noiseAt(face*vec2(.083,.023)+wash*2.);
-  float sun=dot(n,normalize(vec3(-.72,.44,.53)))+.18*cracks+.14*seam;
-  float fissure=abs(noiseAt(face*vec2(.29,.087)+cracks*1.4)+.23*grainy);
-  float fleck=noiseAt(world.xz*.37+vec2(world.y*.8,0.));
-  sun+=.23*fleck+.18*grainy;
-  float snow=smoothstep(840.,996.,world.y+318.*wash+220.*(n.y-.68)+65.*seam);
-  vec3 base=mix(vec3(.22,.24,.3),vec3(.62,.46,.35),.55+wash*.59+seam*.39);
-  base=mix(base,vec3(.59,.39,.19),smoothstep(.72,.96,n.y+wash*.2));
-  base=mix(base,vec3(.89,.93,1.),snow);
+  float wash=noiseAt(world.xz*.004)+.48*noiseAt(face*.014);
+  float cleft=noiseAt(face*vec2(.037,.009)+wash*2.);
+  float facet=noiseAt(world.xz*.043+world.y*.011+cleft);
+  float fold=world.y+world.x*.31+wash*62.+cleft*18.;
+  float seam=noiseAt(vec2(face.x*.023,fold*.071))+.48*noiseAt(face*.34);
+  float grit=noiseAt(face*.7)+.52*noiseAt(world.xz*1.68);
+  float fleck=noiseAt(face*vec2(.18,.092)+cleft);
+  float sun=dot(n,normalize(vec3(-.72,.44,.53)))+.27*facet+.15*seam+.19*fleck;
+
+  // Let snow collect on shelves and in clefts. Even above the snowline
+  // the steepest faces retain exposed bands of stone.
+  float fracture=noiseAt(vec2(world.x-.43*world.z,world.y+.26*world.z)*vec2(.026,.008)+wash);
+  float deposit=n.y+.26*wash+.33*fracture+.18*cleft+.12*facet+.08*seam;
+  float altitude=world.y+385.*wash+172.*cleft+95.*seam-115.*n.x;
+  float snow=smoothstep(792.,922.,altitude+360.*(deposit-.74))
+    *smoothstep(.625,.783,deposit+.06*smoothstep(900.,1650.,world.y));
+  vec3 base=mix(vec3(.195,.206,.264),vec3(.616,.474,.375),clamp(.47+wash*.66+seam*.26+.34*cleft,0.,1.));
+  base=mix(base,vec3(.59,.397,.227),smoothstep(.79,1.08,n.y+wash*.21));
   base=mix(vec3(.8,.68,.49),base,smoothstep(1.,13.,world.y+wash*7.));
   vec3 shadow=base*vec3(.28,.39,.58)+vec3(.03,.051,.1);
   vec3 lit=base*vec3(1.54,1.19,.84)+vec3(.18,.092,.035);
   vec3 col=mix(shadow,lit,smoothstep(-.06,.74,sun));
-  col*=.95+.33*grainy+.34*seam+.33*cracks+.21*fleck;
-  col*=.8+.2*smoothstep(.015,.09,fissure);
+  col*=.93+.35*grit+.25*seam+.19*cleft+.19*fleck+.22*fracture;
+  vec3 ice=mix(vec3(.39,.505,.69),vec3(1.,.94,.862),smoothstep(.01,.76,sun));
+  col=mix(col,ice*(.974+.079*grit+.067*seam),snow);
   col*=.6+.4*smoothstep(0.,3.,world.y);
   gl_FragColor=vec4(mix(col,air,veil),1.);
 `

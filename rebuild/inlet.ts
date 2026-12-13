@@ -6,19 +6,52 @@ function ramp(t:number){
   return t*t*(3-2*t)
 }
 
-// Fixed geography. A flooded valley cuts through folded, glaciated ridges.
+// Smooth seeded relief in world coordinates. Every grid level and the
+// contact sampler see the same folds, even when revisiting a ridge.
+function corner(i:number,j:number){
+  let h=Math.imul(i,374761393)+Math.imul(j,668265263)+73
+  h=Math.imul(h^(h>>>13),1274126177)
+  return (h^(h>>>16))/2147483648
+}
+function relief(x:number,z:number){
+  const i=floor(x),j=floor(z)
+  const a=ramp(x-i),b=ramp(z-j)
+  return (1-b)*((1-a)*corner(i,j)+a*corner(i+1,j))
+    +b*((1-a)*corner(i,j+1)+a*corner(i+1,j+1))
+}
+
 export function fjord(x:number,z:number){
   const axis=-304+360*sin(z/920)+154*sin(z/421)+690*sin(z/2850)
   const shelf=abs(x-axis)-562-156*cos(z/602)-104*sin(z/233+x/301)
-  const a=x+185*sin(z/473)+68*sin((x+z)/226)
-  const b=z+306*cos(x/732)+62*sin(a/143)
-  const mass=.5+.23*cos(a/1061+b/1498)+.27*sin(b/818-a/698)
-  const ridge=1-abs(sin(a/532+b/811+.41*sin(b/389)))
-  const rock=sin(a/92+b/127)*44+cos(b/62-a/77)*25+sin(x/29+z/37)*9
-    +sin(b/18+x/27)*4+cos(x/11-z/17)*2
-  return -48+86*ramp((shelf+160+rock*.64)/290)
-    +ramp((shelf+22)/740)*(128+ridge*275+rock*1.6)
-    +ramp(shelf/2500)*(mass*(1250+880*ridge)+rock)
+  // Retain the inlet's existing tidal shelf.
+  let shore=38
+  if(shelf<400){
+    const a=x+185*sin(z/473)+68*sin((x+z)/226)
+    const b=z+306*cos(x/732)+62*sin(a/143)
+    const rock=sin(a/92+b/127)*44+cos(b/62-a/77)*25+sin(x/29+z/37)*9
+      +sin(b/18+x/27)*4+cos(x/11-z/17)*2
+    const beach=-48+86*ramp((shelf+160+rock*.64)/290)
+    if(shelf<=-22)return beach
+    const oldFold=1-abs(sin(a/532+b/811+.41*sin(b/389)))
+    const oldMass=.5+.23*cos(a/1061+b/1498)+.27*sin(b/818-a/698)
+    shore=beach+ramp((shelf+22)/740)*(128+oldFold*275+rock*1.6)
+      +ramp(shelf/2500)*(oldMass*(1250+880*oldFold)+rock)
+    if(shelf<=155)return shore
+  }
+
+  // Warp broad ranges first. Smaller spurs follow their orientation,
+  // but rotate the last two scales to avoid a regular diamond pattern.
+  const u=.81*x+.586*z+386*relief(x/1283+17,z/1370)
+  const v=.81*z-.586*x+352*relief(z/972,x/1183-37)
+  const mass=relief(u/2630+6,v/2410+19)
+  const fold=relief(u/1640-9,v/1090+4)
+  const ridge=1-Math.sqrt(.0625+fold*fold)
+  const spur=relief((u+v*.43)/588,(v-u*.43)/419)
+  const gullies=relief(u/245+12,v/158)+.42*relief(x/86,z/73)
+  const foothill=235+111*spur+52*gullies+10*relief(v/32,u/41)
+  const summit=618+615*mass+834*ridge+154*spur
+  const heights=38+ramp(shelf/816)*foothill+ramp(shelf/2950)*max(0,summit)
+  return shelf>=400 ? heights : shore+(heights-shore)*ramp((shelf-155)/245)
 }
 
 // Contact on the same diagonal and 10 m lattice as the finest mesh.
