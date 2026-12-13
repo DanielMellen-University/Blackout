@@ -1,6 +1,5 @@
 import { MathUtils, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three'
-import type { Aircraft } from '../aircraft/Aircraft'
-import { flightConfig } from '../aircraft/flightConfig'
+import type { CameraSubject } from '../core/types'
 import {
   CAMERA_MODE_LABELS,
   CAMERA_MODES,
@@ -12,9 +11,8 @@ import {
   clearGroundHeightCache,
   createGroundHeightCache,
 } from '../world/ground'
-import { CHUNK_SIZE, FOG_MARGIN_CHUNKS, fogFarForViewRadius } from '../world/TerrainSystem'
 import { CockpitMode } from './CockpitMode'
-import { normalizeRenderQuality, renderQualityProfile, type RenderQuality } from '../core/RenderQuality'
+import { normalizeRenderQuality, type RenderQuality } from '../core/RenderQuality'
 import {
   stormBuffetOffsetInto,
   stormBuffetViewScale,
@@ -105,14 +103,17 @@ const MAX_EXTERNAL_BANK = 0.62
 const EXTERNAL_BANK_STIFFNESS = 8
 /** Recover an occluded chase rig gently after a ridge/building clears. */
 const OCCLUSION_RECOVERY_STIFFNESS = 6
-/** Keep depth precision focused on the streamed world and cloud envelope. */
-const CAMERA_FAR_MARGIN = CHUNK_SIZE * (FOG_MARGIN_CHUNKS + 2)
-/** Keep the default camera aligned with the full High-quality fog envelope. */
-export const CAMERA_FAR = fogFarForViewRadius(renderQualityProfile('high').terrainViewRadius) + CAMERA_FAR_MARGIN
-
-/** Keep depth precision and frustum work aligned with the active terrain budget. */
+// Preserve the original speed framing and clip distances independently
+// of the race model and terrain generator.
+const flightConfig = {
+  maxSpeed: 680,
+  boostChasePullback: 10,
+  boostChaseLookLeadScale: 0.15,
+  boostChaseLookOffsetZ: -2,
+}
+export const CAMERA_FAR = (80 + 2) * 420
 export function cameraFarForQuality(quality: RenderQuality): number {
-  return fogFarForViewRadius(renderQualityProfile(quality).terrainViewRadius) + CAMERA_FAR_MARGIN
+  return quality === 'low' ? (52 + 2) * 420 : CAMERA_FAR
 }
 
 /** Short feedback copy used when the pilot toggles between flight views. */
@@ -298,7 +299,7 @@ export class CameraSystem {
     return this.reducedMotion
   }
 
-  setMode(mode: CameraMode, aircraft?: Aircraft): void {
+  setMode(mode: CameraMode, aircraft?: CameraSubject): void {
     if (this.disposed) return
     this.crashShot = false
     const leavingCockpit = this.mode === 'cockpit' && mode !== 'cockpit'
@@ -330,7 +331,7 @@ export class CameraSystem {
    * Stage a readable three-quarter aircraft hero for the title screen.
    * Gameplay always calls setMode afterwards, restoring the normal chase rig.
    */
-  setTitleFraming(aircraft?: Aircraft): void {
+  setTitleFraming(aircraft?: CameraSubject): void {
     if (this.disposed || this.mode === 'cockpit') return
     this.autoReturnEnabled = false
     this.yaw = 0.55
@@ -352,7 +353,7 @@ export class CameraSystem {
   }
 
   /** Hold the impact in frame, then gently rise and pull away from the burst. */
-  beginCrashShot(aircraft: Aircraft): void {
+  beginCrashShot(aircraft: CameraSubject): void {
     if (this.disposed) return
     if (this.mode === 'cockpit') this.setMode('chase', aircraft)
     this.initialized = true
@@ -391,7 +392,7 @@ export class CameraSystem {
     this.stormTarget = MathUtils.clamp(intensity, 0, 1)
   }
 
-  toggleMode(aircraft?: Aircraft): CameraMode {
+  toggleMode(aircraft?: CameraSubject): CameraMode {
     if (this.disposed) return this.mode
     const idx = CAMERA_MODES.indexOf(this.mode)
     const next = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length]!
@@ -399,7 +400,7 @@ export class CameraSystem {
     return this.mode
   }
 
-  update(aircraft: Aircraft, dt: number): void {
+  update(aircraft: CameraSubject, dt: number): void {
     if (this.disposed) return
     if (!this.initialized) {
       this.setMode(this.mode, aircraft)
@@ -525,7 +526,7 @@ export class CameraSystem {
   /**
    * Aircraft heading around world Y from body +Z forward.
    */
-  private aircraftHeading(aircraft: Aircraft): number {
+  private aircraftHeading(aircraft: CameraSubject): number {
     this.stableHeading = headingFromOrientation(aircraft.displayOrientation, this.stableHeading)
     return this.stableHeading
   }
@@ -541,7 +542,7 @@ export class CameraSystem {
     out.set(sy * cp * dist, sp * dist, -cy * cp * dist)
   }
 
-  private applyRig(aircraft: Aircraft, dt: number, snap: boolean): void {
+  private applyRig(aircraft: CameraSubject, dt: number, snap: boolean): void {
     if (this.mode === 'cockpit') return
     if (!finiteVector3(aircraft.displayPosition) || !finiteQuaternion(aircraft.displayOrientation)) return
     clearGroundHeightCache(this.groundHeightCache)
@@ -827,7 +828,7 @@ export class CameraSystem {
     this.camera.position.z += offset.z
   }
 
-  private applyAircraftVisibility(aircraft: Aircraft): void {
+  private applyAircraftVisibility(aircraft: CameraSubject): void {
     if (aircraft.status === 'crashed') {
       aircraft.mesh.visible = false
       return

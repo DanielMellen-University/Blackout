@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Quaternion, Scene, Vector3 } from 'three'
-import { Aircraft } from '../src/aircraft/Aircraft'
+import { createRacer } from '../rebuild/racer'
 import {
   cameraBoostOffset,
   cameraBoostOffsetInto,
@@ -24,14 +24,12 @@ import {
   cameraMinY,
   createGroundHeightCache,
   sampleGroundHeightCached,
-  setContactHeightSampler,
   setGroundHeightSampler,
 } from '../src/world/ground'
 
 describe('external camera framing', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-    setContactHeightSampler(null)
     setGroundHeightSampler(null)
   })
 
@@ -39,9 +37,9 @@ describe('external camera framing', () => {
     const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('window', target)
     const cameras = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     try {
-      aircraft.position.set(0, 15000, 0); aircraft.snapDisplay()
+      aircraft.position.set(0, 15000, 0)
       cameras.setMode('chase', aircraft)
       const dry = cameras.camera.position.distanceTo(aircraft.displayPosition)
       aircraft.engineState.afterburnerActive = true; for (let i = 0; i < 240; i++) cameras.update(aircraft, 1 / 60)
@@ -52,7 +50,7 @@ describe('external camera framing', () => {
       const orbit = cameras.camera.position.clone()
       aircraft.engineState.afterburnerActive = true; for (let i = 0; i < 240; i++) cameras.update(aircraft, 1 / 60)
       expect(cameras.camera.position.distanceTo(orbit)).toBeLessThan(.2)
-    } finally { cameras.dispose(); aircraft.dispose() }
+    } finally { cameras.dispose() }
   })
 
   it('toggles between chase, wide orbit, and cockpit views', () => {
@@ -93,9 +91,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15_000, 0)
-    aircraft.snapDisplay()
 
     cameras.setMode('orbit', aircraft)
     expect(cameras.mode).toBe('orbit')
@@ -108,26 +105,25 @@ describe('external camera framing', () => {
     cameras.dispose()
   })
 
-  it('keeps orbit locked directly behind and chase rigid at every zoom through an A/D turn', () => {
+  it('keeps orbit locked directly behind and chase rigid at every zoom through a level yaw sweep', () => {
     const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('window', target)
     const fly = (mode: 'chase' | 'orbit', distance?: number) => {
       const cameras = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
-      const aircraft = new Aircraft()
+      const aircraft = createRacer()
       try {
-        aircraft.reset({ x: 0, y: 3000, z: 0, yaw: 0 })
-        aircraft.controls.gearDown = false; aircraft.controls.throttle = 0.8
-        aircraft.velocity.copy(new Vector3(0, 0, 1).applyQuaternion(aircraft.orientation)).multiplyScalar(180)
-        aircraft.snapDisplay()
+        aircraft.position.set(0, 3000, 0)
         cameras.setMode(mode, aircraft); cameras.update(aircraft, 1 / 60)
         if (distance) (cameras as unknown as { distance: number }).distance = distance
         let worstBearing = 0
         let worstUp = 0
         for (let f = 1; f <= 300; f++) {
           const t = f / 60
-          aircraft.capturePrevious()
-          aircraft.controls.yaw = t > .5 && t <= 2 ? 1 : t > 2 && t <= 3.5 ? -1 : 0
-          aircraft.step(1 / 60); aircraft.present(1); cameras.update(aircraft, 1 / 60)
+          const turn = t > .5 && t <= 2 ? 1 : t > 2 && t <= 3.5 ? -1 : 0
+          aircraft.mesh.rotation.set(0, aircraft.mesh.rotation.y + turn / 60, 0, 'YXZ')
+          aircraft.velocity.set(0, 0, 180).applyQuaternion(aircraft.orientation)
+          aircraft.position.addScaledVector(aircraft.velocity, 1 / 60)
+          cameras.update(aircraft, 1 / 60)
           const back = new Vector3(0, 0, -1).applyQuaternion(aircraft.displayOrientation).setY(0).normalize()
           const toCam = cameras.camera.position.clone().sub(aircraft.displayPosition).setY(0).normalize()
           worstBearing = Math.max(worstBearing, Math.abs(Math.atan2(back.x * toCam.z - back.z * toCam.x, back.dot(toCam))))
@@ -135,7 +131,7 @@ describe('external camera framing', () => {
           else worstUp = Math.max(worstUp, Math.abs(cameras.camera.up.y - 1))
         }
         return { worstBearing, worstUp }
-      } finally { cameras.dispose(); aircraft.dispose() }
+      } finally { cameras.dispose() }
     }
     for (const distance of [undefined, 19, 24]) {
       const chase = fly('chase', distance)
@@ -155,9 +151,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
 
     cameras.setMode('chase', aircraft)
     const state = cameras as unknown as { yaw: number; pitch: number; distance: number }
@@ -187,9 +182,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
 
     cameras.setMode('chase', aircraft)
 
@@ -206,9 +200,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
 
     cameras.setMode('chase', aircraft)
     cameras.setTitleFraming(aircraft)
@@ -387,9 +380,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
     cameras.setReducedMotion(true)
     cameras.update(aircraft, 0)
     const before = cameras.camera.position.clone()
@@ -444,15 +436,13 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     // Test tracking above even the new alpine terrain, not ground avoidance.
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
     cameras.update(aircraft, 1 / 60)
     const initialOffset = cameras.camera.position.clone().sub(aircraft.displayPosition)
 
     aircraft.position.z += 500
-    aircraft.snapDisplay()
     cameras.update(aircraft, 1 / 60)
     const movedOffset = cameras.camera.position.clone().sub(aircraft.displayPosition)
 
@@ -474,9 +464,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
     cameras.update(aircraft, 1 / 60)
     cameras.update(aircraft, 1 / 60)
     const beforeFrozen = samples
@@ -494,9 +483,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
 
     cameras.update(aircraft, 1 / 60)
     ;(cameras as unknown as { yaw: number }).yaw = 0.9
@@ -516,9 +504,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15_000, 0)
-    aircraft.snapDisplay()
     cameras.setAutoReturnEnabled(false)
     cameras.update(aircraft, 1 / 60)
     ;(cameras as unknown as { yaw: number }).yaw = 0.9
@@ -537,9 +524,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15_000, 0)
-    aircraft.snapDisplay()
     cameras.setCameraEffectsEnabled(false)
     cameras.impulse(1)
     cameras.setStormBuffet(1)
@@ -592,9 +578,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 12, 0)
-    aircraft.snapDisplay()
 
     // The first update initializes the mode. Force a steep low-altitude rig
     // so the post-effect clamp is exercised at the edge of the terrain.
@@ -622,9 +607,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 20, 0)
-    aircraft.snapDisplay()
     cameras.setObstacleSampler((_x, _y, z) => z < -8)
     cameras.setMode('chase', aircraft)
 
@@ -641,9 +625,8 @@ describe('external camera framing', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 20, 0)
-    aircraft.snapDisplay()
     let blocked = true
     cameras.setObstacleSampler(() => blocked)
     cameras.setMode('chase', aircraft)
@@ -667,7 +650,6 @@ describe('external camera framing', () => {
 
 describe('ground query cache', () => {
   afterEach(() => {
-    setContactHeightSampler(null)
     setGroundHeightSampler(null)
   })
 
@@ -702,9 +684,8 @@ describe('storm buffet camera drive', () => {
     vi.stubGlobal('window', target)
     const canvas = { ...target, style: {} } as unknown as HTMLCanvasElement
     const cameras = new CameraSystem(canvas)
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
     aircraft.position.set(0, 15000, 0)
-    aircraft.snapDisplay()
     cameras.setReducedMotion(true)
     cameras.setStormBuffet(1)
     cameras.update(aircraft, 1 / 60)
@@ -727,4 +708,27 @@ it("keeps the chase bank on one side while rolling through inverted", () => {
   }
   expect(stableBank(-2.5, -0.62, cap)).toBeCloseTo(-0.62)
   expect(stableBank(0.3, 0.5, cap)).toBeCloseTo(0.3)
+})
+
+it('keeps the chase lens rigid to the racer during a rolling turn', () => {
+  const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
+  vi.stubGlobal('window', target)
+  const cameras = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
+  const racer = createRacer()
+  try {
+    racer.position.y = 3000
+    cameras.update(racer, 1 / 60)
+    const pivot = racer.position.clone().add(new Vector3(0, 1.2, 0))
+    const offset = cameras.camera.position.clone().sub(pivot)
+    for (let i = 1; i <= 60; i++) {
+      racer.mesh.rotation.set(.11, i / 60, i / 9, 'YXZ')
+      cameras.update(racer, 1 / 60)
+      const expected = offset.clone().applyQuaternion(racer.orientation).add(pivot)
+      expect(cameras.camera.position.distanceTo(expected)).toBeLessThan(1e-6)
+      expect(cameras.camera.up.distanceTo(new Vector3(0, 1, 0).applyQuaternion(racer.orientation))).toBeLessThan(1e-6)
+    }
+  } finally {
+    cameras.dispose()
+    vi.unstubAllGlobals()
+  }
 })

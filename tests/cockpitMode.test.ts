@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { PerspectiveCamera } from 'three'
-import { Aircraft } from '../src/aircraft/Aircraft'
+import { createRacer } from '../rebuild/racer'
 import { CockpitMode } from '../src/camera/CockpitMode'
 
 describe('cockpit camera presentation', () => {
   it('keeps first person unobstructed without camera-attached geometry', () => {
     const cockpit = new CockpitMode()
     const camera = new PerspectiveCamera()
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
 
     cockpit.enter(camera)
     cockpit.update(camera, aircraft)
@@ -24,11 +24,10 @@ describe('cockpit camera presentation', () => {
     cockpit.dispose()
     cockpit.enter(camera)
     expect(camera.children).toHaveLength(0)
-    aircraft.dispose()
   })
 
   it('removes canopy tint, weather streaks, and vignette plumbing', () => {
-    for (const path of ['index.html', 'src/ui/HUD.ts', 'src/style.css', 'src/camera/CockpitMode.ts']) {
+    for (const path of ['index.html', 'rebuild/main.ts', 'src/camera/CockpitMode.ts']) {
       const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
       expect(source).not.toMatch(/canopy-tint|canopyTint|canopyCloudIntensity|canopyWeatherIntensity|CockpitFrame|ShapeGeometry/)
     }
@@ -37,7 +36,7 @@ describe('cockpit camera presentation', () => {
   it('holds the last safe lens pose when aircraft telemetry is malformed', () => {
     const cockpit = new CockpitMode()
     const camera = new PerspectiveCamera()
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
 
     cockpit.enter(camera)
     cockpit.update(camera, aircraft)
@@ -53,13 +52,12 @@ describe('cockpit camera presentation', () => {
     expect(camera.quaternion.z).toBe(orientation.z)
     expect(camera.quaternion.w).toBe(orientation.w)
     cockpit.dispose()
-    aircraft.dispose()
   })
 
   it('ignores enter, exit, and updates after disposal instead of moving the lens', () => {
     const cockpit = new CockpitMode()
     const camera = new PerspectiveCamera()
-    const aircraft = new Aircraft()
+    const aircraft = createRacer()
 
     cockpit.enter(camera)
     cockpit.update(camera, aircraft)
@@ -83,6 +81,5 @@ describe('cockpit camera presentation', () => {
     cockpit.exit(camera)
     expect(camera.near).toBe(0.5)
     expect(cockpit.active).toBe(false)
-    aircraft.dispose()
   })
 })

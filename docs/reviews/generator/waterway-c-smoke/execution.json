@@ -1,6 +1,0 @@
-{
-  "mode": "smoke",
-  "browserConcurrency": 1,
-  "timingEligible": false,
-  "completedFrameCapture": true
-}

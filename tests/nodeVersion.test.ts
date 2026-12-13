@@ -13,7 +13,7 @@ describe('Node version notice', () => {
     const notice = nodeVersionNotice('v24.22.1', '22')
     expect(notice).toContain('Node 24')
     expect(notice).toContain('Node 22')
-    expect(notice).toContain('hydrology')
+    expect(notice).toContain('match CI')
   })
 
   it('stays quiet when either version cannot be read', () => {
@@ -25,17 +25,6 @@ describe('Node version notice', () => {
   it('is wired into the vitest config', () => {
     const config = readFileSync(new URL('../vitest.config.ts', import.meta.url), 'utf8')
     expect(config).toContain("globalSetup: ['tests/setup/nodeVersion.ts']")
-  })
-
-  it('documents the Node 22-only requirement and why in the README', () => {
-    // The README must name the pinned major and why newer majors can fail the hydrology hashes.
-    const pinned = readFileSync(new URL('../.nvmrc', import.meta.url), 'utf8').trim()
-    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
-    expect(readme).toContain(`Node ${pinned}`)
-    expect(readme).toContain('Node 24')
-    expect(readme).toContain('hydrology')
-    expect(readme).toContain('round some math differently')
-    expect(readme).toContain('hash')
   })
 
   it('declares the pinned major in package engines', () => {

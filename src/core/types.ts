@@ -1,20 +1,15 @@
-/** Normalized control axes in [-1, 1] (throttle is 0-1). */
-export interface ControlState {
-  /** Pitch stick: +W = nose up, -S = nose down. */
-  pitch: number
-  /** Roll stick: positive means right roll; keyboard mapping is configurable. */
-  roll: number
-  /** Yaw / rudder: positive means right yaw; keyboard mapping is configurable. */
-  yaw: number
-  /** 0-1 throttle. Shift raises, Ctrl/1 lowers. */
-  throttle: number
-  gearDown: boolean
-  /** Afterburner / thrust boost (Space). */
-  boost: boolean
-  /** Speed brake / drag panels (B while held). */
-  airbrake: boolean
-  /** Gentle pitch and bank trim when the pilot releases those axes. */
-  stabilityAssist: boolean
+import type { Object3D, Quaternion, Vector3 } from 'three'
+
+/** The rig only consumes the presented pose and motion of its subject. */
+export interface CameraSubject {
+  position: Vector3
+  displayPosition: Vector3
+  displayOrientation: Quaternion
+  velocity: Vector3
+  readonly speed: number
+  engineState: { afterburnerActive: boolean }
+  status: string
+  mesh: Object3D
 }
 
 /** The flight views toggled by C - see CameraSystem. */
@@ -30,17 +25,4 @@ export const CAMERA_MODE_LABELS: Record<CameraMode, string> = {
   chase: 'external',
   orbit: 'orbit',
   cockpit: 'cockpit',
-}
-
-export function createDefaultControls(): ControlState {
-  return {
-    pitch: 0,
-    roll: 0,
-    yaw: 0,
-    throttle: 0,
-    gearDown: true,
-    boost: false,
-    airbrake: false,
-    stabilityAssist: false,
-  }
 }

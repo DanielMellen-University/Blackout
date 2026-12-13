@@ -3,7 +3,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
-import type { Aircraft } from '../aircraft/Aircraft'
+import type { CameraSubject } from '../core/types'
 
 /** Seat in aircraft space (canopy). */
 const SEAT = new Vector3(0, 0.62, 2.42)
@@ -42,7 +42,7 @@ export class CockpitMode {
     camera.updateProjectionMatrix()
   }
 
-  update(camera: PerspectiveCamera, aircraft: Aircraft): void {
+  update(camera: PerspectiveCamera, aircraft: CameraSubject): void {
     if (this.disposed || !this.attached) return
     if (!finiteVector3(aircraft.displayPosition) || !finiteQuaternion(aircraft.displayOrientation)) return
 

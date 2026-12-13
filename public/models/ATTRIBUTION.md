@@ -1,5 +1,7 @@
 # Asset attribution
 
+The Copper Narrows preview uses generated artwork. The model-loading notes below document the archived LEGACY game only.
+
 Place aircraft and environment models here.
 
 ## Current bundle audit
