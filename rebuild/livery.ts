@@ -222,8 +222,10 @@ void main(){
         paint=mix(paint,flare,band(sweep,.37));
       }
       if(pattern==5 && z<.42){
-        paint=mix(paint,carbon,band(x,.53));
-        paint=mix(paint,amber,band(x-.42,.045));
+        // Wrap the pinstripe around the tapered end before the rear panel seam.
+        float edge=max(x,(-z-3.64)*.58+.48*x);
+        paint=mix(paint,carbon,band(edge,.53));
+        paint=mix(paint,amber,band(edge-.42,.045));
       }
       if(pattern==3 && z< -2.2+.57*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
