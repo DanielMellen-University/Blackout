@@ -216,8 +216,8 @@ export function createRacer(){
           vec3 tint=mix(vec3(1.,.19,.025),vec3(.18,.29,1.),heat);
           vec3 hot=mix(vec3(1.,.64,.16),vec3(.26,.84,1.),heat);
           vec3 color=tint*(.6*haze+.57*shell+.66*exp(-d*d));
-          color+=hot*core+vec3(.9,.84,1.)*pow(max(0.,1.-d),3.);
-          gl_FragColor=vec4(color,envelope*(.5+.35*heat));
+          color+=hot*core+mix(vec3(1.,.43,.06),vec3(.9,.84,1.),heat)*pow(max(0.,1.-d),3.);
+          gl_FragColor=vec4(color,envelope*(.76+.09*heat));
         }`
     }))
   trail.position.z=-6.4
@@ -232,7 +232,7 @@ export function createRacer(){
       const target=boosting?1:T.MathUtils.clamp((this.speed-198)/84,0,1)*.5
       heat.value=dt<0||seconds===0?0:T.MathUtils.damp(heat.value,target,boosting?13:7,dt)
       time.value=seconds
-      trail.scale.z=(1.48+heat.value*3.94)*(.98+.02*Math.sin(seconds*29))
+      trail.scale.z=(3.05+heat.value*2.37)*(.98+.02*Math.sin(seconds*29))
     }
   }
 }

@@ -138,7 +138,9 @@ it('flares on boost, holds on pause and resets on retry at the same speed', () =
   const idle = plume.scale.z
   jet.animate(.2, true)
   const boosted = plume.scale.z
-  expect(boosted).toBeGreaterThan(3 * idle)
+  expect(idle).toBeCloseTo(3.05 * .98)
+  expect(boosted).toBeGreaterThan(1.6 * idle)
+  expect(boosted).toBeLessThanOrEqual(5.42)
   jet.animate(.2, false)
   expect(plume.scale.z).toBe(boosted)
   jet.animate(.3, false)
