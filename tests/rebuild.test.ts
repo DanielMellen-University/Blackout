@@ -1,4 +1,5 @@
-import { Box3, Mesh, Vector3 } from 'three'
+import { type BufferGeometry, type ShaderMaterial, Box3, Mesh, Vector3 } from 'three'
+import { Region } from '../rebuild/livery'
 import { createRacer } from '../rebuild/racer'
 import { expect, it } from 'vitest'
 import { advance, bed, gates, radius, start } from '../rebuild/race'
@@ -81,4 +82,28 @@ it('animates exhaust without reallocating geometry or changing flight velocity',
   expect(trail.scale.z).toBeGreaterThan(idle)
   expect(trail.geometry).toBe(geometry)
   expect(jet.speed).toBe(282)
+})
+
+it('keeps the paint regions in one shell and independent of the flight rig', () => {
+  const jet = createRacer()
+  const shell = jet.mesh.getObjectByName('Exterior') as Mesh<BufferGeometry, ShaderMaterial>
+  const { geometry, material } = shell
+  const part = geometry.getAttribute('part')
+  expect(new Set(part.array)).toEqual(new Set(Object.values(Region)))
+  expect(geometry.groups).toHaveLength(0)
+  for (const name of ['uv', 'normal', 'position']) {
+    const attr = geometry.getAttribute(name)
+    expect(attr.count).toBe(part.count)
+    expect(attr.array.every(Number.isFinite)).toBe(true)
+  }
+  const indices = geometry.getIndex()!.array
+  // No triangle may interpolate between two different finish regions.
+  expect(indices.every((index, i) =>
+    part.getX(index) === part.getX(indices[i - i % 3]!))).toBe(true)
+  const positions = geometry.getAttribute('position').array.slice()
+  const other = createRacer().mesh.getObjectByName('Exterior') as typeof shell
+  material.uniforms.flare!.value.set(0, 1, 0)
+  expect(other.material.uniforms.flare!.value).not.toEqual(material.uniforms.flare!.value)
+  jet.animate(1)
+  expect(geometry.getAttribute('position').array).toEqual(positions)
 })
