@@ -42,10 +42,15 @@ export const waterShader=`
   float depth=-elevation;
   float shallow=1.-smoothstep(0.,22.,depth+1.2*curl);
   vec3 col=mix(vec3(.025,.185,.273),vec3(.19,.68,.61),shallow);
-  col+=.135*waves+.13*curl;
-  col=mix(col,vec3(.54,.71,.83),.56*pow(1.-abs(ray.y),3.));
+  col+=.09*waves+.09*curl;
   vec3 wave=normalize(vec3(.075*curl,1.,.16*waves));
-  float glint=max(dot(reflect(ray,wave),lightDir),0.);
+  // Let tilted ripples catch the sunset across the channel. Keep the
+  // shallow shelf visible through the reflected sky.
+  vec3 reflected=reflect(ray,wave);
+  float glint=max(dot(reflected,lightDir),0.);
+  float grazing=1.-abs(dot(ray,wave));
+  vec3 sky=mix(vec3(.32,.53,.74),horizon,smoothstep(.76,1.,glint));
+  col=mix(col,sky,.65*grazing*grazing*(1.-.7*shallow));
   col+=vec3(1.,.72,.43)*pow(glint,128.)*(.74+waves);
   float foam=1.-smoothstep(.04,.82,depth+.64*waves+.46*curl);
   gl_FragColor=vec4(mix(mix(col,vec3(.95,1.,1.),foam),air,veil),1.);
