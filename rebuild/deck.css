@@ -167,3 +167,11 @@ body:has(#hangar[open]) #panel{visibility:hidden}
   #schemes{grid-template-columns:repeat(3,minmax(0,1fr))}
   #hangar button{padding:.37em}
 }
+#turntable{position:fixed;inset:0 0 0 46%;touch-action:none;cursor:grab;user-select:none}
+#turntable:active{cursor:grabbing}
+.orbitTools{position:absolute;bottom:3vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1em;white-space:nowrap;border:1px solid var(--line);border-radius:12px;background:#081124ec;color:var(--sky);padding:4px 4px 4px 1em;font-size:.91em;pointer-events:none}
+#resetPose{pointer-events:auto;color:white;min-height:34px}
+@media(max-width:700px){
+  #turntable{inset:0 0 62dvh}
+  .orbitTools{bottom:4px;font-size:12px}
+}

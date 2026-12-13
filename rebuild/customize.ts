@@ -4,6 +4,38 @@ import { applyPaint, patterns, readPaint, schemes, storageKey } from './paint'
 export function customize(material:ShaderMaterial){
   const dialog=document.querySelector<HTMLDialogElement>('#hangar')!
   const open=document.querySelector<HTMLButtonElement>('#customize')!
+  const preview=dialog.querySelector<HTMLElement>('#turntable')!
+  const pose={yaw:-.48,elevation:.86}
+  function reset(){pose.yaw=-.48;pose.elevation=.86}
+  function rotate(dx:number,dy:number){
+    pose.yaw-=dx
+    pose.elevation=Math.max(-Math.PI/2,Math.min(Math.PI/2,pose.elevation+dy))
+  }
+  let pointer:number|null=null, x=0, y=0
+  preview.onpointerdown=e=>{
+    if(e.button!==0 || pointer!==null || e.target!==preview)return
+    preview.setPointerCapture(e.pointerId)
+    pointer=e.pointerId
+    x=e.clientX
+    y=e.clientY
+  }
+  preview.onpointermove=e=>{
+    if(e.pointerId!==pointer)return
+    rotate((e.clientX-x)*Math.PI*2/preview.clientWidth,(e.clientY-y)*Math.PI/preview.clientHeight)
+    x=e.clientX
+    y=e.clientY
+  }
+  preview.onlostpointercapture=()=>{pointer=null}
+  dialog.querySelector('#resetPose')!.addEventListener('click',reset)
+  dialog.onkeydown=e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey)return
+    const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
+    const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')
+    if(dx||dy){
+      e.preventDefault()
+      rotate(dx*Math.PI/12,dy*Math.PI/12)
+    }
+  }
   let saved=readPaint(), draft={...saved}
   function refresh(){
     applyPaint(material,draft)
@@ -33,6 +65,8 @@ export function customize(material:ShaderMaterial){
   }
   refresh()
   open.onclick=()=>{
+    reset()
+    pointer=null
     dialog.showModal()
     dialog.scrollTop=0
     dialog.querySelector<HTMLButtonElement>('#patterns [aria-pressed=true]')!.focus({preventScroll:true})
@@ -45,5 +79,5 @@ export function customize(material:ShaderMaterial){
     dialog.close()
   })
   dialog.onclose=()=>{draft={...saved};refresh();open.focus()}
-  return dialog
+  return {dialog,pose}
 }
