@@ -28,7 +28,7 @@ export const cruise = 500, nitroSpeed = 1000
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
     attitude: new Quaternion(), direction: new Vector3(0,0,1),
-    steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    bankRate: 0, levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -38,16 +38,36 @@ const rotation = new Quaternion(), aim = new Vector3()
 // local axes so a pull while rolled follows the wings through the turn.
 function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
   const oldBank = p.bank
-  // Release stops steering without commanding a return to wings-level.
-  // Manual roll takes priority and becomes the new starting bank.
+  // Ease into a change of bank without limiting the sustained turn rate.
   if (turn && !roll) {
     const error = -turn * 1.14 - oldBank
-    p.bank += Math.atan2(sin(error),cos(error)) * (1 - exp(-(turn * oldBank > 0 ? 11 : 6) * dt))
+    const target = max(-5, min(5, 6 * Math.atan2(sin(error),cos(error))))
+    p.bankRate += (target - p.bankRate) * (1 - exp(-23 * dt))
+    p.bank += p.bankRate * dt
+  } else {
+    p.bankRate = 0
+  }
+
+  // Only a steering input arms the assist. A manual roll cancels it.
+  // Measure actual wing tilt against the horizon, even after a loop.
+  if (Number.isFinite(p.levelDelay) && !turn && !roll) {
+    p.levelDelay -= dt
+    if (p.levelDelay < 0) {
+      const { x,y,z,w } = p.attitude
+      const tilt = Math.atan2(2*(x*y+w*z), 1-2*(x*x+z*z))
+      if (Math.abs(tilt) > 35*Math.PI/180 || Math.abs(p.pitch) > 1.35) {
+        p.levelDelay = Infinity
+      } else {
+        const ease = min(1, -p.levelDelay / .65)
+        p.bank -= tilt * (1 - exp(-1.55 * ease * dt))
+        if (Math.abs(tilt) < .0001) p.levelDelay = Infinity
+      }
+    }
   }
   p.rollRate += (roll * 3.5 - p.rollRate) * (1 - exp(-(roll ? 12 : 23) * dt))
   p.bank += p.rollRate * dt
   p.pitchRate += (pull * 1.82 - p.pitchRate) * (1 - exp(-(pull ? 20 : 26) * dt))
-  const response = !turn ? 25 : turn * p.steer < 0 ? 44 : 17
+  const response = !turn ? 25 : turn * p.steer < 0 ? 13 : 17
   p.steer += (turn - p.steer) * (1 - exp(-response * dt))
   const turnRate = p.steer * 1.9 * min(1.25,Math.sqrt(p.speed / cruise))
   p.attitude.premultiply(rotation.setFromAxisAngle(up, turnRate * dt))
@@ -91,6 +111,10 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const count = Math.ceil(seconds * (terrain ? max(120, p.speed/2, (nitroSpeed+34)/2) : 120))
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
+  if (terrain && count && p.state === 'racing') {
+    if (keys.has('KeyQ') || keys.has('KeyE')) p.levelDelay = Infinity
+    else if (keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = 5
+  }
   for (let i = 0; i < count && p.state === 'racing'; i++) {
     const turn = axis('KeyA', 'KeyD')
     const pull = axis('KeyW', 'KeyS'), roll = axis('KeyE', 'KeyQ')

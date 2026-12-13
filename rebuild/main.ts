@@ -202,7 +202,7 @@ type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
 let p=start(free), phase:Phase='ready', last=performance.now(), best=Infinity
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
-const objective=free?'A/D turn and hold the bank on release. Q/E roll out. W/S pitch and hold the new angle.':
+const objective=free?'A/D turn. Shallow banks ease level after 5 seconds. Q/E roll manually. W/S pitch.':
   'Fly through all eight gold rings in order. Pale blue marks the next ring.'
 el('goal').textContent=objective+(free?'':' Release a turn to straighten out.')
 el('location').textContent=place
