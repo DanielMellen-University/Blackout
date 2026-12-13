@@ -68,7 +68,7 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
 
   // Lean about the local nose, keeping the steering frame independent.
   // Both the visible wings and contact points follow this same pose.
-  p.lean += (-p.steer * Math.PI / 12 - p.lean) * (1 - exp(-6 * dt))
+  p.lean += (-p.steer * Math.PI / 4 - p.lean) * (1 - exp(-6 * dt))
   p.hullPose.copy(p.attitude).multiply(rotation.setFromAxisAngle(nose,p.lean))
 
   // Momentum follows the nose with a short lag, including on reversal.
