@@ -258,7 +258,7 @@ void main(){
         paint=lane<0.?pearl:carbon;
         paint=mix(paint,flare,band(lane,.48));
         paint=mix(paint,amber,band(lane+.58,.04));
-        if(wing && p.x>0. && abs(lane)<.48){
+        if(wing && abs(lane)<.48){
           float check=mod(floor((lane+.48)/.24)+floor((z+2.)/.24),2.);
           vec3 tile=dot(pearl,vec3(.21,.72,.07))<.45?amber:pearl;
           paint=mix(carbon,tile,check);
