@@ -17,6 +17,28 @@ it('reuses the grid and samples only entering strips in either direction',()=>{
   }
 })
 
+it('shares one upload for fine and coarse positions and their matching slopes',()=>{
+  const l=level(10)
+  const {position,coarse,slopes}=l.geo.attributes
+  if(!position || !coarse || !slopes || !('data' in position))throw new Error('Missing grid data')
+  expect(coarse.array).toBe(position.array)
+  expect(slopes.array).toBe(position.array)
+  expect(position.array.length).toBe(65*65*10)
+  for(const z of [0,20,-41,8000]){
+    const version=position.data.version
+    l.update(0,z)
+    l.update(1,z)
+    expect(position.data.version).toBe(version+1)
+    for(const i of [0,1,65,66,2113,4223,4224]){
+      const gradient=(x:number,z:number)=>[
+        Math.fround(fjord(x-8,z)-fjord(x+8,z)),Math.fround(fjord(x,z-8)-fjord(x,z+8))
+      ]
+      expect([slopes.getX(i),slopes.getY(i)]).toEqual(gradient(position.getX(i),position.getZ(i)))
+      expect([slopes.getZ(i),slopes.getW(i)]).toEqual(gradient(coarse.getX(i),coarse.getZ(i)))
+    }
+  }
+})
+
 it('matches collapsed edges to the next grid across positive and negative shifts',()=>{
   for(const step of steps.slice(0,-1)){
     const fine=level(step),parent=level(2*step)

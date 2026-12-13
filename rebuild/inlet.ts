@@ -77,17 +77,20 @@ const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(
 
 export function level(step:number){
   const geo=new T.BufferGeometry()
-  const field=()=>new T.BufferAttribute(new Float32Array(width*width*3),3).setUsage(T.DynamicDrawUsage)
-  const pos=field(),normal=field(),target=field(),targetNormal=field()
+  // Both resolutions move together. Upload one record per vertex and
+  // reconstruct the constant vertical component of each slope in the shader.
+  const vertices=new T.InterleavedBuffer(new Float32Array(width*width*10),10).setUsage(T.DynamicDrawUsage)
+  const pos=new T.InterleavedBufferAttribute(vertices,3,0)
+  const target=new T.InterleavedBufferAttribute(vertices,3,3)
+  const slopes=new T.InterleavedBufferAttribute(vertices,4,6)
   geo.setAttribute('position',pos)
-  geo.setAttribute('normal',normal)
   geo.setAttribute('coarse',target)
-  geo.setAttribute('coarseNormal',targetNormal)
+  geo.setAttribute('slopes',slopes)
   // Wrap the sample cache, never the world coordinates. On a two-cell
   // move only the entering strips need fresh height and slope probes.
   const size=width*width
   const xs=new Float64Array(size).fill(NaN),zs=new Float64Array(size)
-  const heights=new Float32Array(size),normals=new Float32Array(size*3)
+  const heights=new Float32Array(size),normals=new Float32Array(size*2)
   function slot(x:number,z:number){
     return ((z%width+width)%width)*width+(x%width+width)%width
   }
@@ -107,18 +110,16 @@ export function level(step:number){
         xs[k]=a
         zs[k]=b
         heights[k]=fjord(u,v)
-        normals[k*3]=fjord(u-8,v)-fjord(u+8,v)
-        normals[k*3+1]=16
-        normals[k*3+2]=fjord(u,v-8)-fjord(u,v+8)
+        normals[k*2]=fjord(u-8,v)-fjord(u+8,v)
+        normals[k*2+1]=fjord(u,v-8)-fjord(u,v+8)
       }
       pos.setXYZ(i,u,heights[k]!,v)
-      normal.setXYZ(i,normals[k*3]!,16,normals[k*3+2]!)
       // Even rows and columns already exist in this traversal.
       const pa=a-(a&1),pb=b-(b&1),m=slot(pa,pb)
       target.setXYZ(i,pa*step,heights[m]!,pb*step)
-      targetNormal.setXYZ(i,normals[m*3]!,16,normals[m*3+2]!)
+      slopes.setXYZW(i,normals[k*2]!,normals[k*2+1]!,normals[m*2]!,normals[m*2+1]!)
     }
-    for(const attr of [pos,normal,target,targetNormal])attr.needsUpdate=true
+    vertices.needsUpdate=true
     return count
   }
   return {geo,update}

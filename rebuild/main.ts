@@ -54,7 +54,8 @@ const clock={value:0}
 const focus={value:new T.Vector2()}
 const vertexShader = `
 #ifdef GRID
-  attribute vec3 coarse,coarseNormal;
+  attribute vec3 coarse;
+  attribute vec4 slopes;
   uniform vec2 focus;
   uniform float spacing;
 #endif
@@ -65,7 +66,7 @@ void main(){
     vec2 d=abs(position.xz-focus);
     float blend=smoothstep(20.,29.,max(d.x,d.y)/spacing);
     world=mix(position,coarse,blend);
-    slope=mix(normal,coarseNormal,blend);
+    slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
   #else
     slope=normal;
     world=(modelMatrix*vec4(position,1.)).xyz;
