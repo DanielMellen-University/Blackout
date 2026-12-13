@@ -223,7 +223,7 @@ export function createRacer(){
   trail.position.z=-6.4
   mesh.add(trail)
   return {
-    mesh, position:mesh.position, displayPosition:mesh.position,
+    finish:shell.material, mesh, position:mesh.position, displayPosition:mesh.position,
     orientation:mesh.quaternion, displayOrientation:mesh.quaternion,
     velocity:new T.Vector3(), status:'flying', engineState:{afterburnerActive:false},
     get speed(){return this.velocity.length()},

@@ -1,3 +1,4 @@
+import { customize } from './customize'
 import { makeImpact } from './impact'
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
@@ -22,6 +23,7 @@ views.attachToScene(scene)
 setGroundHeightSampler((x,z) => Math.max(0, groundAt(x,z)))
 const burst=free?makeImpact(scene):null
 const jet = createRacer()
+const hangar=customize(jet.finish)
 scene.add(jet.mesh)
 scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
 const sun = new T.DirectionalLight(0xffce8a,3)
@@ -221,6 +223,7 @@ function showPanel(title:string,detail:string){
   el('hud').hidden=true
   deck.hidden=false
   plan.hidden=!ready
+  el('customize').hidden=!ready
   el('report').hidden=ready
   el('restart').hidden=phase!=='pause'
   el('home').hidden=ready
@@ -271,7 +274,7 @@ window.addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey||manual.open||!el('loading').hidden)return
+  if(e.metaKey||e.ctrlKey||e.altKey||hangar.open||manual.open||!el('loading').hidden)return
   if(e.repeat && e.code!=='Tab'){e.preventDefault();return}
   if(e.code==='Escape'){
     if(phase==='pause')fly(true)
@@ -313,6 +316,17 @@ function titleView(now:number){
   jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
   portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
   portrait.lookAt(jet.position)
+  if(hangar.open){
+    const stacked=innerWidth<=700
+    const span=stacked?Math.min(innerWidth*.82,innerHeight*.42):Math.min(innerWidth*.46,innerHeight*.89)
+    const range=22*innerHeight/span
+    jet.orientation.setFromEuler(rotation.set(0,-.48+.12*drift,0,'YXZ'))
+    portrait.position.set(0,jet.position.y+range*.76,-range*.65)
+    portrait.lookAt(jet.position)
+    portrait.setViewOffset(innerWidth,innerHeight,stacked?-innerWidth*.045:-innerWidth*.24,stacked?innerHeight*.31:0,innerWidth,innerHeight)
+    jet.animate(0)
+    return portrait
+  }
   const shift=compact ? .238 : .205
   portrait.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*shift,narrow?innerHeight*.275:0,innerWidth,innerHeight)
   jet.animate(reduceMotion.matches?0:now*.001)

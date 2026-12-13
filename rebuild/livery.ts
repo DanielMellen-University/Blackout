@@ -9,6 +9,7 @@ export function racingFinish() {
   return new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
+      pattern: {value:0},
       pearl: {value:new Vector3(.833,.884,.94)},
       carbon: {value:new Vector3(.035,.058,.105)},
       slate: {value:new Vector3(.245,.31,.393)},
@@ -36,6 +37,7 @@ export function racingFinish() {
 // Paint in local coordinates. Use screen-space line widths to soften
 // the fine panel joints as the camera pulls out into orbit.
 const finish = `
+uniform int pattern;
 uniform vec3 pearl, carbon, slate, flare, amber;
 varying vec3 p, n, eye;
 varying vec2 st;
@@ -193,6 +195,39 @@ void main(){
     if(z< -6.292)paint=carbon;
     seam=max(band(z+5.88,.04),band(z+5.61,.018));
     gloss=.25;
+  }
+  // New graphics use the same panel seams, reflections and tip lights.
+  if(pattern!=0){
+    if(region<.5 && y>.22 && z> -4.65 && z<5.1){
+      float lane=x+.28*max(0.,z-3.7);
+      if(pattern==1 && lane<.63){
+        paint=lane<.42?flare:carbon;
+        paint=mix(paint,amber,band(lane-.55,.03));
+      }
+      if(pattern==3 && z< -2.2+.57*x)paint=carbon;
+    }else if(region>1.5 && region<4.5){
+      bool wing=region<2.5, fin=region>3.5;
+      float d=fin?u-.35*v:(wing?x-.43*z-4.65:x-.48*(z+4.)-3.25);
+      if(pattern==1){
+        paint=fin?carbon:pearl;
+        if(d>(fin?1.85:1.62))paint=flare;
+        paint=mix(paint,amber,band(d-(fin?1.72:1.49),.04));
+        if(!fin && v<.2)paint=slate;
+      }else if(pattern==2){
+        float split=fin?u-1.25:(wing?x+.48*z-2.64:x+.48*(z+4.)-2.42);
+        paint=split<0.?pearl:carbon;
+        paint=mix(paint,flare,band(split-.46,.39));
+        paint=mix(paint,amber,band(split-1.02,.05));
+        if(p.x<0.)paint=split<0.?carbon:flare;
+        if(p.x<0.)paint=mix(paint,pearl,band(split-.43,.27));
+      }else{
+        paint=wing?pearl:flare;
+        if(wing && v<.28)paint=slate;
+        if(wing && x>5.7)paint=carbon;
+        if(!wing && d>(fin?1.84:.88))paint=carbon;
+        paint=mix(paint,amber,band(wing?x-5.67:d-(fin?1.79:.83),.05));
+      }
+    }
   }
   float light=.585+.178*N.y+.28*max(0.,dot(N,normalize(vec3(-.54,.65,.61))));
   vec3 c=mix(paint*light,horizon(R),gloss+.237*fres);

@@ -80,6 +80,7 @@
     <button id="play" class="primary"><span>Launch flight</span><kbd>Enter ↵</kbd></button>
     <div class="actions">
       <button id="restart" hidden>Retry <kbd>R</kbd></button>
+      <button id="customize">Customize</button>
       <button id="help">How to play <kbd>H</kbd></button>
       <button id="home" hidden>Main menu</button>
     </div>
@@ -109,6 +110,15 @@
   </div>
   <p>Speed is in knots. AGL shows metres above the surface.</p>
   <button class="primary" id="back" autofocus>Back <kbd>Esc</kbd></button>
+</dialog>
+<dialog id="hangar" aria-labelledby="hangarTitle">
+  <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Blackout / Hangar</div>
+  <h2 id="hangarTitle">Customize</h2>
+  <div class="rule"><b id="pt">Pattern</b></div>
+  <div id="patterns" role="group" aria-labelledby="pt"></div>
+  <div class="rule"><b id="ct">Color scheme</b></div>
+  <div id="schemes" role="group" aria-labelledby="ct"></div>
+  <div class="actions"><button id="cancel">Cancel <kbd>Esc</kbd></button><button class="primary" id="equip">Equip</button></div>
 </dialog>
 <script type="module" src="/rebuild/main.ts"></script>
 </body>
