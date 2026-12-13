@@ -96,7 +96,12 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
           float veil=.62*(1.-exp(-dist*.000108))+.46*smoothstep(10800.,18500.,dist);
           vec3 skyColor=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
           vec3 air=mix(vec3(.61,.71,.84),skyColor,smoothstep(3000.,15600.,dist));
-          veil=min(veil,1.);
+          // Pool scattered light below the peaks. Leave the nearest shore
+          // and the outer skyline blend unchanged on both land and water.
+          float basin=1.-smoothstep(80.,1050.,world.y);
+          float layer=smoothstep(450.,3800.,dist)*(1.-smoothstep(8500.,15600.,dist));
+          veil=min(1.,veil+layer*(.04+.21*basin));
+          air=mix(air,vec3(.51,.64,.84)+vec3(.34,.105,-.045)*glow*glow*glow*glow,layer*.74);
         #endif
         ${fragmentShader}
       }`
