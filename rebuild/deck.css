@@ -84,18 +84,65 @@ i.done{background:#88d6ff}i.live{background:var(--sun)}
 @media(prefers-reduced-motion:reduce){
   *,*:before{transition:none!important;animation:none!important}
 }
-
-#dial{width:clamp(162px,21vw,265px);padding:.6em 1em .85em;background:linear-gradient(115deg,#060d1dfc,#0d213aeb);border:1px solid #a4caff55;border-radius:5px 18px 5px 5px;box-shadow:0 6px 24px #060c2144;--accent:var(--sun)}
-#dial.burn{--accent:#83faff;box-shadow:0 0 24px #36ceff66;border-color:#83faff}
-.read,.fuel{display:flex;gap:.55em;align-items:baseline}
-.read strong{font:italic 900 2.7em/1 system-ui;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
-.read small{margin-left:auto;font:700 .8em monospace;color:#c8dcf4}
-.tape,.cells{background:#344761;transform:skewX(-16deg);height:.55em;mask:repeating-linear-gradient(90deg,black 0 calc(2.5% - 1px),transparent 0 2.5%)}
-.tape{margin:.55em 0 .4em}
-.tape:before,.cells:before{content:'';display:block;height:100%;transform-origin:left;transform:scaleX(var(--thrust));background:linear-gradient(90deg,#77bfff,white 80%,var(--accent))}
-.fuel{align-items:center}
-.fuel b{letter-spacing:.06em;color:#99edff}
-.cells{flex:1;height:.8em;mask:repeating-linear-gradient(90deg,black 0 calc(10% - 2px),transparent 0 10%)}
-.cells:before{background:#59dfff;transform:scaleX(var(--fill))}
-.burn .cells:before{background:#c3ffff}
-@media(max-width:480px){#dial{width:46vw;padding:.5em}.read strong{font-size:2.1em}.read small{font-size:.7em}.read,.fuel{gap:.35em}}
+#dial{
+  --edge:#ff9e42;--light:#ffce86;--base:#ed4b0d;
+  width:clamp(206px,19vw,290px);padding:.65em 1em .9em;
+  background:linear-gradient(115deg,#07101dfc,#0c1c31f5);
+  border:1px solid #a8cfff50;border-radius:5px 19px 5px 5px;
+  border-left:3px solid var(--edge);box-shadow:0 8px 24px #0004;
+  transition:box-shadow .28s,border-color .22s;
+}
+#dial.burn{
+  --edge:#22e8ff;--light:#99faff;--base:#0871ff;
+  box-shadow:0 0 24px #00beff55,inset 0 0 28px #0fa1ef30;
+  border-color:#32d8ff88;border-left-color:var(--edge)
+}
+.read,.fuel,.ticks{display:flex;align-items:center}
+.read{gap:.48em;align-items:baseline}
+.read strong{
+  font:italic 900 3.1em/1 system-ui;letter-spacing:-.06em;font-variant-numeric:tabular-nums;
+  color:var(--light);text-shadow:0 0 .44em color-mix(in srgb,var(--edge) 46%,transparent);
+  transition:color .23s,text-shadow .25s
+}
+.read b,.fuel b{color:var(--edge);transition:color .2s;letter-spacing:.09em;font-size:.85em}
+.aux{margin-left:auto;text-align:right;align-self:center}
+.aux small{font:700 .86em monospace;color:#d3e4ff}
+.tape{
+  margin:.52em 0 .24em;height:.78em;background:#31405a;transform:skewX(-18deg);
+  mask:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent 0 5%)
+}
+.tape div{
+  position:relative;height:100%;overflow:hidden;transform-origin:left;transform:scaleX(var(--thrust));
+  background:linear-gradient(90deg,var(--base),var(--edge) 65%,var(--light));
+  transition:transform .09s linear
+}
+.tape div:after{
+  content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#fff9 50%,transparent 65%);
+  animation:dash 2.5s ease-in-out infinite
+}
+.ticks{justify-content:space-between;color:#adbed4;font:600 .76em monospace}
+.fuel{gap:.4em;margin:.47em 0 .25em;color:var(--edge)}
+.fuel svg{width:1em;height:1.22em;filter:drop-shadow(0 0 3px currentColor)}
+#reserve{margin-left:auto;color:var(--light);font-size:1em;line-height:1}
+.tank{position:relative;overflow:hidden;height:1.26em;background:#172841;border-radius:3px;box-shadow:inset 0 0 0 1px #afdfff30}
+.liquid{
+  position:absolute;inset:0;overflow:hidden;clip-path:inset(0 calc((1 - var(--fill))*100%) 0 0);
+  color:var(--light);background:linear-gradient(0deg,var(--base),var(--edge) 60%,transparent 100%);
+  transition:clip-path .08s linear,color .25s
+}
+.liquid svg{width:200%;height:100%;display:block;animation:flow 3.8s linear infinite}
+.burn .liquid svg{animation-duration:1.15s}
+.burn .tape div:after{animation-duration:.8s}
+.burn .read strong{animation:surge .32s ease-out;transform-origin:left bottom}
+.burn .fuel svg{animation:flare .6s ease-in-out infinite alternate}
+@keyframes flow{to{transform:translateX(-50%)}}
+@keyframes dash{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes surge{40%{transform:scale(1.06);color:white}}
+@keyframes flare{to{transform:scaleY(1.16);color:white}}
+@media(max-width:540px){
+  #dial{width:46vw;padding:.5em .65em}
+  .read strong{font-size:2.35em}.aux small{font-size:.75em}
+  .read{gap:.25em}.fuel b{font-size:.75em}
+}
+@media(max-height:520px){#dial{font-size:10px}.read strong{font-size:2.45em}.fuel{margin-top:.15em}}
+@media(prefers-reduced-motion:reduce){#dial *:after{animation:none}}

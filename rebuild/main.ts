@@ -373,9 +373,10 @@ function frame(now:number){
     el('velocity').textContent=String(Math.round(p.speed))
     el('knots').textContent=el('speed').textContent+' KT'
     el('reserve').textContent=Math.round(p.charge*100)+'%'
-    el('status').textContent=p.burning?'Boost':p.depleted?'Release ⇧':p.charge<.999?'Refill':'Nitro'
+    el('drive').textContent=p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise'
+    el('status').textContent=p.depleted?'Release Shift':p.burning?'Nitro':p.charge<.999?'Recharging':'Nitro ready'
     dial.style.setProperty('--fill',String(p.charge))
-    dial.style.setProperty('--thrust',String(p.speed/(p.speed+cruise)))
+    dial.style.setProperty('--thrust',String(Math.min(1,p.speed/cruise)))
     dial.classList.toggle('burn',p.burning)
   }
   el('power').classList.toggle('active',boosting())
