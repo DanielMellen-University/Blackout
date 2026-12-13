@@ -65,7 +65,7 @@ it('flies past the circuit distance, turns back, and uses the surface for contac
   advance(jet,new Set(),36,ground)
   expect(jet.z).toBeGreaterThan(6400)
   expect(jet.cleared).toBe(0)
-  advance(jet,new Set(['KeyA']),Math.PI/.59,ground)
+  advance(jet,new Set(['KeyA']),Math.PI/1.9,ground)
   const z=jet.z
   advance(jet,new Set(),1,ground)
   expect(jet.z).toBeLessThan(z)
@@ -83,7 +83,7 @@ it('banks into mirrored turns, responds to reversals and settles after release',
     const reverse = new Set([direction === 1 ? 'KeyD' : 'KeyA'])
     advance(p, first, .08, flat)
     expect(p.yaw * direction).toBeGreaterThan(0)
-    expect(p.yaw * direction).toBeLessThan(.59 * .08)
+    expect(p.yaw * direction).toBeLessThan(1.9 * .08)
     advance(p, first, .58, flat)
     const heading = p.yaw
     expect(p.bank * direction).toBeLessThan(-.85)
@@ -91,10 +91,10 @@ it('banks into mirrored turns, responds to reversals and settles after release',
     expect(p.bank * direction).toBeGreaterThan(0)
     expect((p.yaw - heading) * direction).toBeLessThan(0)
     advance(p, reverse, .66, flat)
-    const released = p.yaw
+    const released = p.yaw, bank = p.bank
     advance(p, new Set(), .8, flat)
-    expect(Math.abs(p.yaw - released)).toBeLessThan(.06)
-    expect(Math.abs(p.bank)).toBeLessThan(.002)
+    expect(Math.abs(p.yaw - released)).toBeLessThan(.09)
+    expect(p.bank).toBeCloseTo(bank, 6)
     expect(p.speed).toBeLessThan(500)
     advance(p, new Set(), 6, flat)
     expect(p.speed).toBeCloseTo(500, 1)
@@ -104,12 +104,13 @@ it('banks into mirrored turns, responds to reversals and settles after release',
 it('holds pitch, exchanges speed for height and lets momentum catch the nose', () => {
   for (const sign of [1,-1]) {
     const p = start(true)
+    p.y = 800
     advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .48, flat)
     expect(p.direction.y * sign).toBeLessThan(Math.sin(p.pitch) * sign)
     advance(p, new Set(), .8, flat)
-    expect(p.pitch * sign).toBeGreaterThan(.3)
+    expect(p.pitch * sign).toBeGreaterThan(.45)
     expect((500 - p.speed) * sign).toBeGreaterThan(4)
-    expect((p.y - 138) * sign).toBeGreaterThan(40)
+    expect((p.y - 800) * sign).toBeGreaterThan(40)
   }
 })
 
@@ -118,13 +119,13 @@ it('pulls in the rolled direction and loops through vertical at different frame 
   advance(banked, new Set(['KeyQ']), .48, flat)
   advance(banked, new Set(['KeyW']), .8, flat)
   expect(banked.direction.x).toBeGreaterThan(.35)
-  expect(Math.abs(banked.direction.y)).toBeLessThan(.08)
+  expect(Math.abs(banked.direction.y)).toBeLessThan(.1)
   for (const fps of [30,60,120]) {
     const p = start(true)
     const pull = new Set(['KeyW'])
-    for (let i=0;i<Math.round(8.31*fps);i++) {
+    for (let i=0;i<Math.round(3.46*fps);i++) {
       advance(p, pull, 1/fps, flat)
-      if (i===4*fps) expect(p.direction.z).toBeLessThan(-.97)
+      if (i===Math.round(1.74*fps)) expect(p.direction.z).toBeLessThan(-.97)
     }
     advance(p, new Set(), 1, flat)
     expect(p.state).toBe('racing')

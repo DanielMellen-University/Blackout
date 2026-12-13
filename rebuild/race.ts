@@ -28,7 +28,7 @@ export const cruise = 500, nitroSpeed = 1000
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
     attitude: new Quaternion(), direction: new Vector3(0,0,1),
-    pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -38,22 +38,25 @@ const rotation = new Quaternion(), aim = new Vector3()
 // local axes so a pull while rolled follows the wings through the turn.
 function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
   const oldBank = p.bank
-  const rate = turn * oldBank > 0 ? 11 : turn ? 5 : 8
-  p.bank += (-turn * .94 - oldBank) * (1 - exp(-rate * dt))
+  // Release stops steering without commanding a return to wings-level.
+  // Manual roll takes priority and becomes the new starting bank.
+  if (turn && !roll) {
+    const error = -turn * 1.14 - oldBank
+    p.bank += Math.atan2(sin(error),cos(error)) * (1 - exp(-(turn * oldBank > 0 ? 11 : 6) * dt))
+  }
   p.rollRate += (roll * 3.5 - p.rollRate) * (1 - exp(-(roll ? 12 : 23) * dt))
-  p.pitchRate += (pull * .76 - p.pitchRate) * (1 - exp(-(pull ? 10 : 18) * dt))
-
-  // Bank builds the turn. A small direct component keeps taps useful.
-  // The same input carves a wider arc under boost.
-  const steer = .24 * turn - .76 * (turn * p.bank > 0 ? 0 : p.bank) / .94
-  const turnRate = steer * .59 * min(1.25,cruise / p.speed)
+  p.bank += p.rollRate * dt
+  p.pitchRate += (pull * 1.82 - p.pitchRate) * (1 - exp(-(pull ? 20 : 26) * dt))
+  const response = !turn ? 25 : turn * p.steer < 0 ? 44 : 17
+  p.steer += (turn - p.steer) * (1 - exp(-response * dt))
+  const turnRate = p.steer * 1.9 * min(1.25,Math.sqrt(p.speed / cruise))
   p.attitude.premultiply(rotation.setFromAxisAngle(up, turnRate * dt))
-    .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank + p.rollRate * dt))
+    .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank))
     .multiply(rotation.setFromAxisAngle(right, -p.pitchRate * dt)).normalize()
 
   // Momentum follows the nose with a short lag, including on reversal.
   aim.copy(nose).applyQuaternion(p.attitude)
-  p.direction.lerp(aim, 1 - exp(-10 * dt)).normalize()
+  p.direction.lerp(aim, 1 - exp(-15 * dt)).normalize()
   if (hypot(aim.x,aim.z) > .0001) p.yaw = Math.atan2(aim.x,aim.z)
   p.pitch = Math.asin(max(-1,min(1,aim.y)))
 }
@@ -79,7 +82,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       p.direction.set(cos(p.pitch)*sin(p.yaw), sin(p.pitch), cos(p.pitch)*cos(p.yaw))
     }
     const power = axis('ShiftLeft', 'Space')
-    const drag = 9 * p.bank * p.bank + 5 * p.pitchRate * p.pitchRate
+    const drag = 9 * (terrain ? p.steer ** 2 : p.bank ** 2) + 5 * p.pitchRate * p.pitchRate
     const loss = 34 * p.direction.y + drag
     if (terrain) {
       // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.

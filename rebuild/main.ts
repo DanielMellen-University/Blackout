@@ -200,7 +200,7 @@ type Phase='ready'|'pause'|ReturnType<typeof start>['state']
 let p=start(free), phase:Phase='ready', last=performance.now(), best=Infinity
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
-const objective=free?'W/S pitch the nose. Release to hold the climb or dive. Roll with Q/E, then pull with W to turn.':
+const objective=free?'A/D turn and hold the bank on release. Q/E roll out. W/S pitch and hold the new angle.':
   'Fly through all eight gold rings in order. Pale blue marks the next ring.'
 el('goal').textContent=objective+(free?'':' Release a turn to straighten out.')
 el('location').textContent=place
