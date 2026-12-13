@@ -23,10 +23,12 @@ export function bed(x: number, z: number) {
     + 4 * sin(x / 21 + z / 66) + 2 * cos(z / 17)
 }
 
-export function start() {
+export const cruise = 500, nitroSpeed = 1000
+
+export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
     attitude: new Quaternion(), direction: new Vector3(0,0,1),
-    pitchRate: 0, rollRate: 0, speed: 198, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -44,7 +46,7 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
   // Bank builds the turn. A small direct component keeps taps useful.
   // The same input carves a wider arc under boost.
   const steer = .24 * turn - .76 * (turn * p.bank > 0 ? 0 : p.bank) / .94
-  const turnRate = steer * .59 * min(1.25,198 / p.speed)
+  const turnRate = steer * .59 * min(1.25,cruise / p.speed)
   p.attitude.premultiply(rotation.setFromAxisAngle(up, turnRate * dt))
     .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank + p.rollRate * dt))
     .multiply(rotation.setFromAxisAngle(right, -p.pitchRate * dt)).normalize()
@@ -78,8 +80,22 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
     }
     const power = axis('ShiftLeft', 'Space')
     const drag = 9 * p.bank * p.bank + 5 * p.pitchRate * p.pitchRate
-    const target = 198 + 84 * power - 34 * p.direction.y - drag
-    p.speed = damp(p.speed, target, power ? 1.7 : 1.05)
+    const loss = 34 * p.direction.y + drag
+    if (terrain) {
+      // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.
+      if (!keys.has('ShiftLeft')) p.depleted = false
+      p.burning = power > 0 && !p.depleted && p.charge > 0
+      p.charge = min(1, p.charge + (p.burning ? -dt/5 : dt/20))
+      if (p.charge < 1e-10) {
+        p.charge = 0
+        p.depleted = true
+      }
+      const target = p.burning ? nitroSpeed : power < 0 ? 215 : cruise
+      p.speed = damp(p.speed, target - loss, p.burning ? 5 : power < 0 ? 3 : 1.65)
+      if (p.depleted) p.burning = false
+    } else {
+      p.speed = damp(p.speed, 198 + 84 * power - loss, power ? 1.7 : 1.05)
+    }
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
     const gate = gates[p.cleared]!
     const slice = terrain ? dt : min(dt, (gate.z - p.z) / vz)

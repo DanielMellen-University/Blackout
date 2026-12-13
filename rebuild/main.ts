@@ -2,7 +2,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, bed, river, gates, radius } from './race.ts'
+import { advance, start, cruise, bed, river, gates, radius } from './race.ts'
 
 import { ground, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
@@ -195,9 +195,9 @@ const rings=(free?[]:gates).map(({x,y,z})=>{
 })
 
 const keys=new Set<string>()
-const boosting=()=>keys.has('ShiftLeft')&&!keys.has('Space')
+const boosting=()=>free?p.burning:keys.has('ShiftLeft')&&!keys.has('Space')
 type Phase='ready'|'pause'|ReturnType<typeof start>['state']
-let p=start(), phase:Phase='ready', last=performance.now(), best=Infinity
+let p=start(free), phase:Phase='ready', last=performance.now(), best=Infinity
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const objective=free?'W/S pitch the nose. Release to hold the climb or dive. Roll with Q/E, then pull with W to turn.':
@@ -205,6 +205,10 @@ const objective=free?'W/S pitch the nose. Release to hold the climb or dive. Rol
 el('goal').textContent=objective+(free?'':' Release a turn to straighten out.')
 el('location').textContent=place
 el('track').hidden=free
+const dial=el('dial')
+dial.hidden=!free
+el('power').hidden=free
+if(free)el('goal').textContent+=' Hold Left Shift for 5 s of nitro. Release to recharge in 20 s.'
 const selected=el(free?'silver':'copper')
 selected.setAttribute('aria-current','true')
 selected.onclick=e=>{e.preventDefault();playButton.focus()}
@@ -229,7 +233,7 @@ function fly(resume=false){
   keys.clear()
   phase='racing'
   if(!resume){
-    p=start()
+    p=start(free)
     jet.mesh.visible=true
     pose()
     views.setMode(views.mode,jet)
@@ -246,7 +250,7 @@ function pause(){
 }
 function home(){
   phase='ready'
-  p=start()
+  p=start(free)
   jet.mesh.visible=true
   showPanel('',objective)
 }
@@ -288,7 +292,7 @@ function pose(){
   if(free)jet.orientation.copy(p.attitude)
   else jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
   jet.velocity.copy(p.direction).multiplyScalar(p.speed)
-  if(phase!=='ready')jet.animate(p.time,boosting())
+  if(phase!=='ready')jet.animate(p.time,boosting(),free?cruise:198)
 }
 const rotation=new T.Euler()
 const fmt=(t:number)=>t.toFixed(2)+' s'
@@ -351,6 +355,15 @@ function frame(now:number){
     el('guide').textContent=cue+'  GATE '+(p.cleared+1)+'  ·  '+Math.round(Math.hypot(dx,dy,dz))+' m'+climb
   }
   clock.value=p.time
+  if(free){
+    el('velocity').textContent=String(Math.round(p.speed))
+    el('knots').textContent=el('speed').textContent+' KT'
+    el('reserve').textContent=Math.round(p.charge*100)+'%'
+    el('status').textContent=p.burning?'Boost':p.depleted?'Release ⇧':p.charge<.999?'Refill':'Nitro'
+    dial.style.setProperty('--fill',String(p.charge))
+    dial.style.setProperty('--thrust',String(Math.min(1,p.speed/1000)))
+    dial.classList.toggle('burn',p.burning)
+  }
   el('power').classList.toggle('active',boosting())
   renderer.render(scene,camera)
   if(!el('loading').hidden){

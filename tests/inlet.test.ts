@@ -60,7 +60,7 @@ it('matches collapsed edges to the next grid across positive and negative shifts
 })
 
 it('flies past the circuit distance, turns back, and uses the surface for contact',()=>{
-  const jet=start()
+  const jet=start(true)
   jet.y=2500
   advance(jet,new Set(),36,ground)
   expect(jet.z).toBeGreaterThan(6400)
@@ -78,7 +78,7 @@ it('flies past the circuit distance, turns back, and uses the surface for contac
 const flat = () => 0
 it('banks into mirrored turns, responds to reversals and settles after release', () => {
   for (const direction of [1, -1]) {
-    const p = start()
+    const p = start(true)
     const first = new Set([direction === 1 ? 'KeyA' : 'KeyD'])
     const reverse = new Set([direction === 1 ? 'KeyD' : 'KeyA'])
     advance(p, first, .08, flat)
@@ -95,32 +95,32 @@ it('banks into mirrored turns, responds to reversals and settles after release',
     advance(p, new Set(), .8, flat)
     expect(Math.abs(p.yaw - released)).toBeLessThan(.06)
     expect(Math.abs(p.bank)).toBeLessThan(.002)
-    expect(p.speed).toBeLessThan(198)
+    expect(p.speed).toBeLessThan(500)
     advance(p, new Set(), 6, flat)
-    expect(p.speed).toBeCloseTo(198, 1)
+    expect(p.speed).toBeCloseTo(500, 1)
   }
 })
 
 it('holds pitch, exchanges speed for height and lets momentum catch the nose', () => {
   for (const sign of [1,-1]) {
-    const p = start()
+    const p = start(true)
     advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .48, flat)
     expect(p.direction.y * sign).toBeLessThan(Math.sin(p.pitch) * sign)
     advance(p, new Set(), .8, flat)
     expect(p.pitch * sign).toBeGreaterThan(.3)
-    expect((198 - p.speed) * sign).toBeGreaterThan(4)
+    expect((500 - p.speed) * sign).toBeGreaterThan(4)
     expect((p.y - 138) * sign).toBeGreaterThan(40)
   }
 })
 
 it('pulls in the rolled direction and loops through vertical at different frame rates', () => {
-  const banked = start()
+  const banked = start(true)
   advance(banked, new Set(['KeyQ']), .48, flat)
   advance(banked, new Set(['KeyW']), .8, flat)
   expect(banked.direction.x).toBeGreaterThan(.35)
   expect(Math.abs(banked.direction.y)).toBeLessThan(.08)
   for (const fps of [30,60,120]) {
-    const p = start()
+    const p = start(true)
     const pull = new Set(['KeyW'])
     for (let i=0;i<Math.round(8.31*fps);i++) {
       advance(p, pull, 1/fps, flat)
@@ -131,4 +131,22 @@ it('pulls in the rolled direction and loops through vertical at different frame 
     expect(p.direction.z).toBeGreaterThan(.999)
     expect(p.attitude.length()).toBeCloseTo(1, 8)
   }
+})
+
+it('accelerates, exhausts once and recharges without pulsing under a held key',()=>{
+  const p=start(true), shift=new Set(['ShiftLeft'])
+  expect(p.speed).toBe(500)
+  advance(p,shift,.6,flat)
+  expect(p.speed).toBeCloseTo(975,0)
+  advance(p,shift,4.4,flat)
+  expect(p.charge).toBe(0)
+  expect(p.burning).toBe(false)
+  advance(p,shift,1,flat)
+  expect(p.burning).toBe(false)
+  expect(p.speed).toBeLessThan(610)
+  advance(p,new Set(),19,flat)
+  expect(p.charge).toBeCloseTo(1)
+  advance(p,shift,1,flat)
+  expect(p.burning).toBe(true)
+  expect(p.charge).toBeCloseTo(.8)
 })

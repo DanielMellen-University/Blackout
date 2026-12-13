@@ -227,9 +227,9 @@ export function createRacer(){
     orientation:mesh.quaternion, displayOrientation:mesh.quaternion,
     velocity:new T.Vector3(), status:'flying', engineState:{afterburnerActive:false},
     get speed(){return this.velocity.length()},
-    animate(seconds:number,boosting=false){
+    animate(seconds:number,boosting=false,cruise=198){
       const dt=seconds-time.value
-      const target=boosting?1:T.MathUtils.clamp((this.speed-198)/84,0,1)*.5
+      const target=boosting?1:T.MathUtils.clamp((this.speed-cruise)/(cruise===198?84:cruise),0,1)*.5
       heat.value=dt<0||seconds===0?0:T.MathUtils.damp(heat.value,target,boosting?13:7,dt)
       time.value=seconds
       trail.scale.z=(3.05+heat.value*2.37)*(.98+.02*Math.sin(seconds*29))
