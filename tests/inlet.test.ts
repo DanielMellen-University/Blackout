@@ -51,3 +51,24 @@ it('flies past the circuit distance, turns back, and uses the surface for contac
   advance(jet,new Set(),.01,ground)
   expect(jet.state).toBe('impact')
 })
+
+it('crosses level promptly on a reversal without changing turn rate or release', () => {
+  for (const direction of [1, -1]) {
+    const p = start()
+    const flat = () => 0
+    const first = new Set([direction === 1 ? 'KeyA' : 'KeyD'])
+    const reverse = new Set([direction === 1 ? 'KeyD' : 'KeyA'])
+    advance(p, first, .66, flat)
+    expect(p.bank * direction).toBeCloseTo(-.68 * (1 - Math.exp(-5 * .66)), 6)
+    advance(p, reverse, .08, flat)
+    expect(p.bank * direction).toBeGreaterThan(0)
+    expect(p.bank * direction).toBeLessThan(.06)
+    expect(p.yaw * direction).toBeCloseTo(.59 * .58, 6)
+    advance(p, reverse, .66, flat)
+    const { yaw, bank } = p
+    advance(p, new Set(), .4, flat)
+    expect(p.yaw).toBe(yaw)
+    expect(p.bank).toBeCloseTo(bank * Math.exp(-2), 6)
+    expect(p.speed).toBe(198)
+  }
+})

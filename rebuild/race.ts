@@ -37,7 +37,10 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
     p.speed = damp(p.speed, 198 + 84 * axis('ShiftLeft', 'Space'), 1.7)
     p.yaw = terrain ? p.yaw + turn * .59 * dt : damp(p.yaw, turn * 0.59, 5)
     p.pitch = damp(p.pitch, axis('KeyW', 'KeyS') * 0.32, 6)
-    p.bank = damp(p.bank, -turn * 0.68, 5)
+    // Free flight reverses heading immediately. Unwind the previous lean
+    // faster until level, then use the usual entry and release response.
+    const reversing = terrain && turn * p.bank > 0
+    p.bank = damp(p.bank, -turn * 0.68, reversing ? 9 : 5)
     p.roll += axis('KeyE', 'KeyQ') * 3.5 * dt
     const forward = p.speed * cos(p.pitch)
     const gate = gates[p.cleared]!
