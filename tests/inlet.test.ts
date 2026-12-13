@@ -201,7 +201,7 @@ it('holds a shallow turn for five seconds then eases level on the new heading',(
   }
 })
 
-it('restarts the delay on a fresh tap and respects manual roll',()=>{
+it('restarts the leveling delay on both steering and manual roll',()=>{
   const p=start(true)
   p.y=4000
   advance(p,new Set(['KeyE']),.1,flat)
@@ -216,8 +216,10 @@ it('restarts the delay on a fresh tap and respects manual roll',()=>{
   advance(p,new Set(),1,flat)
   const manual=p.bank
   expect(Math.abs(manual)).toBeGreaterThan(.03)
-  advance(p,new Set(),7,flat)
+  advance(p,new Set(),3.95,flat)
   expect(p.bank).toBeCloseTo(manual,6)
+  advance(p,new Set(),3,flat)
+  expect(Math.abs(p.bank)).toBeLessThan(.01)
 })
 
 it('steers toward the selected wing upright, sideways, inverted and nose-up',()=>{
@@ -236,5 +238,38 @@ it('steers toward the selected wing upright, sideways, inverted and nose-up',()=
         expect(new Vector3(0,1,0).applyQuaternion(p.attitude).dot(up)).toBeCloseTo(1,8)
       }
     }
+  }
+})
+
+it('leans into a turn relative to the pilot without redirecting the nose',()=>{
+  for(const roll of [0,Math.PI/2,Math.PI]) for(const sign of [1,-1]){
+    const p=start(true)
+    p.y=3000
+    p.attitude.setFromAxisAngle(new Vector3(0,0,1),roll)
+    advance(p,new Set([sign>0?'KeyA':'KeyD']),.65,flat)
+    const local=p.attitude.clone().invert().multiply(p.hullPose)
+    const tip=new Vector3(sign,0,0).applyQuaternion(local)
+    expect(tip.y).toBeLessThan(-.24)
+    expect(tip.y).toBeGreaterThan(-.26)
+    expect(tip.z).toBeCloseTo(0,8)
+    advance(p,new Set([sign>0?'KeyD':'KeyA']),.08,flat)
+    expect(p.lean*sign).toBeLessThan(0)
+    advance(p,new Set(),1,flat)
+    expect(Math.abs(p.lean)).toBeLessThan(.001)
+    expect(p.hullPose.angleTo(p.attitude)).toBeLessThan(.001)
+  }
+})
+
+it('eases shallow Q/E rolls only after five seconds and leaves steep rolls alone',()=>{
+  for(const key of ['KeyQ','KeyE']) for(const hold of [.1,.45]){
+    const p=start(true)
+    advance(p,new Set([key]),hold,flat)
+    advance(p,new Set(),1,flat)
+    const bank=p.bank
+    advance(p,new Set(),4,flat)
+    expect(p.bank).toBeCloseTo(bank,6)
+    advance(p,new Set(),3,flat)
+    if(hold===.1) expect(Math.abs(p.bank)).toBeLessThan(.01)
+    else expect(p.bank).toBeCloseTo(bank,6)
   }
 })

@@ -293,7 +293,7 @@ window.addEventListener('keydown',e=>{
 })
 function pose(){
   jet.position.set(p.x,p.y,p.z)
-  if(free)jet.orientation.copy(p.attitude)
+  if(free)jet.orientation.copy(p.hullPose)
   else jet.orientation.setFromEuler(rotation.set(-p.pitch,p.yaw,p.bank+p.roll,'YXZ'))
   jet.velocity.copy(p.direction).multiplyScalar(p.speed)
   if(phase!=='ready')jet.animate(p.time,boosting(),free?cruise:198)

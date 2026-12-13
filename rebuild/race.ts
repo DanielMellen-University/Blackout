@@ -28,7 +28,7 @@ const acceleration = 150
 
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
-    attitude: new Quaternion(), direction: new Vector3(0,0,1),
+    attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, direction: new Vector3(0,0,1),
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
@@ -39,7 +39,7 @@ const rotation = new Quaternion(), aim = new Vector3()
 // local axes so a pull while rolled follows the wings through the turn.
 function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
   const oldBank = p.bank
-  // Only a steering input arms the assist. A manual roll cancels it.
+  // Steering and manual roll both restart the hands-off delay.
   // Measure actual wing tilt against the horizon, even after a loop.
   if (Number.isFinite(p.levelDelay) && !turn && !roll) {
     p.levelDelay -= dt
@@ -66,6 +66,11 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
     .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank))
     .multiply(rotation.setFromAxisAngle(right, -p.pitchRate * dt)).normalize()
 
+  // Lean about the local nose, keeping the steering frame independent.
+  // Both the visible wings and contact points follow this same pose.
+  p.lean += (-p.steer * Math.PI / 12 - p.lean) * (1 - exp(-6 * dt))
+  p.hullPose.copy(p.attitude).multiply(rotation.setFromAxisAngle(nose,p.lean))
+
   // Momentum follows the nose with a short lag, including on reversal.
   aim.copy(nose).applyQuaternion(p.attitude)
   p.direction.lerp(aim, 1 - exp(-15 * dt)).normalize()
@@ -85,7 +90,7 @@ const hull = [
 const sample = new Vector3()
 function contact(p:ReturnType<typeof start>, terrain:(x:number,z:number)=>number){
   for (const {offset,radius} of hull) {
-    sample.copy(offset).applyQuaternion(p.attitude)
+    sample.copy(offset).applyQuaternion(p.hullPose)
     const x=p.x+sample.x, z=p.z+sample.z, h=terrain(x,z)
     if (p.y+sample.y-radius<=max(0,h)) {
       p.impact={point:new Vector3(x,max(0,h),z),water:h<=0}
@@ -105,8 +110,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   if (terrain && count && p.state === 'racing') {
-    if (keys.has('KeyQ') || keys.has('KeyE')) p.levelDelay = Infinity
-    else if (keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = 5
+    if (keys.has('KeyQ') || keys.has('KeyE') || keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = 5
   }
   for (let i = 0; i < count && p.state === 'racing'; i++) {
     const turn = axis('KeyA', 'KeyD')
