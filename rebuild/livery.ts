@@ -1,6 +1,6 @@
 import { DoubleSide, ShaderMaterial, Vector3 } from 'three'
 
-export const Region = { Hull:0, Glass:1, Wing:2, Tail:3, Fin:4, Rail:5, Collar:6 } as const
+export const Region = { Hull:0, Glass:1, Wing:2, Tail:3, Fin:4, Fairing:5, Collar:6 } as const
 export type Region = typeof Region[keyof typeof Region]
 
 // Display-space pigments. These uniforms can be changed independently
@@ -9,10 +9,10 @@ export function racingFinish() {
   return new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
-      pearl: {value:new Vector3(.79,.848,.91)},
+      pearl: {value:new Vector3(.833,.884,.94)},
       carbon: {value:new Vector3(.035,.058,.105)},
-      slate: {value:new Vector3(.21,.28,.39)},
-      flare: {value:new Vector3(1.12,.318,.062)},
+      slate: {value:new Vector3(.245,.31,.393)},
+      flare: {value:new Vector3(1.04,.283,.054)},
       amber: {value:new Vector3(1.14,.685,.124)}
     },
     vertexShader: `
@@ -54,12 +54,12 @@ float number07(vec2 q){
   return max(ring,seven*band(q.y,.48)*band(q.x-.32,.315));
 }
 
-// Reflected sky, sun ribbon and broken sandstone ridgeline.
+// Broad reflections on satin paint, a sharper horizon on smoked glass.
 vec3 horizon(vec3 ray){
-  float rim=.06+.09*sin(ray.x*8.+ray.z*5.)+.033*cos(ray.z*21.);
-  vec3 sky=mix(vec3(1.,.69,.37),vec3(.09,.31,.59),smoothstep(.0,.64,ray.y));
-  vec3 rock=mix(vec3(.036,.06,.128),vec3(.42,.21,.185),smoothstep(-.62,.12,ray.y));
-  return mix(rock,sky,smoothstep(rim-.028,rim+.028,ray.y));
+  float rim=.055+.085*sin(ray.x*7.+ray.z*5.)+.036*cos(ray.z*19.);
+  vec3 sky=mix(vec3(.98,.72,.51),vec3(.09,.27,.51),smoothstep(.0,.72,ray.y));
+  vec3 rock=mix(vec3(.044,.068,.106),vec3(.27,.21,.24),smoothstep(-.52,.12,ray.y));
+  return mix(rock,sky,smoothstep(rim-.024,rim+.024,ray.y));
 }
 
 void main(){
@@ -70,115 +70,133 @@ void main(){
   float sun=max(0.,dot(R,normalize(vec3(-.31,.135,.941))));
   float x=abs(p.x), z=p.z, y=p.y, u=st.x, v=st.y;
   vec3 paint=pearl, emission=vec3(0.);
-  float seam=0., gloss=.116, shade=1.;
+  float seam=0., gloss=.082, shade=1.;
   if(region<${Region.Glass}.0-.5){
-    // White crown over a graphite deck, widening near the shoulders.
-    float brow=u-.365-.045*clamp(z+1.,0.,4.);
-    paint=mix(pearl,slate,smoothstep(-.018,.012,brow));
-    paint=mix(paint,carbon,smoothstep(.12,.22,brow));
-    paint=mix(paint,flare,band(brow-.035,.038));
-    float keel=x-.1*max(z-3.,0.);
-    if(z<.15)paint=mix(paint,carbon,band(keel,.18-.022*z));
-    if(z<-.28 && z> -3.73)paint=mix(paint,flare,band(keel,.061));
-    if(v<.08){
-      float inset=v+.39-.048*z;
-      paint=mix(slate,carbon,smoothstep(.0,.28,inset));
-      paint=mix(paint,pearl,.32*smoothstep(.72,.97,-v));
-      paint=mix(paint,flare,band(inset,.029)*smoothstep(-3.8,-3.2,z));
-      seam=max(band(u-.51,.008),band(z-1.28+.48*u,.016));
+    float spine=x-.55+.073*max(z-1.,0.)-.042*max(-z-1.,0.);
+    float hood=spine+.39*max(0.,z-3.76)+.63*max(0.,.689-z);
+    if(y>.31 && z>-.5 && hood<.16)paint=carbon;
+    if(y>.31 && z>-.5)paint=mix(paint,flare,band(hood-.16,.033)*(1.-smoothstep(2.9,3.7,z)));
+    if(v<0.){
+      paint=mix(slate,pearl,.27+.36*smoothstep(.46,.95,-v));
+      paint=mix(paint,slate,.85*(1.-smoothstep(.05,.34,-v)));
+      seam=max(band(u-.349,.009),band(z-2.92+.72*x,.021));
+      if(z<2.54 && z> -4.3)paint=mix(paint,slate,band(x,.26));
     }
-    if(z>4.96)paint=mix(slate,carbon,.34+.46*max(0.,-v));
-    if(z>4.91 && z<5.)paint=pearl;
-    seam=max(seam,band(z-5.58,.019));
-    if(z< -4.48+.44*u)paint=mix(slate,carbon,.52);
-    if(z< -5.13)paint=carbon;
-    seam=max(seam,band(z+4.48-.44*u,.019));
-    seam=max(seam,max(band(z+5.1,.034),band(z+3.62-.68*u,.017)));
-    if(z<0.)seam=max(seam,band(u-.29,.008));
-    if(abs(z+1.69)<.39 && abs(x-.45)<.074)
-      paint=mix(slate,carbon,band(fract((z+x*.35)*6.)-.5,.32));
-    shade*=.68+.32*smoothstep(.34,.84,y);
+    if(v>-.18 && z<4.89 && z>1.87){
+      paint=mix(paint,carbon,band(v+.036,.067));
+      paint=mix(paint,flare,band(v+.036,.023));
+    }
+    if(z>4.91-.36*x)paint=mix(pearl,slate,.14+.57*smoothstep(.0,.82,-v));
+    if(z< -4.3+.54*x)paint=mix(pearl,slate,.7);
+    if(z< -4.76+.57*x)paint=mix(carbon,slate,.47);
+    if(z< -5.22+.43*x)paint=slate;
+    if(z< -5.4)paint=carbon;
+    seam=max(seam,max(band(z+4.3-.54*x,.021),band(z-4.91+.36*x,.017)));
+    seam=max(seam,band(z+5.17-.47*x,.024));
+    if(z<-.16 && y>.51){
+      seam=max(seam,band(spine-.112,.016));
+      seam=max(seam,band(z+2.954-.47*x,.014));
+      if(abs(z+1.33)<.48 && abs(x-.393)<.102){
+        paint=mix(slate,carbon,band(fract((z-.44*x)*6.)-.5,.329));
+      }
+      float dart=x+.109*max(0.,-z-1.87);
+      paint=mix(paint,carbon,band(dart,.201));
+      paint=mix(paint,flare,band(dart,.146));
+      if(spine>.121 && z< -2.42)paint=mix(paint,slate,.32);
+      if(z< -2.94)seam=max(seam,band(x-.293,.009));
+    }
+    shade=.77+.23*smoothstep(.13,.97,y);
   }else if(region<${Region.Wing}.0-.5){
-    // Smoked wraparound glass with a copper horizon and cool rim.
-    vec3 reflection=horizon(R);
-    float arc=z-1.16+.42*(y-1.);
-    if(v>.08 && abs(arc)>.047 && z>.36 && z<4.72){
-      vec3 glass=mix(vec3(.016,.077,.158),vec3(.014,.10,.14),smoothstep(.28,.95,v));
-      glass+=reflection*(.55+.36*fres);
-      glass+=vec3(1.,.59,.22)*exp(-abs(R.y-.22)*6.)*.9;
-      glass+=vec3(.43,.86,1.)*(.28*fres+.24*band(v-.145,.022));
-      glass+=vec3(1.,.93,.73)*pow(sun,74.);
+    float sill=v-.054-.732*max(0.,1.44-z)-.42*max(0.,z-3.65);
+    float hoop=z-1.047+.37*(y-1.);
+    if(sill>.05 && hoop>.064 && z<4.394){
+      vec3 reflection=horizon(R);
+      vec3 glass=mix(vec3(.013,.033,.068),vec3(.049,.13,.198),smoothstep(.05,.95,v));
+      glass+=reflection*(.487+.192*fres);
+      glass+=vec3(.65,.34,.148)*exp(-abs(R.y-.19)*7.)*.53;
+      glass+=vec3(.36,.65,.88)*(.195*fres+.135*band(sill-.132,.018));
+      glass+=vec3(1.,.93,.73)*.72*pow(sun,86.);
+      glass+=vec3(.22,.54,.75)*.24*band(sill-.074,.023);
+      glass*=.56+.44*smoothstep(.05,.365,sill);
       gl_FragColor=vec4(glass,1.);
       return;
     }
     paint=carbon;
-    if(z<.31)paint=slate;
-    if(v<-.06)paint=mix(carbon,slate,.45);
-    gloss=.21;
+    if(hoop<-.021)paint=mix(carbon,slate,.38);
+    if(sill<-.06)paint=mix(carbon,slate,.45);
+    gloss=.145;
   }else if(region<${Region.Fin}.0-.5){
     bool wing=region<${Region.Tail}.0-.5;
-    float sweep=wing?x+.4*z:x+.35*(z+4.);
-    float edge=wing?3.87:2.44;
-    float cut=sweep-edge;
-    float tip=wing?6.09:3.77;
-    paint=mix(pearl,slate,.08+.22*step(v,.211));
-    if(cut>-.24)paint=carbon;
-    if(cut>0.)paint=mix(flare,amber,smoothstep(.05,1.13,cut)*.7);
-    if(cut>(wing ? .51 : .28))paint=carbon;
-    paint=mix(paint,flare,band(cut+.365,.047));
-    if(v>.884)paint=mix(paint,slate,.29);
-    if(v>.966)paint=slate;
-    if(v<.052)paint=carbon;
-    if(wing && cut> .61 && v>.29 && v<.388){
-      paint=mix(paint,slate,band(cut-1.12,.39));
-      if(cut>.81 && cut<1.47)paint=mix(paint,pearl,band(fract(cut*6.)-.5,.19));
+    float stripe=wing?x-.43*z-5.68:x-.48*(z+4.)-4.27;
+    float tip=wing?6.48:4.01;
+    paint=mix(pearl,slate,.075+.185*step(v,.222));
+    if(stripe>-.12)paint=carbon;
+    if(stripe>.19 && stripe<(wing ? 1.015 : .385))paint=flare;
+    if(wing && stripe>.98 && stripe<1.04)paint=amber;
+    paint=mix(paint,slate,band(stripe+.24,.031));
+    if(v>.911)paint=mix(paint,slate,.31);
+    if(v>.976 || v<.041)paint=slate;
+    if(wing && x>6.373 && abs(v-.66)<.18)emission=vec3(.13,.91,1.2);
+    if(wing && p.x>0.)paint=mix(paint,carbon,number07(vec2(3.58-x,z+1.285)*1.29));
+    if(wing && p.x<0.){
+      float chevron=z+1.356+1.08*abs(x-3.58);
+      float mask=band(x-3.61,.49);
+      paint=mix(paint,carbon,mask*band(chevron-.32,.124));
+      paint=mix(paint,flare,mask*band(chevron+.054,.094));
     }
-    if(x>tip-.17)paint=flare;
-    if(wing && x>5.983 && abs(v-.64)<.15)emission=vec3(.04,.63,.92);
-    if(wing){
-      vec2 q=vec2(3.02-x,z+1.16);
-      if(p.x<0.)q.x=-q.x;
-      paint=mix(paint,carbon,number07(q*.99));
+    seam=max(band(v-.222,.006),band(v-.911,.006));
+    seam=max(seam,band(x-tip+.658,.018));
+    if(v>.265 && v<.871){
+      seam=max(seam,band(stripe+.342,.011));
+      if(wing && stripe>1.24 && stripe<1.73 && v>.33 && v<.434)
+        paint=mix(paint,pearl,band(fract(stripe*9.)-.5,.196));
     }
-    seam=max(band(v-.211,.006),band(v-.884,.006));
-    seam=max(seam,band(x-(wing?2.29:1.8)-.21*v,.014));
-    seam=max(seam,band(x-tip+.46,.018));
-    if(wing && v>.212 && v<.885){
-      seam=max(seam,band(cut+.504,.009));
-      seam=max(seam,band(v-.775,.004)*band(x-3.,.53));
-    }
-    if(v<.21)seam=max(seam,band(cut+.75,.025));
-    shade=.66+.34*smoothstep(wing?1.78:1.24,wing?2.45:1.96,x);
-  }else if(region<${Region.Rail}.0-.5){
-    float mark=u-.78*v;
-    paint=mix(carbon,slate,.65*smoothstep(.35,2.4,u));
-    if(mark>1.11)paint=flare;
-    if(mark>1.56)paint=amber;
-    if(mark>1.647)paint=pearl;
-    if(mark>1.82 || u>2.45)paint=carbon;
-    paint=mix(paint,pearl,band(mark-.925,.034));
-    seam=max(band(v-.239,.011),band(u-.76,.018));
-    if(v<.239)shade=.74;
-    if(u<.74)shade=.62;
+    if(v<.222)seam=max(seam,band(x-(wing?3.82:2.61),.024));
+    seam=max(seam,band(x+(wing ? .48 : .35)*v-(wing?2.97:2.28),.014));
+    shade=.38+.62*smoothstep(wing?1.495:1.31,wing?2.792:2.36,x);
+  }else if(region<${Region.Fairing}.0-.5){
+    float mark=u-.42*v;
+    paint=mix(carbon,slate,.48*smoothstep(.38,2.68,u));
+    if(mark>1.659)paint=flare;
+    if(mark>2.112)paint=amber;
+    if(mark>2.17)paint=pearl;
+    if(u>2.45)paint=slate;
+    paint=mix(paint,pearl,band(mark-1.555,.025));
+    seam=max(band(v-.232,.009),band(u-.78,.017));
+    if(v<.232)shade=.81;
+    shade*=.49+.51*smoothstep(.21,1.04,u);
   }else if(region<${Region.Collar}.0-.5){
-    paint=mix(carbon,slate,.44+.48*v);
-    paint=mix(paint,pearl,smoothstep(.52,.59,v));
-    paint=mix(paint,flare,band(u-.33,.19));
-    seam=max(band(z+3.46-.24*u,.023),band(z+.74+.28*u,.015));
-    if(z< -4.67)paint=carbon;
-    if(z< -5.1 && v>.32 && v<.74)emission=vec3(.98,.24,.04);
+    if(v>4.4){
+      paint=vec3(.018,.028,.045);
+      gloss=.02;
+      shade=.45;
+    }else{
+      paint=mix(slate,pearl,smoothstep(-.16,.545,v));
+      float flash=v-.52+.071*z;
+      if(z>1.94+.34*v)paint=mix(pearl,slate,.126);
+      float taper=clamp((-z-.39)*.83,0.,1.);
+      paint=mix(paint,flare,band(flash,.102*taper));
+      if(z< -4.97)paint=slate;
+      if(z< -5.423)paint=carbon;
+      if(z< -5.62 && abs(v-.43)<.21)emission=vec3(.9,.146,.025);
+      seam=max(band(z+3.03-.37*u,.018),band(z-.42-.4*u,.014));
+      seam=max(seam,band(z-1.94-.34*v,.016));
+      if(v<.51)seam=max(seam,band(v+.563-.24*z,.027));
+      shade=.7+.3*smoothstep(.0,.67,u);
+      if(v>.55)shade*=1.-.55*smoothstep(1.55,2.62,-z)*band(u-.38,.236);
+    }
   }else{
-    float rib=fract(atan(y,p.x)*3.8197186);
-    paint=mix(vec3(.093,.1,.17),vec3(.58,.65,.71),rib);
-    if(z> -5.86)paint=mix(carbon,slate,.61);
-    if(z> -5.74)paint=slate;
-    if(abs(z+5.91)<.026)paint=amber;
-    if(z< -6.29)paint=carbon;
-    seam=max(band(z+5.77,.04),band(z+5.546,.018));
-    gloss=.31;
+    float rib=fract(atan(y,p.x)*2.864789);
+    paint=mix(vec3(.075,.096,.15),vec3(.475,.539,.614),rib);
+    if(z> -5.94)paint=mix(carbon,slate,.55);
+    if(z> -5.78)paint=slate;
+    if(abs(z+5.966)<.019)paint=amber;
+    if(z< -6.292)paint=carbon;
+    seam=max(band(z+5.88,.04),band(z+5.61,.018));
+    gloss=.25;
   }
-  float light=.59+.21*N.y+.27*max(0.,dot(N,normalize(vec3(-.54,.65,.61))));
-  vec3 c=mix(paint*light,horizon(R),gloss+.38*fres);
-  c+=vec3(1.,.79,.54)*(.23*pow(sun,23.)+.85*pow(sun,182.));
-  gl_FragColor=vec4(c*shade*(1.-.43*seam)+emission,1.);
+  float light=.585+.178*N.y+.28*max(0.,dot(N,normalize(vec3(-.54,.65,.61))));
+  vec3 c=mix(paint*light,horizon(R),gloss+.237*fres);
+  c+=vec3(1.,.79,.54)*(.17*pow(sun,25.)+.43*pow(sun,192.));
+  gl_FragColor=vec4(c*shade*(1.-.34*seam)+emission,1.);
 }`

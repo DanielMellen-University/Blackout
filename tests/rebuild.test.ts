@@ -107,3 +107,25 @@ it('keeps the paint regions in one shell and independent of the flight rig', () 
   jet.animate(1)
   expect(geometry.getAttribute('position').array).toEqual(positions)
 })
+
+it('keeps the exterior within the previous model budget and mirrors the sculpted panels', () => {
+  const { mesh } = createRacer()
+  const pieces = mesh.children.filter((child): child is Mesh => child instanceof Mesh)
+  expect(pieces).toHaveLength(3)
+  const triangles = pieces.reduce((sum, piece) => sum + piece.geometry.index!.count / 3, 0)
+  expect(triangles).toBeLessThanOrEqual(4692)
+
+  const shell = mesh.getObjectByName('Exterior') as Mesh
+  const pos = shell.geometry.getAttribute('position')
+  const part = shell.geometry.getAttribute('part')
+  const keys = new Set<string>()
+  const point = (i: number, sign: number) =>
+    [part.getX(i), sign * pos.getX(i), pos.getY(i), pos.getZ(i)].join(',')
+  for (let i = 0; i < pos.count; i++) keys.add(point(i, 1))
+  for (let i = 0; i < pos.count; i++) {
+    if (part.getX(i) === Region.Fairing || part.getX(i) === Region.Fin ||
+        part.getX(i) === Region.Wing || part.getX(i) === Region.Tail) {
+      expect(keys.has(point(i, -1))).toBe(true)
+    }
+  }
+})
