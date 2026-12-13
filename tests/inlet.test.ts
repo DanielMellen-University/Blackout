@@ -77,7 +77,7 @@ it('flies past the circuit distance, turns back, and uses the surface for contac
 })
 
 const flat = () => 0
-it('banks into mirrored turns, responds to reversals and settles after release', () => {
+it('steers through mirrored turns without forcing roll, responds to reversals and settles after release', () => {
   for (const direction of [1, -1]) {
     const p = start(true)
     const first = new Set([direction === 1 ? 'KeyA' : 'KeyD'])
@@ -87,14 +87,13 @@ it('banks into mirrored turns, responds to reversals and settles after release',
     expect(p.yaw * direction).toBeLessThan(1.9 * .08)
     advance(p, first, .58, flat)
     const heading = p.yaw
-    expect(p.bank * direction).toBeLessThan(-.85)
-    const before = p.bank
+    expect(p.bank).toBe(0)
     advance(p, reverse, .08, flat)
-    expect(Math.abs(p.bank-before)).toBeLessThan(.3)
-    expect(p.bank * direction).toBeLessThan(0)
+    expect(p.bank).toBe(0)
+    expect((p.yaw-heading)*direction).toBeGreaterThan(0)
     expect(p.steer * direction).toBeLessThan(0)
     advance(p, reverse, .24, flat)
-    expect(p.bank * direction).toBeGreaterThan(0)
+    expect(p.bank).toBe(0)
     expect((p.yaw - heading) * direction).toBeLessThan(0)
     advance(p, reverse, .42, flat)
     const released = p.yaw, bank = p.bank
@@ -183,24 +182,30 @@ it('catches narrow ridges under a wing between frames at nitro speed',()=>{
 it('holds a shallow turn for five seconds then eases level on the new heading',()=>{
   for (const key of ['KeyA','KeyD']) {
     const p=start(true)
+    p.y=2000
+    advance(p,new Set(["KeyE"]),.1,flat)
+    advance(p,new Set(),1,flat)
     advance(p,new Set([key]),.11,flat)
     const bank=p.bank
     expect(Math.abs(bank)).toBeGreaterThan(.25)
     advance(p,new Set(),5,flat)
     expect(p.bank).toBeCloseTo(bank,6)
-    const heading=p.yaw
+    const heading=p.yaw, pitch=p.pitch
     advance(p,new Set(),.5,flat)
     expect(p.bank/bank).toBeGreaterThan(.6)
     expect(p.bank/bank).toBeLessThan(.9)
     advance(p,new Set(),3,flat)
-    expect(Math.abs(p.bank)).toBeLessThan(.005)
+    expect(Math.abs(new Vector3(1,0,0).applyQuaternion(p.attitude).y)).toBeLessThan(.005)
     expect(p.yaw).toBeCloseTo(heading,6)
-    expect(p.pitch).toBeCloseTo(0,6)
+    expect(p.pitch).toBeCloseTo(pitch,6)
   }
 })
 
 it('restarts the delay on a fresh tap and respects manual roll',()=>{
   const p=start(true)
+  p.y=4000
+  advance(p,new Set(['KeyE']),.1,flat)
+  advance(p,new Set(),1,flat)
   advance(p,new Set(['KeyD']),.09,flat)
   advance(p,new Set(),4.9,flat)
   advance(p,new Set(['KeyA']),.04,flat)
@@ -213,4 +218,23 @@ it('restarts the delay on a fresh tap and respects manual roll',()=>{
   expect(Math.abs(manual)).toBeGreaterThan(.03)
   advance(p,new Set(),7,flat)
   expect(p.bank).toBeCloseTo(manual,6)
+})
+
+it('steers toward the selected wing upright, sideways, inverted and nose-up',()=>{
+  for (const roll of [0,Math.PI/2,-Math.PI/2,Math.PI]) {
+    for (const pitch of [0,Math.PI/2]) {
+      for (const sign of [1,-1]) {
+        const p=start(true)
+        p.y=3000
+        p.attitude.setFromAxisAngle(new Vector3(1,0,0),-pitch)
+        p.attitude.multiply(p.attitude.clone().setFromAxisAngle(new Vector3(0,0,1),roll))
+        p.direction.applyQuaternion(p.attitude)
+        const wing=new Vector3(sign,0,0).applyQuaternion(p.attitude)
+        const up=new Vector3(0,1,0).applyQuaternion(p.attitude)
+        advance(p,new Set([sign>0?'KeyA':'KeyD']),.3,flat)
+        expect(p.direction.dot(wing)).toBeGreaterThan(.3)
+        expect(new Vector3(0,1,0).applyQuaternion(p.attitude).dot(up)).toBeCloseTo(1,8)
+      }
+    }
+  }
 })

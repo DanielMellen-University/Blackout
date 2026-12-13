@@ -29,7 +29,7 @@ const acceleration = 150
 export function start(free=false) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
     attitude: new Quaternion(), direction: new Vector3(0,0,1),
-    bankRate: 0, levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -39,16 +39,6 @@ const rotation = new Quaternion(), aim = new Vector3()
 // local axes so a pull while rolled follows the wings through the turn.
 function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
   const oldBank = p.bank
-  // Ease into a change of bank without limiting the sustained turn rate.
-  if (turn && !roll) {
-    const error = -turn * 1.14 - oldBank
-    const target = max(-5, min(5, 6 * Math.atan2(sin(error),cos(error))))
-    p.bankRate += (target - p.bankRate) * (1 - exp(-23 * dt))
-    p.bank += p.bankRate * dt
-  } else {
-    p.bankRate = 0
-  }
-
   // Only a steering input arms the assist. A manual roll cancels it.
   // Measure actual wing tilt against the horizon, even after a loop.
   if (Number.isFinite(p.levelDelay) && !turn && !roll) {
@@ -71,7 +61,8 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
   const response = !turn ? 25 : turn * p.steer < 0 ? 13 : 17
   p.steer += (turn - p.steer) * (1 - exp(-response * dt))
   const turnRate = p.steer * 1.9 * min(1.25,Math.sqrt(p.speed / cruise))
-  p.attitude.premultiply(rotation.setFromAxisAngle(up, turnRate * dt))
+  // Yaw around the jet’s own up axis. Only roll inputs and leveling tilt the wings.
+  p.attitude.multiply(rotation.setFromAxisAngle(up, turnRate * dt))
     .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank))
     .multiply(rotation.setFromAxisAngle(right, -p.pitchRate * dt)).normalize()
 
