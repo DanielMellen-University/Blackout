@@ -82,7 +82,7 @@ void main(){
       seam=max(band(u-.349,.009),band(z-2.92+.72*x,.021));
       if(z<2.54 && z> -4.3)paint=mix(paint,slate,band(x,.26));
     }
-    if(v>-.18 && z<4.89 && z>1.87){
+    if(v>-.18 && z<4.89 && z>2.53){
       paint=mix(paint,carbon,band(v+.036,.067));
       paint=mix(paint,flare,band(v+.036,.023));
     }
@@ -109,7 +109,7 @@ void main(){
   }else if(region<${Region.Wing}.0-.5){
     float sill=v-.054-.732*max(0.,1.44-z)-.42*max(0.,z-3.65);
     float hoop=z-1.047+.37*(y-1.);
-    if(sill>.05 && hoop>.064 && z<4.394){
+    if(sill>.05 && hoop>.064){
       vec3 reflection=horizon(R);
       vec3 glass=mix(vec3(.013,.033,.068),vec3(.049,.13,.198),smoothstep(.05,.95,v));
       glass+=reflection*(.487+.192*fres);
@@ -178,7 +178,6 @@ void main(){
       paint=mix(paint,flare,band(flash,.102*taper));
       if(z< -4.97)paint=slate;
       if(z< -5.423)paint=carbon;
-      if(z< -5.62 && abs(v-.43)<.21)emission=vec3(.9,.146,.025);
       seam=max(band(z+3.03-.37*u,.018),band(z-.42-.4*u,.014));
       seam=max(seam,band(z-1.94-.34*v,.016));
       if(v<.51)seam=max(seam,band(v+.563-.24*z,.027));
