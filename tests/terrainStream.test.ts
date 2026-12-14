@@ -32,7 +32,7 @@ function harness(){
 }
 
 it('reads the exact field across negative tile boundaries, including coast and hot rock',()=>{
-  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[987654,10,50,3],[3721,2560,-1,-1]]){
+  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[987654,10,-44,136],[3721,2560,-1,-1]]){
     const field=createArchipelago(seed)
     const key={step,x:i,z:j}
     const data=fillTile(field,key)

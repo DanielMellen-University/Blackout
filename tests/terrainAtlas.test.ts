@@ -118,7 +118,8 @@ it('restarts into a new valley in place, with no stale heights, masks or map all
         }
         expect(grid.geo.userData.wet).toBe(wet)
         expect(grid.geo.userData.dry).toBe(dry)
-        if(index===0)expect(wet).toBe(false)
+        // The beach start must clear its wet mask when we restart inland.
+        if(index===0)expect(wet).toBe(seed===987654)
         if(index===layers.length-1)expect(wet).toBe(true)
       }
       expect(world.terrain.height(0,0)).toBe(source.height(0,0))

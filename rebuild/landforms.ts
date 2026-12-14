@@ -147,54 +147,46 @@ export function plate(x:number,z:number,seed:number){
 }
 
 export function highlands(x:number,z:number,seed:number,c:number,rise:number,
-  y:number,plain:number,mass:number){
-  const shore=ramp(.008,.264,c)
+  y:number,plain:number,mass:number,shelf:number){
   const a=.615*x-.788*z,b=.788*x+.615*z
-  const terrace=noise(a/43200,b/35600,seed+81)+.28*noise(b/12600,a/17300,seed+82)
-  const lower=ramp(-.31,.04,terrace),upper=ramp(.13,.49,terrace)
-  // A broad drainage network cuts passes through the shelves. Its floor
-  // keeps the local relief of the rolling plain, not a fixed elevation.
-  const river=noise((x+z*.12)/15700,z/20800,seed+83)
-  const cut=noise(z/6400,x/4690,seed+84)
-  const slope=Math.abs(river+.167*cut)
-  const floor=ramp(.029,.426,slope)
-  const platform=(1570*lower+3060*upper)*(1+.16*cut+.14*terrace)
-  const foothill=rise*630+430*(noise(a/3350,b/2700,seed+90)+.46)*lower
-  const relief=(y-plain)*1.18+Math.max(0,platform+foothill)
-  const bottom=plain+(y-plain)*(1-shore)+shore*floor*relief
-  // Lift the entire basin above low passes under the rarest ranges.
-  // The low-frequency field, not tiny variations in the shoreline or
-  // channels, controls the tallest peaks and their shoulders.
-  const bank=river+.167*cut
-  const shelter=ramp(.131,.463,noise(x/70900,z/53800,seed+96)+.148*noise(z/31600,x/19600,seed+97))
-  if(mass<=.15)return terraceHeight(bottom,bank,0,shelter)
-  const h=ramp(.15,1,mass)
-  const bend=noise(a/24300,b/29300,seed+87)
-  const axis=noise((a+5750*bend)/26300,b/71400,seed+88)
-  const crown=1-ramp(.004,.72,Math.abs(axis-.16*bend))
-  const fold=noise(a/12100,b/10300,seed+89)
-  const ridge=1-ramp(.012,.81,Math.abs(fold+.22*axis))
-  const spine=1-Math.abs(noise(a/8000,b/15700,seed+91))
-  const peak=10500+9850*crown+4430*ridge*crown+2110*spine*spine
-  const cap=h*(680+h*peak)
-  return terraceHeight(bottom,bank,cap*(1+3.67*ramp(130,25800,cap)),shelter)
-}
+  // A beach is a few metres high, even beside a major mountain range.
+  // Build the support from the continent and its large shelves, never
+  // from a sand bank, rock outcrop or the precise outline of the shore.
+  const inland=ramp(.025,.345,c)*ramp(.072,.479,Math.max(shelf,mass*.6-.09))
+  const fracture=noise(b/26600,a/29100,seed+82)
+  const terrace=noise(a/56800,b/50100,seed+81)+.25*fracture
+  const low=ramp(-.42,.135,terrace)
+  const high=ramp(.08,.656,terrace)
+  const platform=(10700*low+23300*high)*(1+.22*fracture+.18*terrace)
 
-// Several rivers cross the same plateau. The sloping toe reaches a
-// pronounced shelf on one side of a valley, a longer ramp on the other.
-// Keep the low plains, and break up the upper country above the shelf.
-function terraceHeight(y:number,bank:number,cap:number,shelter:number){
-  if(y<=100)return y+cap
-  const m=y-100
+  // Separate the long crest, its broad ramp and its broken lee face.
+  // The tributary cuts are several kilometres wide, tapering into
+  // shallower passes and low, irregular benches rather than sharp slots.
+  const cut=noise(z/26100,x/20800,seed+84)
+  const river=noise((x+.12*z)/56100,z/69700,seed+83)
+  const bank=river+.152*cut
+  const rampSide=ramp(-.16,.195,bank)
   const slope=Math.abs(bank)
-  const steep=ramp(-.16,.20,bank)
-  const toe=ramp(.05,.225,slope)
-  const flank=ramp(.10-.05*steep,.44-.09*steep,slope)
-  const upper=ramp(.24,.58,slope)
-  const t=ramp(100,1440,y)
-  const gain=1.37+1.45*toe+4.62*flank+1.63*upper
-  const back=.63+.56*toe+1.12*upper
-  const strength=gain+(back-gain)*shelter
-  const platform=m*(1+t*(strength-1))
-  return 100+platform/(1+.000003*platform)+cap
+  const floor=ramp(.021,.585-.147*rampSide,slope)
+  const crest=noise((a+5500*cut)/23500,b/54600,seed+90)+.124*fracture
+  const shoulder=ramp(-.66,.04,crest)*(1-ramp(.06,.54,crest))
+  const spurs=rise*(2200+rise*7150*shoulder)
+  const apron=platform+spurs+1550*low*shoulder
+  const shelter=ramp(.072,.54,noise(x/70900,z/53800,seed+96)+.148*noise(z/31600,x/19600,seed+97))
+  const broad=inland*floor*apron*(1-.68*shelter)
+  const detail=1+ramp(.015,.259,c)*(-.69+1.20*floor)
+  const surface=plain+(y-plain)*detail+broad
+  if(mass<=.15)return surface
+
+  // A much wider spine carries the exceptional peaks up from the
+  // surrounding high country. Let its footprint span the whole plate.
+  const h=ramp(.15,.98,mass)
+  const bend=noise(a/38500,b/48700,seed+87)
+  const axis=noise((a+8900*bend)/38700,b/82000,seed+88)
+  const crown=1-ramp(.014,.79,Math.abs(axis-.16*bend))
+  const fold=noise(a/22200,b/27400,seed+89)
+  const ridge=1-ramp(.04,.89,Math.abs(fold+.22*axis))
+  const spine=1-Math.abs(noise(a/13800,b/27100,seed+91))
+  const cap=69600+43600*crown+19100*ridge*crown+9000*spine*spine
+  return surface+h*(22400+h*(cap-22400))
 }

@@ -23,7 +23,7 @@ it('repeats height in millimetres and climate across six seeded 100 km regions',
     }
     return hash>>>0
   })
-  expect(digests).toEqual([676317962,1295093288,2152842832,2572877993,1288852891,3637379173])
+  expect(digests).toEqual([466296233,843674430,632053962,75859644,1388873465,2472757659])
 })
 
 it('spans open sea, low country and high ridges without exceeding the vertical envelope',()=>{
@@ -54,7 +54,7 @@ it('spans open sea, low country and high ridges without exceeding the vertical e
   }
 })
 
-it('restarts over a fresh valley, clears the first 6 km at full speed and samples the actual mesh',()=>{
+it('restarts over a fresh valley, clears the first 9 km at full speed and samples the actual mesh',()=>{
   const scene=new Scene()
   const world=createFlightWorld(scene,73,{field:createArchipelago,faceted:true})
   const cache=createGroundHeightCache()
@@ -72,9 +72,9 @@ it('restarts over a fresh valley, clears the first 6 km at full speed and sample
       const jet=start()
       jet.y=world.launchY
       jet.speed=3000
-      for(let frame=0;frame<25;frame++)advance(jet,new Set(['ShiftLeft']),.08,terrain)
+      for(let frame=0;frame<38;frame++)advance(jet,new Set(['ShiftLeft']),.08,terrain)
       expect(jet.state).toBe('flying')
-      expect(jet.z).toBeCloseTo(6000)
+      expect(jet.z).toBeCloseTo(9120)
       for(const [x,z] of [[0,0],[850.6,951.2],[-851.2,951.6],[2345.3,3101.85],[-9998,5056]] as const){
         world.grids[0]!.update(x,z)
         mesh.geometry.computeBoundingSphere()
@@ -89,11 +89,11 @@ it('restarts over a fresh valley, clears the first 6 km at full speed and sample
   }finally{setGroundHeightSampler(null)}
 })
 
-it('keeps the first six kilometres clear of the real ground, without a level floor',()=>{
+it('keeps the first 9.3 kilometres clear of the real ground, without a level floor',()=>{
   for(let i=0;i<16;i++){
     const field=createArchipelago(Math.imul(i,0x9e3779b1)>>>0)
     let lowest=Infinity,highest=-Infinity
-    for(let z=0;z<=6000;z+=10){
+    for(let z=0;z<=9300;z+=10){
       const y=field.height(0,z)
       lowest=Math.min(lowest,y)
       highest=Math.max(highest,y)
@@ -124,10 +124,10 @@ it('flies a low beach, middle country and high pass into a sustained climb with 
 })
 
 it('retains metre-scale AGL, camera clearance and collision at an extreme summit',()=>{
-  const world=createFlightWorld(new Scene(),43819,{field:createArchipelago,faceted:true})
+  const world=createFlightWorld(new Scene(),73,{field:createArchipelago,faceted:true})
   const {terrain}=world
   try{
-    const x=-250190,z=4330,y=terrain.height(x,z)
+    const x=84470,z=-87530,y=terrain.height(x,z)
     expect(y).toBeGreaterThan(160000)
     expect(terrain.agl(x,y+42,z)).toBeCloseTo(42,5)
     expect(cameraMinYCached(x,z,2,createGroundHeightCache())).toBeCloseTo(y+2,4)

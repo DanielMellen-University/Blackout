@@ -13,9 +13,10 @@ export function createArchipelago(seed:number){
   function continent(x:number,z:number){
     const u=x+5200*noise(x/21500,z/21500,seed+1)+780*noise(x/4100,z/4100,seed+2)
     const v=z+5200*noise(x/21500,z/21500,seed+3)+780*noise(x/4100,z/4100,seed+4)
-    return .222+noise(u/72000,v/72000,seed+5)
-      +.43*noise(v/27100,-u/27100,seed+6)+.205*noise(u/9400,v/9400,seed+7)
+    const shelf=.222+noise(u/72000,v/72000,seed+5)+.43*noise(v/27100,-u/27100,seed+6)
+    const coast=shelf+.205*noise(u/9400,v/9400,seed+7)
       +.083*noise(v/3010,u/3010,seed+8)+.025*noise(u/790,v/790,seed+9)
+    return {shelf,coast}
   }
   function uplift(x:number,z:number){
     return ramp(-.32,.48,noise(x/20500,z/20500,seed+11)
@@ -29,7 +30,8 @@ export function createArchipelago(seed:number){
     // The plate meets sea level at .15. Let its submerged skirt fall
     // away quickly; taking max with its rim alone flattens the deep sea.
     const submerged=max(0,.15-mass)
-    const c=max(continent(x,z),.6*mass-.09-120*submerged*submerged)
+    const {shelf,coast}=continent(x,z)
+    const c=max(coast,.6*mass-.09-120*submerged*submerged)
     if(c<=0){
       const y=395*c/(.41-c)
       if(vertex)vertex.zone=regionMix(y,0,0,0,0)
@@ -56,7 +58,7 @@ export function createArchipelago(seed:number){
     }
     const cone=caldera(x,z,seed,y,spine,rise,odd,land)
     if(cone)y=cone.height
-    y=highlands(x,z,seed,c,rise,y,plain,mass)
+    y=highlands(x,z,seed,c,rise,y,plain,mass,shelf)
     if(vertex)vertex.zone=regionMix(y,dry,rise,sea,odd,cone?.hot)
     return y
   }
@@ -105,66 +107,63 @@ function pass(seed:number,height:Field):[number,number,number]{
   const style=hash(seed,101,329)%5
   const high=style>=3,low=style===0
   const choices:{x:number,z:number,y:number,score:number}[]=[]
-  for(let i=0;i<3072;i++){
+  const lookout=[1600,3800,6700,9800,14300,21100,31000]
+  for(let i=0;i<2100;i++){
     const x=(hash(i,1,seed)%32000-16000)*10
     const z=(hash(i,2,seed)%32000-16000)*10
     const home=height(x,z)
-    if(home<14||home>(low?86:high?25000:2500))continue
+    if(home<14||home>(low?86:high?17100:2850))continue
     if(high&&home<1200)continue
-    const y=low?138:Math.round(home+(high?3950:1580))
+    const y=low?138:Math.round(home+(high?3420:1380))
     const h=height(x,z+3000),far=height(x,z+6000)
     if(h>y-50||far>y-50)continue
     const a=height(x,z+1500),b=height(x,z+4500)
     if(a>y-50||b>y-50)continue
-    let local=0,open=0,walls=0,visible=0,centre=0,sky=0
-    for(let j=-2;j<=2;j++){
-      let grade=-1,top=0
-      for(const d of [1700,3400,6200,9300,12800,18100,24300,30900]){
-        const rise=height(x+j*d*.334,z+d)-y
-        grade=max(grade,rise/d)
-        if(d<=9300)local=max(local,rise)
-        top=max(top,rise)
-      }
-      if(!j)centre=grade
-      if(grade<.36)open++
-      if(grade>1)walls++
-      visible=max(visible,top)
-      sky+=ramp(.072,.268,grade)*(1-ramp(.325,.598,grade))
+    const ahead=height(x,z+9300)
+    if(ahead>y-50)continue
+    const lead=height(x,z+11700)
+    let side=0,space=0,shoulder=0
+    for(const sign of [-1,1]){
+      const near=max(height(x+sign*950,z+2900),height(x+sign*1200,z+5700))
+      const bank=max(height(x+sign*4500,z+8100),height(x+sign*6200,z+13200))-y
+      if(near<y-50)side++
+      space+=1-ramp(0,1250,near-y)
+      shoulder+=ramp(650,3530,bank)*(1-ramp(6000,12100,bank))
     }
-    const corridor=ramp(.043,.202,centre)*(1-ramp(.285,.46,centre))
-    const relief=ramp(4500,11000,visible)*(1-ramp(18100,38000,visible))
-    const foothill=ramp(1120,3750,local)*(1-ramp(6300,11300,local))
-    const grade=max(height(x+1650,z+1350),height(x-1650,z+1350))-y
-    const sun=1-ramp(1090,2450,grade)
-    const score=1.5*sky+1.05*open-1.16*walls+2.56*corridor+2.63*relief+2.1*foothill+1.36*sun
-      +ramp(0,24,Math.min(h,a,b,far))-.75*ramp(0,1550,y-4500-far)
+    const sun=1-ramp(160,1300,height(x,z+14900)-y)
+    const ground=1-ramp(1250,7200,home-Math.min(h,a,b,far))
+    const score=2.3*ground+1.6*side+1.4*space+2.1*shoulder+1.78*sun
+      +ramp(0,24,Math.min(h,a,b,far))+1.85*(1-ramp(40,650,lead-y))
     choices.push({x,z,y,score})
   }
   choices.sort((a,b)=>b.score-a.score)
-  for(const {x,z,y,score} of choices.slice(0,32)){
-    let space=0,edge=0
-    for(let j=-5;j<=5;j++){
-      let grade=-1
-      for(let d=580;d<=29100;d+=315+.152*d){
-        grade=max(grade,(height(x+j*d*.129,z+d)-y)/d)
-        if(grade>.83)break
+  for(const {x,z,y,score} of choices.slice(0,34)){
+    let space=0,edge=0,near=0
+    for(let j=-4;j<=4;j++){
+      let grade=-1,peak=0
+      for(const d of lookout){
+        const elevation=height(x+j*d*.158,z+d)-y
+        grade=max(grade,elevation/d)
+        if(d<14500)peak=max(peak,elevation)
+        if(grade>.86)break
       }
-      const open=1-ramp(.244,.62,grade)
-      space+=open*(j===0?1.8:1)
-      edge+=ramp(.032,.25,grade)*open
+      const open=1-ramp(.246,.64,grade)
+      space+=open*(j===0?1.9:1)
+      edge+=ramp(.066,.213,grade)*open
+      near=max(near,peak)
     }
-    const rank=score*.46+space*1.75+edge
+    const rank=score*.75+space*1.25+edge+2.45*ramp(730,3500,near)
     if(rank<=best)continue
     let clear=true
-    for(let s=70;s<=6000;s+=70)if(height(x,z+s)>y-43){clear=false;break}
+    for(let s=70;s<=9300;s+=70)if(height(x,z+s)>y-43){clear=false;break}
     if(!clear)continue
-    for(let s=0;s<=6000;s+=10)if(height(x,z+s)>y-40){clear=false;break}
+    for(let s=0;s<=9300;s+=10)if(height(x,z+s)>y-40){clear=false;break}
     if(clear){ox=x;oz=z;oy=y;best=rank}
   }
   // No eligible approach in this province: fly over the highest actual
   // triangle on the centre line. Do not silently start inside a ridge.
   if(!Number.isFinite(best)){
-    for(let d=0;d<=6000;d+=10)oy=max(oy,Math.ceil(height(0,d))+280)
+    for(let d=0;d<=9300;d+=10)oy=max(oy,Math.ceil(height(0,d))+280)
   }
   return [ox,oz,oy]
 }
