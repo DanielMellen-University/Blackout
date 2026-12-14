@@ -6,6 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
+import { cylinderRadius } from './cylinderCoordinates'
 import { inletAtmosphere, rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
@@ -33,7 +34,7 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene):null
+const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,undefined,params.get('cylinderWorkers')!=='off'):null
 const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -290,7 +291,11 @@ function titleView(now:number){
   return portrait
 }
 function updateTerrain(x:number,z:number,dt=0){
-  if(cylinder){cylinder.move(x,p.y,z,p.time);return}
+  if(cylinder){
+    if(phase==='flying')cylinder.move(x,p.y,z,p.time,p.direction.x*p.speed*cylinderRadius/(cylinderRadius-p.y),p.direction.z*p.speed)
+    else cylinder.move(x,p.y,z,p.time)
+    return
+  }
   const begin=stats ? performance.now() : 0
   if(phase==='flying')stream?.tick(x,z,p.direction.x*p.speed,p.direction.z*p.speed)
   else stream?.pause()

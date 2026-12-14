@@ -3,6 +3,7 @@ import { setGroundHeightSampler } from '../src/world/ground'
 import { createCylinderClipmap } from './cylinderClipmap'
 import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
+import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
 import { start } from './race'
 
@@ -19,10 +20,12 @@ export function cylinderPilot(field:CylinderTerrain){
   return pilot
 }
 
-export function createCylinderWorld(scene:T.Scene,seed=randomSeed()){
+export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true){
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
   const clipmap=createCylinderClipmap(),art=createCylinderPaint()
+  const stream=workers?createCylinderStream():null
+  stream?.restart(seed)
   const farLens=new T.PerspectiveCamera()
   backdrop.add(art.sky)
   const pairs=[...clipmap.rings,clipmap.wall].map(ring=>{
@@ -48,17 +51,20 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed()){
   function restart(next=randomSeed()){
     seed=next===seed?(next+1)>>>0:next
     field=createCylinderTerrain(seed)
+    stream?.restart(seed)
     changed=true
     art.seed(seed)
     setGroundHeightSampler(floor)
   }
-  function move(u:number,h:number,v:number,t:number){
+  function move(u:number,h:number,v:number,t:number,vx?:number,vz?:number){
     x=u;y=h;z=v
     // The complete graphics scene is tangent to the jet. Only the
     // sampler keeps unbounded double-precision axial coordinates.
     art.origin.value.set(x,y,z%65536)
     art.clock.value=t
-    clipmap.move(field,x,z,changed)
+    if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz)
+    else stream?.pause()
+    clipmap.move(field,x,z,changed,stream??undefined)
     changed=false
     for(const {ring,rock,water} of pairs){
       rock.visible=ring.geometry.userData.dry===true
@@ -88,8 +94,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed()){
   }
   const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
   return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
-    floor,stats:clipmap.stats,
+    floor,stats:()=>({...clipmap.stats(),stream:stream?.stats()}),
     dispose(){
+      stream?.dispose()
       setGroundHeightSampler(null)
       for(const {rock,water} of pairs){rock.material.dispose();water.material.dispose()}
       scenery.removeFromParent()

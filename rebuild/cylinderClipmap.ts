@@ -1,5 +1,6 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Uint16BufferAttribute, Vector2 } from 'three'
 import { cylinderColumns, cylinderRadius, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
+import type { CylinderStream } from './cylinderStream'
 import type { CylinderTerrain } from './cylinderTerrain'
 
 const nearRadius=24
@@ -13,7 +14,7 @@ interface Grid {
   geometry:BufferGeometry
   offset:Vector2
   spacing:number
-  update(field:CylinderTerrain,u:number,z:number,reset:boolean):number
+  update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream):number
 }
 
 function indices(width:number,length:number,hole:number,dx:number,dz:number){
@@ -49,7 +50,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
-  return {geometry,offset,spacing,update(field,u,z,reset){
+  return {geometry,offset,spacing,update(field,u,z,reset,stream){
     const x=wrapArc(u)/spacing, v=z/spacing
     // Near blocks align to doubled cells. The outer shell's smaller
     // opening aligns to the last block at exactly the same lattice.
@@ -73,8 +74,10 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
         delta[k+1]=data[prior+1]!
       }else{
         const ux=(cx+i-width)*stride,wz=(cz+j-length)*stride
-        delta[k]=field.vertex(ux,wz)
-        delta[k+1]=field.aridity(ux*cylinderStep,wz*cylinderStep)
+        if(!stream?.sample(ux,wz,stride,delta,k)){
+          delta[k]=field.vertex(ux,wz)
+          delta[k+1]=field.aridity(ux*cylinderStep,wz*cylinderStep)
+        }
         changed++
       }
       if(delta[k]!<=0)wet=true
@@ -119,10 +122,10 @@ export function createCylinderClipmap(){
   const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0))
   const wall=grid(farStride,farWidth,farLength,nearRadius/2,true)
   let sampleCount=0, ms=0
-  function move(field:CylinderTerrain,u:number,z:number,reset:boolean){
+  function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream){
     const begin=performance.now()
     sampleCount=0
-    for(const r of rings)sampleCount+=r.update(field,u,z,reset)
+    for(const r of rings)sampleCount+=r.update(field,u,z,reset,stream)
     sampleCount+=wall.update(field,u,z,reset)
     ms=performance.now()-begin
   }

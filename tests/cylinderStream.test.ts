@@ -1,0 +1,113 @@
+import { expect, it } from 'vitest'
+import { circumference, cylinderColumns, cylinderStep } from '../rebuild/cylinderCoordinates'
+import { createCylinderClipmap } from '../rebuild/cylinderClipmap'
+import { createCylinderStream } from '../rebuild/cylinderStream'
+import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
+import { buildCylinderTile,cylinderTileSide, type CylinderTile, type CylinderTileJob } from '../rebuild/cylinderTiles'
+
+class WorkerStub {
+  next?:CylinderTileJob
+  stopped=false
+  onmessage?:({data}:{data:CylinderTile})=>void
+  onerror?:(event:{preventDefault():void})=>void
+  postMessage(job:CylinderTileJob){
+    if(this.next)throw Error('duplicate dispatch')
+    this.next=job
+  }
+  deliver(data:Float32Array){
+    const job=this.next!
+    this.next=undefined
+    this.onmessage?.({data:{...job,data,ms:2}})
+  }
+  terminate(){this.stopped=true}
+}
+function harness(){
+  const workers:WorkerStub[]=[]
+  const stream=createCylinderStream(()=>{
+    const w=new WorkerStub()
+    workers.push(w)
+    return w as unknown as Worker
+  })
+  return {stream,workers}
+}
+
+it('fetches periodic tiles near the player and returns the exact float32 surface samples',()=>{
+  const {stream,workers}=harness(),field=createCylinderTerrain(73)
+  stream.restart(73)
+  expect(workers).toHaveLength(0)
+  stream.tick(circumference-45,-130,1100,-850)
+  expect(workers).toHaveLength(2)
+  const out=new Float32Array(2)
+  for(let i=0;i<24;i++){
+    const worker=workers[i%2]!,job=worker.next
+    if(!job)continue
+    worker.deliver(buildCylinderTile(field,job,cylinderStep))
+    const x=(job.x*cylinderTileSide+7)*job.stride-cylinderColumns
+    const z=(job.z*cylinderTileSide+11)*job.stride
+    expect(stream.sample(x,z,job.stride,out,0)).toBe(true)
+    expect(out[0]).toBe(Math.fround(field.vertex(x,z)))
+    expect(out[1]).toBe(Math.fround(field.aridity(x*cylinderStep,z*cylinderStep)))
+  }
+  expect(stream.stats().hits).toBeGreaterThan(15)
+})
+
+it('discards older epochs on restart and stops cleanly if a worker fails',()=>{
+  const {stream,workers}=harness()
+  stream.restart(73);stream.tick(0,200,1000,0)
+  const old=workers[0]!.next!
+  stream.restart(43819);stream.restart(73);stream.tick(0,200,1000,0)
+  const data=new Float32Array(cylinderTileSide*cylinderTileSide*2)
+  workers[0]!.deliver(data)
+  expect(workers[0]!.next!.epoch).not.toBe(old.epoch)
+  expect(workers[0]!.next!.seed).toBe(73)
+  expect(stream.stats()).toMatchObject({resident:0,finished:0})
+  workers[0]!.onerror!({preventDefault(){}})
+  expect(stream.stats()).toMatchObject({disabled:true,queued:0,jobs:0})
+  expect(workers.every(w=>w.stopped)).toBe(true)
+  expect(stream.sample(0,0,1,data,0)).toBe(false)
+})
+
+it('keeps worker tiles, messages and queues bounded along a high-speed route and repeated restarts',()=>{
+  const {stream,workers}=harness()
+  stream.restart(73)
+  const tile=new Float32Array(cylinderTileSide*cylinderTileSide*2)
+  for(let n=0;n<340;n++){
+    if(n>0&&n%83===0)stream.restart(n)
+    stream.tick((circumference-300+370*n)%circumference,1117*n,2400,1100)
+    const active=workers.filter(w=>w.next).map(w=>w.next)
+    if(active.length===2)expect(active[0]).not.toEqual(active[1])
+    for(const worker of workers)if(worker.next)worker.deliver(tile)
+    expect(stream.stats().queued).toBeLessThanOrEqual(40)
+    expect(stream.stats().jobs).toBeLessThanOrEqual(2)
+    expect(stream.stats().resident).toBeLessThanOrEqual(120)
+    expect(stream.stats().bytes).toBeLessThanOrEqual(983040)
+  }
+  stream.dispose()
+  expect(stream.stats()).toMatchObject({resident:0,bytes:0,disabled:true,jobs:0})
+})
+
+it('produces identical clipmap buffers whether worker tiles arrive or the main thread must supply them',()=>{
+  const {stream,workers}=harness()
+  const cached=createCylinderClipmap(),direct=createCylinderClipmap(),field=createCylinderTerrain(3721)
+  stream.restart(3721)
+  const x=circumference-100,z=-460
+  stream.tick(x,z,1700,1300)
+  for(let i=0;i<40;i++){
+    const worker=workers[i%2]!
+    if(worker.next)worker.deliver(buildCylinderTile(field,worker.next,cylinderStep))
+  }
+  for(const [u,v] of [[x,z],[80,-220],[331,16],[18130,-4744],[-98359,71183]]){
+    stream.tick(u,v,1700,1300)
+    direct.move(field,u,v,false)
+    cached.move(field,u,v,false,stream)
+    for(let i=0;i<cached.rings.length;i++){
+      const a=cached.rings[i]!.geometry,b=direct.rings[i]!.geometry
+      expect(a.index?.array).toEqual(b.index?.array)
+      expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
+      expect(a.getAttribute('grade').array).toEqual(b.getAttribute('grade').array)
+    }
+  }
+  expect(stream.stats().hits).toBeGreaterThan(1000)
+  expect(stream.stats().misses).toBeGreaterThan(1000)
+  cached.dispose();direct.dispose();stream.dispose()
+})
