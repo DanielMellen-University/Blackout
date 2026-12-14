@@ -155,3 +155,43 @@ it('keeps only the exact near rim on an otherwise unrefined wall when all sample
   }
   dispose()
 })
+
+it('measures a diagonal summit rather than cutting across its low corners, including on handoff',()=>{
+  const {banks,wall,ring,field,move,dispose}=fixture()
+  const summit={...field,renderSample(x:number,z:number,data:Float32Array,k:number){
+    const distance=(x-z)/cylinderWallStride
+    data[k]=distance===12?24000:17000
+    data[k+1]=.55;data[k+2]=0
+  }}
+  move(.1,.1,summit)
+  const surface=banks.grid.geometry,p=surface.getAttribute('position'),bed=surface.getAttribute('bed')
+  const first=wall.geometry.getAttribute('position').count,count=banks.stats().vertices
+  expect(count-first).toBeLessThan(700)
+  let found=0
+  for(let i=first;i<count;i++)if(p.getX(i)===12.5&&p.getZ(i)===.5){
+    expect(bed.getX(i)).toBe(24000)
+    found++
+  }
+  expect(found).toBe(1)
+  ring.update(summit,wall.spacing+.1,.1,false)
+  const r=cylinderBandRadius,index=(r+1)*(2*r+1)+r+23
+  expect(ring.geometry.getAttribute('coarseBed').getX(index)).toBe(24000)
+  checkAnnulus(banks)
+  dispose()
+})
+
+it('drops optional mountain detail before sacrificing the existing bank budget',()=>{
+  const {banks,wall,field,move,dispose}=fixture()
+  move(0,0,{...field,renderSample(x,z,data,k){
+    const cell=(x+z)/cylinderWallStride
+    data[k]=z===0?.5:cell&1?16000:21000
+    data[k+1]=.55;data[k+2]=0
+  }})
+  const first=wall.geometry.getAttribute('position').count,count=banks.stats().vertices
+  const p=banks.grid.geometry.getAttribute('position')
+  expect(count-first).toBeGreaterThan(200)
+  expect(count-first).toBeLessThan(800)
+  for(let i=first;i<count;i++)if(Math.abs(p.getZ(i))>.5)throw new Error('Unbudgeted mountain sample')
+  checkAnnulus(banks)
+  dispose()
+})

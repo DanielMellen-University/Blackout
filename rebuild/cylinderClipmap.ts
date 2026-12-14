@@ -34,6 +34,16 @@ export function cylinderBankSide(ground:number,water:number){
   return delta>75?1:delta< -75?2:0
 }
 
+// When the two diagonals predict centre heights more than half a wall
+// cell apart, neither is trustworthy. Measure just that centre. Keep
+// mixed cells on the dedicated, shared-edge shoreline rule.
+export function cylinderCrest(data:Float32Array,a:number,b:number,c:number,d:number){
+  const A=data[3*a]!,B=data[3*b]!,C=data[3*c]!,D=data[3*d]!
+  return Math.abs(A+D-B-C)>cylinderWallStride*cylinderStep
+    &&cylinderBankSide(A,data[3*a+2]!)===1&&cylinderBankSide(B,data[3*b+2]!)===1
+    &&cylinderBankSide(C,data[3*c+2]!)===1&&cylinderBankSide(D,data[3*d+2]!)===1
+}
+
 interface Grid {
   geometry:BufferGeometry
   waterGeometry?:BufferGeometry
@@ -245,7 +255,8 @@ function grid(stride:number,width:number,length:number,hole:number,far?:'render'
         if((oddX||oddZ)&&Math.max(Math.abs(i-width),Math.abs(j-length))>=floor(cylinderBlendStart)-2){
           const half=oddX?1-(oddZ?row:0):row
           const a=(k-half)*3,b=(k+half)*3
-          if(banks&&!(cylinderBankSide(delta[a]!,delta[a+2]!)&cylinderBankSide(delta[b]!,delta[b+2]!))){
+          if(banks&&(!(cylinderBankSide(delta[a]!,delta[a+2]!)&cylinderBankSide(delta[b]!,delta[b+2]!))
+              ||oddX&&oddZ&&cylinderCrest(delta,k-row-1,k+row-1,k-row+1,k+row+1))){
             // The refined wall has this real midpoint, not an averaged
             // parent chord. Retain its height, water level and colour.
             target[3*k+1]=delta[3*k+1]!

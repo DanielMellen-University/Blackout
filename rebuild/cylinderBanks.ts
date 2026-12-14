@@ -1,5 +1,5 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Uint16BufferAttribute } from 'three'
-import { cylinderBandRadius,cylinderBankSide,cylinderWallStride,splitCylinderWallIndices,type CylinderGrid } from './cylinderClipmap'
+import { cylinderBandRadius,cylinderBankSide,cylinderCrest,cylinderWallStride,splitCylinderWallIndices,type CylinderGrid } from './cylinderClipmap'
 import { wrapArc } from './cylinderCoordinates'
 import type { CylinderTerrain } from './cylinderTerrain'
 
@@ -41,8 +41,8 @@ export function createCylinderBanks(wall:CylinderGrid){
   let rimOnly=false
   let previous:CylinderTerrain|undefined
 
-  function midpoint(a:number,b:number){
-    if(side[a]!&side[b]!)return -1
+  function midpoint(a:number,b:number,crest=false){
+    if(!crest&&(side[a]!&side[b]!))return -1
     const x=points.getX(a)+points.getX(b),z=points.getZ(a)+points.getZ(b)
     // The axial extension keeps its regular chord; the final near ring
     // now follows the same coastal midpoints as the complete wall.
@@ -95,6 +95,23 @@ export function createCylinderBanks(wall:CylinderGrid){
     attr.clearUpdateRanges()
     if(end>start){attr.addUpdateRange(start,end-start);attr.needsUpdate=true}
   }
+  function triangulate(crests:boolean){
+    ids.fill(0)
+    count=original
+    used=0
+    overflow=false
+    for(let i=0;i<faces.length&&!overflow;i+=6){
+      const a=faces[i]!,b=faces[i+1]!,c=faces[i+2]!,d=faces[i+5]!
+      if(crests&&cylinderCrest(data,a,b,c,d)){
+        const m=midpoint(b,c,true)
+        if(m>=0){
+          add(a,b,m);add(a,m,c);add(c,m,d);add(m,b,d)
+          continue
+        }
+      }
+      split(a,b,c);split(c,b,d)
+    }
+  }
   function update(field:CylinderTerrain,u:number,z:number,reset:boolean){
     changed=0
     reset ||= field!==previous
@@ -104,7 +121,6 @@ export function createCylinderBanks(wall:CylinderGrid){
     version=source.version
     firstX=Math.floor(wrapArc(u)/wall.spacing)*2
     firstZ=Math.floor(z/wall.spacing)*2
-    ids.fill(0)
     data.set(source.array)
     slopes.array.set(grade.array)
     // At the bank's .048 grade, 75 m means about 1.56 km along
@@ -112,20 +128,14 @@ export function createCylinderBanks(wall:CylinderGrid){
     // a narrow channel can fit entirely between two land samples.
     for(let i=0;i<original;i++)side[i]=cylinderBankSide(data[3*i]!,data[3*i+2]!)
     relief.min=wall.relief!.min;relief.max=wall.relief!.max
-    count=original
-    used=0
-    overflow=false
     rimOnly=false
-    for(let i=0;i<faces.length&&!overflow;i+=3)split(faces[i]!,faces[i+1]!,faces[i+2]!)
-    // Never leave a lone refined edge when a pathological world exhausts
-    // the budget halfway across the wrap. Fall back to the base mesh
-    // except for at most 96 edges required by the near ring.
+    triangulate(true)
+    // The existing budget is fixed. Give the shore first priority,
+    // then preserve at least the 96 possible incoming ring edges.
+    if(overflow)triangulate(false)
     if(overflow){
-      count=original
-      used=0
       rimOnly=true
-      ids.fill(0)
-      for(let i=0;i<faces.length;i+=3)split(faces[i]!,faces[i+1]!,faces[i+2]!)
+      triangulate(false)
     }
     const sorted=splitCylinderWallIndices(triangles.subarray(0,used),data,land.array as Uint16Array,sea.array as Uint16Array)
     geometry.setDrawRange(0,sorted.landCount)
