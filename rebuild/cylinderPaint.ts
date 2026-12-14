@@ -61,6 +61,17 @@ export function createCylinderPaint(lowDetail=false){
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
     vec3 sun(){return normalize(vec3(-.48+.28*tone.x,.62,.57+.29*tone.y));}
     float fleck(vec2 t){return texture2D(grain,t).r-.5;}
+    vec3 upland(vec3 soil,float warm,float altitude){
+      vec3 high=mix(vec3(.237,.386,.349),vec3(.717,.515,.286),warm);
+      return mix(soil,high,.77*smoothstep(630.,3780.,altitude));
+    }
+    vec3 highStone(vec3 base,float warm,float altitude){
+      vec3 high=mix(vec3(.369,.458,.565),vec3(.727,.485,.353),warm);
+      return mix(base,high,.75*smoothstep(1050.,4300.,altitude));
+    }
+    float tarnEdge(){
+      return smoothstep(60.,280.,waterLevel)*(1.-smoothstep(9.,59.,elevation-waterLevel));
+    }
     vec3 air(vec3 rgb){
       vec3 ray=world-cameraPosition;
       float d=length(ray);
@@ -179,11 +190,12 @@ export function createCylinderPaint(lowDetail=false){
             vec3 along=vec3(up.y,-up.x,0.);
             vec3 normal=normalize(up-along*gradeAt.x*R/(R-elevation)-vec3(0.,0.,gradeAt.y));
             float slope=1.-dot(normal,up),warm=smoothstep(.37,.78,aridity);
-            vec3 soil=mix(vec3(.26,.445,.315),vec3(.69,.56,.28),warm);
-            vec3 stone=mix(vec3(.37,.41,.48),vec3(.62,.42,.34),warm);
+            vec3 soil=upland(mix(vec3(.26,.445,.315),vec3(.69,.56,.28),warm),warm,elevation);
+            vec3 stone=highStone(mix(vec3(.37,.41,.48),vec3(.62,.42,.34),warm),warm,elevation);
             vec3 col=mix(soil,stone,smoothstep(.08,.44,slope));
             float coast=1.-smoothstep(3.,28.,elevation-waterLevel);
             col=mix(col,vec3(.77,.68,.49),coast*.72);
+            col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
             float snow=smoothstep(-300.,520.,elevation-mix(2980.,5280.,warm))*(1.-smoothstep(.19,.57,slope));
             col=mix(col,vec3(.83,.859,.88),snow);
             float light=dot(normal,sun());
@@ -207,7 +219,11 @@ export function createCylinderPaint(lowDetail=false){
           float warm=smoothstep(.37,.78,aridity+coarse*.16);
           vec3 soil=mix(vec3(.33,.49,.304),vec3(.66,.48,.269),warm);
           soil=mix(soil,mix(vec3(.16,.36,.28),vec3(.76,.68,.32),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
-          vec3 stone=mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm);
+          // A cool alpine step and a dry ochre upland at comparable
+          // elevations. Shift the transition with the terrain grain
+          // to avoid a continuous colour band around the wall.
+          soil=upland(soil,warm,elevation+680.*coarse+440.*mottle);
+          vec3 stone=highStone(mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm),warm,elevation+810.*coarse+540.*mottle);
           // Project weathered stone into the face as well as along the
           // floor. A vertical bluff should not stretch the grass grain.
           float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
@@ -221,6 +237,8 @@ export function createCylinderPaint(lowDetail=false){
           vec3 color=mix(soil,stone,cliffs);
           float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
           color=mix(color,vec3(.83,.70,.46)+vec3(.22,.16,.076)*mottle,sand);
+          vec3 wet=mix(vec3(.58,.57,.47)+vec3(.12,.11,.08)*mottle,stone*.79,cliffs);
+          color=mix(color,wet,tarnEdge()*.68);
           float lee=clamp(dot(face,normalize(vec3(.63,.02,.77))),-.65,.65);
           float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee;
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
