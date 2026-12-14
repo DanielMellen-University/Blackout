@@ -23,12 +23,12 @@ try{
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('request',request=>{if(/\/assets\/(?:inlet|flightWorld|surfaces|archipelagoArt)-[^/]+\.js/.test(request.url()))legacy.push(request.url())})
   await page.addInitScript(()=>{
-    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileReplies:[]}
+    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileSeeds:[],tileReplies:[]}
     const receive=typeof Worker==='function'?Object.getOwnPropertyDescriptor(Worker.prototype,'onmessage'):null
     if(receive?.set){
       const send=Worker.prototype.postMessage
       Worker.prototype.postMessage=function(job,...rest){
-        if(typeof job?.stride==='number')smoke.tileJobs++
+        if(typeof job?.stride==='number'){smoke.tileJobs++;smoke.tileSeeds.push(job.seed)}
         return send.call(this,job,...rest)
       }
       Object.defineProperty(Worker.prototype,'onmessage',{...receive,set(listener){
@@ -151,7 +151,7 @@ try{
   assert(!pause.live&&pause.detail.endsWith('World 73'))
   const jobsAtPause=await page.evaluate(()=>window.cylinderSmoke.tileJobs)
   if(jobsAtPause){
-    await page.waitForFunction(()=>window.cylinderSmoke.tileReplies.length>0,null,{polling:20,timeout:10000})
+    await page.waitForFunction(expected=>window.cylinderSmoke.tileReplies.length===expected,jobsAtPause,{polling:20,timeout:10000})
   }
   await page.evaluate(()=>{
     const smoke=window.cylinderSmoke
@@ -163,10 +163,26 @@ try{
   const current=new URL(server.resolvedUrls.local[0]);current.searchParams.set('seed','73')
   assert.equal(await page.evaluate(()=>window.cylinderSmoke.clipboard.at(-1)),current.href)
   assert.equal((await tick(1000)).time,pause.time)
+  if(jobsAtPause)await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.keyboard.press('Escape');state=await tick(16);assert(state.live)
-  if(jobsAtPause)assert(await page.evaluate(before=>window.cylinderSmoke.tileJobs>before,jobsAtPause),'Terrain prediction did not return on Resume')
+  const beforeRestart=await page.evaluate(()=>window.cylinderSmoke.tileJobs)
+  const heldOnRestart=beforeRestart-jobsAtPause
+  if(jobsAtPause){
+    assert.equal(heldOnRestart,jobsAtPause,'Terrain prediction did not restore both slots on Resume')
+    await page.waitForFunction(expected=>window.cylinderSmoke.tileReplies.length===expected,heldOnRestart,{polling:20,timeout:10000})
+  }
   await page.keyboard.press('r');state=await tick()
   assert(state.live&&state.time==='0.00'&&state.speed===1000&&state.agl>100)
+  if(jobsAtPause){
+    assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),beforeRestart,'Expected the previous world to have both prediction slots')
+    const newSeeds=await page.evaluate(index=>{
+      const smoke=window.cylinderSmoke
+      smoke.holdTiles=false
+      for(const deliver of smoke.tileReplies.splice(0))deliver()
+      return smoke.tileSeeds.slice(index)
+    },beforeRestart)
+    assert.deepEqual(newSeeds,Array(heldOnRestart).fill(616),'Old worker replies did not release slots for the new world')
+  }
   await page.keyboard.press('Escape');state=await tick()
   assert(state.detail.endsWith('World 616'))
   await page.getByRole('button',{name:'How to play'}).click()
@@ -193,7 +209,7 @@ try{
     console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
   }
   assert.deepEqual(errors,[])
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart and screen detail.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work and screen detail.')
 }finally{
   await browser?.close()
   await server.close()
