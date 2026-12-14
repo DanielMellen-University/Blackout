@@ -109,17 +109,23 @@ export const rockShader=`
   granite*=1.-.135*bedding;
   float dune=rockMix.x, red=rockMix.y, mountain=rockMix.z, ice=rockMix.w;
   float basalt=ecoMix.x, marsh=ecoMix.y, canopy=ecoMix.z;
-  float layer=(world.y+.034*world.x+.021*world.z+38.*wash+13.*fleck)/90.;
-  float band=.5+.5*sin(layer*6.2831853);
-  float bands=mix(.5,band,1.-smoothstep(.14,.58,fwidth(layer)));
+  // A 90 m sediment scale, with different pigments and widths on each
+  // bed. Texture filtering suppresses the finest seams in the distance.
+  float layer=(world.y+.034*world.x+.021*world.z+87.*fold+19.*wash+8.*fleck)/90.;
+  float bands=.5+noiseAt(vec2(layer,38.25+.34*wash));
+  float vein=1.-smoothstep(.06,.265,abs(fract(layer+.72*bands)-.5));
+  vein*=smoothstep(.55,.84,bands)*(1.-smoothstep(.08,.48,fwidth(layer)));
   float grove=smoothstep(-.15,.25,fleck+.23*wash+.17*grit);
   tint=clamp(tint+.13*grit+.12*brush,0.,1.);
   vec3 plants=mix(lowTint,highTint,mix(tint,.54*tint+.46*grove,canopy));
   plants=mix(plants,vec3(.366,.399,.59),marsh*.27*(1.-grove));
-  float wind=(.91*world.x-.37*world.z)/19.+.82*wash+.36*fleck;
-  float ripple=sin(wind*6.2831853)*(1.-smoothstep(.08,.5,fwidth(wind)));
-  plants*=1.+.045*ripple*dune;
-  vec3 redStone=mix(vec3(.602,.252,.171),vec3(.934,.552,.30),.52*tint+.48*bands);
+  float wind=(.914*world.x-.406*world.z)/8.7+3.2*wash+1.25*fleck;
+  float ripple=sin(wind*6.2831853)*(1.-smoothstep(.10,.48,fwidth(wind)));
+  plants*=1.+.026*ripple*dune*(1.-smoothstep(115.,495.,dist));
+  float rake=dot(n.xz,normalize(lightDir.xz));
+  tone=mix(tone,.42+.57*smoothstep(-.23,.19,rake),dune*.78);
+  vec3 redStone=mix(vec3(.607,.246,.16),vec3(.96,.594,.325),.57*tint+.32*bands+.11*stone);
+  redStone=mix(redStone,vec3(.957,.754,.512),.4*vein);
   vec3 shale=mix(granite,redStone,red);
   shale=mix(shale,vec3(.608,.368,.221),.83*dune);
   shale=mix(shale,mix(vec3(.13,.127,.164),vec3(.348,.305,.318),stone),basalt);

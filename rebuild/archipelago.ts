@@ -1,5 +1,6 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
+import { dryRelief } from './landforms'
 import type { TerrainSample } from './terrainField'
 import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
 import { hash, noise, ramp, ridges, warp } from './terrainNoise'
@@ -23,7 +24,7 @@ export function createArchipelago(seed:number){
   function dryness(x:number,z:number){
     return ramp(-.48,.52,noise(x/39500,z/39500,seed+28)+.31*noise(z/13100,x/13100,seed+29))
   }
-  function relief(x:number,z:number,vertex?:TerrainSample){
+  function relief(x:number,z:number,vertex?:TerrainSample,foundation=false){
     const c=continent(x,z)
     if(c<=0){
       const y=395*c/(.41-c)
@@ -37,11 +38,22 @@ export function createArchipelago(seed:number){
     const plain=ramp(0,.08,c)*max(5,rolling)+135*ramp(.05,.85,c)
     const spine=ridges((.8*u+.6*v)/8100,(.8*v-.6*u)/5250,seed+22)
     const range=rise*(320+rise*3700*spine)
-    const y=plain+ramp(.005,.195,c)*range
-    if(vertex)vertex.zone=regionMix(y,dryness(x,z),rise,seaTemperature(x,z,seed),anomaly(x,z,seed))
+    const base=plain+ramp(.005,.195,c)*range
+    if(foundation)return base
+    const dry=dryness(x,z),sea=seaTemperature(x,z,seed)
+    // Retain open beaches and the approach corridor on every coast.
+    const land=ramp(.035,.13,c)*ramp(86,163,base)
+    let y=base
+    if(land>0){
+      const sculpted=dryRelief(x,z,u,v,seed,base,plain,spine,rise,dry,sea)
+      y+=(sculpted-y)*land
+    }
+    if(vertex)vertex.zone=regionMix(y,dry,rise,sea,anomaly(x,z,seed))
     return y
   }
-  const [ox,oz]=coastalStart(seed,continent,relief)
+  // Find the origin on the large-scale field so adding regional detail
+  // never moves an existing seed's starting coastline.
+  const [ox,oz]=coastalStart(seed,continent,(x,z)=>relief(x,z,undefined,true))
   function climate(x:number,z:number){
     return {dry:dryness(x,z),high:uplift(x,z)}
   }
