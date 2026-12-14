@@ -73,6 +73,10 @@
       <button id="help">How to play <kbd>H</kbd></button>
       <button id="home" hidden>Main menu</button>
     </div>
+    <div id="graphics-notice" hidden>
+      <p id="graphics-message" role="status"></p>
+      <button type="button" id="graphics-retry">Reload Blackout</button>
+    </div>
     <div id="world-link" hidden>
       <button type="button" id="copy-world-link">Copy world link</button>
       <small id="world-link-status" role="status"></small>
@@ -120,6 +124,7 @@
   <div id="schemes" role="group" aria-labelledby="ct"></div>
   <div class="actions"><button id="cancel">Cancel <kbd>Esc</kbd></button><button class="primary" id="equip">Equip</button></div>
   <div id="turntable" role="group" aria-label="Aircraft preview">
+    <p id="hangar-graphics" role="status" hidden></p>
     <div class="orbitTools"><span>Drag or use arrow keys</span><button id="resetPose">Reset view</button></div>
   </div>
 </dialog>

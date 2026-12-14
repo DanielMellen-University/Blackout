@@ -283,6 +283,17 @@ const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
+const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
+const graphicsRetry=el('graphics-retry'),hangarGraphics=el('hangar-graphics')
+graphicsRetry.onclick=()=>location.reload()
+function showGraphicsNotice(){
+  graphicsNotice.hidden=false
+  graphicsMessage.textContent=phase==='pause'
+    ?'Waiting for 3D graphics. Your flight is paused.'
+    :'Waiting for 3D graphics. Reload Blackout if they don’t return.'
+  hangarGraphics.hidden=false
+  hangarGraphics.textContent='Waiting for 3D graphics. Your paint choices are still selected.'
+}
 function showPanel(title:string,detail:string){
   const ready=phase==='ready'
   keys.clear()
@@ -302,7 +313,10 @@ function showPanel(title:string,detail:string){
   el('tag').textContent=place+'  /  Free flight'
   el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
   playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
-  playButton.focus({preventScroll:true})
+  if(graphicsLost){
+    showGraphicsNotice()
+    graphicsRetry.focus({preventScroll:true})
+  }else playButton.focus({preventScroll:true})
   deck.scrollTop=0
 }
 function fly(resume=false,fromLaunch=false){
@@ -378,7 +392,6 @@ function holdGraphics(){
   graphicsLost=true
   keys.clear()
   pause()
-  if(phase==='pause')el('detail').textContent='Waiting for graphics to return. Flight is paused.'
   const loading=el('loading')
   if(!loading.hidden&&!loading.hasAttribute('data-load-error')){
     loading.dataset.waitingForGraphics=''
@@ -390,6 +403,10 @@ function holdGraphics(){
     retry.hidden=false
     retry.onclick=()=>location.reload()
     retry.focus()
+  }else if(loading.hidden){
+    showGraphicsNotice()
+    // Move keyboard focus only if its old control is no longer usable.
+    if(document.activeElement===playButton||document.activeElement===el('restart'))graphicsRetry.focus({preventScroll:true})
   }
   playButton.setAttribute('disabled','')
   el('restart').setAttribute('disabled','')
@@ -407,9 +424,12 @@ canvas.addEventListener('webglcontextrestored',()=>{
     el('loading-help').hidden=true
     el('loading-retry').hidden=true
   }
+  const returnToPlay=document.activeElement===graphicsRetry
+  graphicsNotice.hidden=true
+  hangarGraphics.hidden=true
   playButton.removeAttribute('disabled')
   el('restart').removeAttribute('disabled')
-  if(phase==='pause')el('detail').textContent=pauseReadout()
+  if(returnToPlay&&!deck.hidden&&!hangar.dialog.open&&!manual.open)playButton.focus({preventScroll:true})
   last=performance.now()
   resize(true)
 })

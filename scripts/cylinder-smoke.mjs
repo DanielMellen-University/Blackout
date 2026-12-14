@@ -143,6 +143,18 @@ try{
   })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
   const tick=(ms=0)=>page.evaluate(dt=>window.cylinderSmoke.tick(dt),ms)
+  const loseGraphics=()=>page.evaluate(()=>{
+    const ext=document.querySelector('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if(!ext)return false
+    window.cylinderSmoke.restore=()=>ext.restoreContext()
+    ext.loseContext()
+    return true
+  })
+  const restoreGraphics=async()=>{
+    await page.evaluate(()=>window.cylinderSmoke.restore())
+    await page.waitForFunction(()=>document.getElementById('play').disabled===false,null,{polling:25,timeout:15000})
+  }
+  const deckRecovery=page.locator('#graphics-notice'),deckReload=deckRecovery.getByRole('button',{name:'Reload Blackout'})
   let state
   for(let i=0;i<190;i++){
     state=await tick(16)
@@ -151,6 +163,18 @@ try{
   }
   assert(state?.ready&&state.visible)
   assert.deepEqual(legacy,[],'Default Cylinder must not load the old worlds')
+  assert(await deckRecovery.isHidden())
+  if(await loseGraphics()){
+    await deckRecovery.waitFor()
+    const launch=page.getByRole('button',{name:'Launch flight'})
+    assert(await launch.isDisabled())
+    assert(await deckReload.evaluate(e=>e===document.activeElement),'Disabled Launch left keyboard focus stranded')
+    await page.keyboard.press('r')
+    assert(!(await tick(100)).live)
+    await restoreGraphics()
+    assert(await deckRecovery.isHidden())
+    assert(await launch.evaluate(e=>e===document.activeElement))
+  }
   const emit=type=>page.evaluate(type=>window.dispatchEvent(new Event(type)),type)
   await emit('focus')
   assert.equal((await tick(16)).queued,1)
@@ -186,6 +210,20 @@ try{
     const footer=document.querySelector('#hangar .actions').getBoundingClientRect()
     return rect.bottom<footer.top&&document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('button')===node
   }),'Focused paint choice is behind the hangar footer')
+  if(await loseGraphics()){
+    const hangarStatus=page.locator('#hangar-graphics')
+    await hangarStatus.waitFor()
+    assert(await hangarStatus.evaluate(node=>{
+      const box=node.getBoundingClientRect()
+      return box.width>0&&box.height>0&&box.left>=0&&box.top>=0&&box.right<=innerWidth&&box.bottom<=innerHeight
+    }),'Hangar recovery text scrolled outside the preview')
+    assert(await focused(),'Graphics loss moved focus away from the paint choice')
+    await page.keyboard.press('Enter')
+    assert(await lastPaint.getAttribute('aria-pressed')==='true')
+    await restoreGraphics()
+    assert(await hangarStatus.isHidden()&&await page.locator('#hangar').isVisible())
+    assert(await lastPaint.getAttribute('aria-pressed')==='true','Graphics recovery reset the paint draft')
+  }
   await page.locator('#cancel').click()
   await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
@@ -243,18 +281,13 @@ try{
   await page.getByRole('button',{name:/Screen detail/}).click()
   assert.deepEqual((await tick()).canvas,[787,442])
   await page.getByRole('button',{name:'Back'}).click()
-  const lost=await page.evaluate(()=>{
-    const ext=document.querySelector('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')
-    if(!ext)return false
-    window.cylinderSmoke.restore=()=>ext.restoreContext()
-    ext.loseContext()
-    return true
-  })
-  if(lost){
-    await page.getByText('Waiting for graphics to return. Flight is paused.',{exact:true}).waitFor()
+  if(await loseGraphics()){
+    await deckRecovery.getByText('Waiting for 3D graphics. Your flight is paused.',{exact:true}).waitFor()
     assert(await page.getByRole('button',{name:'Resume flight'}).isDisabled())
-    await page.evaluate(()=>window.cylinderSmoke.restore())
-    await page.waitForFunction(()=>document.getElementById('play').disabled===false,null,{polling:25,timeout:15000})
+    assert(await deckReload.isVisible())
+    assert((await tick(1000)).detail.endsWith('World 616'),'Recovery hid the paused run data')
+    await restoreGraphics()
+    assert(await deckRecovery.isHidden())
     state=await tick()
     assert(!state.live&&state.detail.endsWith('World 616'))
     assert.deepEqual(state.canvas,[787,442])
@@ -265,7 +298,7 @@ try{
   assert.deepEqual(errors,[])
   await page.close()
   await checkEarlyGraphicsLoss(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup graphics recovery and screen detail.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar graphics recovery and screen detail.')
 }finally{
   await browser?.close()
   await server.close()
