@@ -106,7 +106,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
   return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
-    pauseStreaming:()=>stream?.pause(),
+    pauseStreaming:()=>stream?.pause(),shadeJet:art.shadeJet,
     floor,stats:()=>({...clipmap.stats(),backdropBytes:art.wallBytes,stream:stream?.stats()}),
     dispose(){
       stream?.dispose()

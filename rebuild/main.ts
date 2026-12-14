@@ -275,7 +275,7 @@ const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 const speedReading=()=>Math.round(p.speed)
-const altitudeReading=()=>Math.round(Math.max(0,terrain.agl(p.x,p.y,p.z)))
+const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(0,clearance))
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
@@ -512,7 +512,9 @@ function frame(now:number){
     shownSeconds=seconds
     hud.dataset.flightSeconds=seconds
   }
-  showAltitude(altitudeReading())
+  const clearance=terrain.agl(p.x,p.y,p.z)
+  showAltitude(altitudeReading(clearance))
+  cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z)
   clock.value=p.time
   showSpeed(speedReading())
   showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise')

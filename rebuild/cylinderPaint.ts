@@ -55,6 +55,15 @@ export function createCylinderShellAtlas(grid:CylinderGrid){
 
 export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
+  // opacity, penumbra, and horizontal nose direction in the jet's frame
+  const jetShadow={value:new T.Vector4(0,0,0,1)}
+  function shadeJet(clearance:number,x:number,z:number){
+    const fade=1-T.MathUtils.smoothstep(clearance,15,96)
+    if(fade<=0||clearance<0){jetShadow.value.x=0;return}
+    const horizontal=Math.hypot(x,z),soft=.79+.061*clearance
+    if(horizontal>.01)jetShadow.value.set(.37*fade,soft,x/horizontal,z/horizontal)
+    else jetShadow.value.set(.37*fade,soft,jetShadow.value.z,jetShadow.value.w)
+  }
   const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
   const veil={value:new T.Vector2()}, shell=createCylinderShellAtlas(wall)
@@ -148,6 +157,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     uniform vec3 daylight;
     uniform float clock;
     uniform vec2 veil;
+    uniform vec4 jetShadow;
     ${backdrop}
     varying vec3 world;
     varying vec2 mark,gradeAt;
@@ -204,7 +214,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
   `
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
-      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil},
+      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil,jetShadow},
       defines:{...skyDefinitions,...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
@@ -448,6 +458,21 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             // or geometry; let it disappear well before the distant wall.
             float closeSoil=(1.-smoothstep(33.,570.,dist))*(1.-exposed)*(1.-snow);
             color*=1.+grit*(mix(.09,.24,exposed)+.38*closeSoil)+mottle*(.23+.096*closeSoil);
+            // Project a softened game-airframe outline in the same sun
+            // direction as the terrain. The shadow lives only on close
+            // land, not on the water, the far wall or the jet itself.
+            if(jetShadow.x>0.&&dist<275.&&world.y<=0.&&world.y>-122.){
+              vec2 projected=world.xz-world.y*daylight.xz/daylight.y;
+              if(dot(projected,projected)<640.){
+                vec2 head=jetShadow.zw;
+                vec2 shape=vec2(dot(projected,vec2(head.y,-head.x)),dot(projected,head));
+                vec2 body=(shape-vec2(0.,.45))/(vec2(1.75,6.36)+jetShadow.y);
+                vec2 wing=(shape-vec2(0.,-2.16))/(vec2(5.96,1.87)+jetShadow.y);
+                vec2 tail=(shape-vec2(0.,-4.82))/(vec2(3.41,.95)+jetShadow.y);
+                float silhouette=min(dot(body,body),min(dot(wing,wing),dot(tail,tail)));
+                color*=1.-jetShadow.x*(1.-smoothstep(.22,1.,silhouette));
+              }
+            }
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
@@ -465,6 +490,6 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
     veil.value.set(.43+x*.53,.37-z*.49)
   }
-  return {surface,sky,seed,clock,origin,wallBytes:shell.bytes,refreshWall:()=>shell.refresh(daylight.value),
+  return {surface,sky,seed,shadeJet,clock,origin,wallBytes:shell.bytes,refreshWall:()=>shell.refresh(daylight.value),
     dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose();shell.dispose()}}
 }
