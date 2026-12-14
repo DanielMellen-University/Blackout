@@ -221,6 +221,8 @@ function launch(){
   return pilot
 }
 let p=launch(), phase:Phase='ready', last=performance.now()
+let pendingHandoff: 'ready'|'flying'|null=null
+let deckReturnTap: {time:number,x:number,y:number}|undefined
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const worldLink=el('world-link'), linkStatus=el('world-link-status')
@@ -320,11 +322,14 @@ function showPanel(title:string,detail:string){
   deck.scrollTop=0
 }
 function fly(resume=false,fromLaunch=false){
-  if(graphicsLost)return
+  // A second R/Enter before the new view appears belongs to the
+  // same handoff, not to a second world.
+  if(graphicsLost||pendingHandoff===phase)return
   burst.clear()
   keys.clear()
   phase='flying'
   if(!resume){
+    pendingHandoff='flying'
     if(cylinder&&fromLaunch&&requestedWorld!==undefined){
       // A seed link is drawn in the menu already. Keep its prepared
       // terrain, but start the flight and cameras like any other launch.
@@ -361,6 +366,7 @@ function pause(){
   showPanel('Paused',pauseReadout())
 }
 function home(){
+  if(phase!=='ready')pendingHandoff='ready'
   burst.clear()
   pauseTerrainWork()
   phase='ready'
@@ -372,7 +378,22 @@ function home(){
 }
 playButton.onclick=()=>fly(phase==='pause',phase==='ready')
 el('restart').onclick=()=>fly()
-el('home').onclick=home
+el('home').onclick=event=>{
+  deckReturnTap=event.detail>0?{time:event.timeStamp,x:event.clientX,y:event.clientY}:undefined
+  home()
+}
+// The stopped-flight and launch buttons occupy different positions.
+// A second tap at Main menu can land on Launch or Help on the new deck.
+deck.addEventListener('click',event=>{
+  if(phase!=='ready'||!deckReturnTap)return
+  if(event.detail>0&&(event.detail>1||pendingHandoff==='ready'||event.timeStamp-deckReturnTap.time<=320)&&
+    Math.hypot(event.clientX-deckReturnTap.x,event.clientY-deckReturnTap.y)<=18){
+    event.preventDefault()
+    event.stopPropagation()
+    const focus=graphicsLost?graphicsRetry:playButton
+    focus.focus({preventScroll:true})
+  }else deckReturnTap=undefined
+},true)
 function help(){
   manual.showModal()
   manual.scrollTop=0
@@ -592,6 +613,7 @@ function frame(now:number){
   }
   if(cylinder)cylinder.draw(renderer,camera)
   else renderer.render(scene,camera)
+  pendingHandoff=null
   if(!el('loading').hidden){
     el('loading').hidden=true
     home()

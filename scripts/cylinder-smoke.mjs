@@ -77,6 +77,11 @@ async function checkEarlyGraphicsLoss(browser){
       return
     }
     assert(await boot.locator('#loading').isVisible())
+    await boot.keyboard.press('Enter')
+    await boot.keyboard.press('Enter')
+    await boot.keyboard.press('r')
+    await boot.mouse.dblclick(320,234)
+    assert(await boot.locator('#hud').evaluate(hud=>hud.hidden),'Rapid input launched flight behind the loader')
     await boot.evaluate(()=>window.cylinderStartupGraphics.lose())
     await boot.waitForFunction(()=>window.cylinderStartupGraphics.lost()&&window.cylinderStartupGraphics.lossEvent,null,{polling:25,timeout:12000})
     const loaded=boot.waitForResponse(r=>isCylinderChunk(r.url()),{timeout:15000})
@@ -111,7 +116,7 @@ try{
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('request',request=>{if(/\/assets\/(?:inlet|flightWorld|surfaces|archipelagoArt)-[^/]+\.js/.test(request.url()))legacy.push(request.url())})
   await page.addInitScript(()=>{
-    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileSeeds:[],tileReplies:[]}
+    const smoke=window.cylinderSmoke={clipboard:[],seedDraws:0,audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileSeeds:[],tileReplies:[]}
     const receive=typeof Worker==='function'?Object.getOwnPropertyDescriptor(Worker.prototype,'onmessage'):null
     if(receive?.set){
       const send=Worker.prototype.postMessage
@@ -128,9 +133,12 @@ try{
     }
     const nativeRandom=crypto.getRandomValues.bind(crypto),seed=[72,73,616]
     Object.defineProperty(crypto,'getRandomValues',{value:out=>{
-      if(out instanceof Uint32Array&&out.length===1&&seed.length){
-        out[0]=seed.shift()
-        return out
+      if(out instanceof Uint32Array&&out.length===1){
+        smoke.seedDraws++
+        if(seed.length){
+          out[0]=seed.shift()
+          return out
+        }
       }
       return nativeRandom(out)
     }})
@@ -297,7 +305,12 @@ try{
     assert.equal(heldOnRestart,jobsAtPause,'Terrain prediction did not restore both slots on Resume')
     await page.waitForFunction(expected=>window.cylinderSmoke.tileReplies.length===expected,heldOnRestart,{polling:20,timeout:10000})
   }
-  await page.keyboard.press('r');state=await tick()
+  const seedDraws=()=>page.evaluate(()=>window.cylinderSmoke.seedDraws)
+  const drawsBeforeRestart=await seedDraws()
+  await page.keyboard.press('r')
+  await page.keyboard.press('r')
+  state=await tick()
+  assert.equal(await seedDraws(),drawsBeforeRestart+1,'Rapid R before the first flight frame generated two worlds')
   assert(state.live&&state.time==='0.00'&&state.speed===1000&&state.agl>100)
   if(jobsAtPause){
     assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),beforeRestart,'Expected the previous world to have both prediction slots')
@@ -381,11 +394,39 @@ try{
   }else{
     console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
   }
+  if((await tick()).live)await page.keyboard.press('Escape')
+  const home=page.getByRole('button',{name:'Main menu',exact:true})
+  const homeBox=await home.boundingBox()
+  assert(homeBox)
+  const hx=homeBox.x+homeBox.width*.5,hy=homeBox.y+homeBox.height*.5
+  const drawsBeforeHome=await seedDraws()
+  await page.mouse.click(hx,hy)
+  assert(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('button'),[hx,hy]),
+    'Expected the Main menu position to overlap a deck button in this viewport')
+  await page.mouse.click(hx,hy)
+  state=await tick()
+  assert(!state.live&&!state.hangar&&await page.locator('#manual').evaluate(e=>!e.closest('dialog').open),
+    'The second Main menu click leaked onto a new deck control')
+  assert.equal(await seedDraws(),drawsBeforeHome)
+  assert(await page.locator('#play').evaluate(e=>e===document.activeElement))
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  state=await tick()
+  assert(state.live,'Launch did not work once the deck appeared')
+  assert.equal(await seedDraws(),drawsBeforeHome+1,'Two presses of Launch started two worlds')
+  await page.keyboard.press('Escape')
+  await home.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  state=await tick()
+  assert(!state.live&&await page.locator('#panel').evaluate(e=>!e.hidden),
+    'The second Main menu key activation launched a new flight before the deck appeared')
+  assert.equal(await seedDraws(),drawsBeforeHome+1)
   assert.deepEqual(errors,[])
   await page.close()
   await checkEarlyGraphicsLoss(browser)
   await checkSavedHangarFocus(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide, saved Hangar focus and screen detail.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
 }finally{
   await browser?.close()
   await server.close()
