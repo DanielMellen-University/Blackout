@@ -55,8 +55,8 @@ export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,
     let high=Math.max(ah,bh,ch),low=Math.min(ah,bh,ch)
     if(parent){
       const ap=parent[4*a]!-parent[4*a+2]!,bp=parent[4*b]!-parent[4*b+2]!,cp=parent[4*c]!-parent[4*c+2]!
-      // Only the two broadest local rings use this. Parent radii are
-      // at least 66 km and their bounded chord offsets contribute under
+      // The broad local rings have parent radii of at least 66 km.
+      // Their bounded chord offsets contribute under
       // two metres of sag error to the difference.
       high=Math.max(high,Math.max(ap,bp,cp)+2)
       low=Math.min(low,Math.min(ap,bp,cp)-2)
@@ -97,7 +97,10 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   if(!far)geometry.setAttribute('coarseBed',coarse.setUsage(DynamicDrawUsage))
-  const splitNear=!far&&stride>=128
+  // Broad rings change slowly enough that filtering mixed shore sectors
+  // is cheaper than sending every land triangle through the water shader
+  // (and vice versa). Keep the high-frequency inner rings shared.
+  const splitNear=!far&&stride>=32
   const waterGeometry=far||splitNear?new BufferGeometry():undefined
   let faces=meshes[0]!
   const capacity=far?faces.count:24*width*length

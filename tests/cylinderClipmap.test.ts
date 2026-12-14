@@ -71,7 +71,8 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   // Keep the added transition data under four percent more than the
   // previous 2,150,784-byte fixed geometry budget.
   expect(grid.stats().bytes).toBeLessThan(2236816)
-  expect(grid.stats().indices).toBe(825600+2*67200*2+2*(48*48*6)*2*2)
+  expect(grid.stats().indices).toBe(825600+2*67200*2+4*(48*48*6)*2*2)
+  expect(grid.rings.filter(r=>r.waterGeometry).map(r=>r.spacing/cylinderStep)).toEqual([32,64,128,256])
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
 })
