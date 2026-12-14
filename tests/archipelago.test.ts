@@ -1,6 +1,7 @@
 import { Mesh, Raycaster, Scene, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { createArchipelago } from '../rebuild/archipelago'
+import { daylight } from '../rebuild/archipelagoArt'
 import { createFlightWorld } from '../rebuild/flightWorld'
 import { advance, start } from '../rebuild/race'
 import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
@@ -73,4 +74,19 @@ it('restarts on a fresh coast, clears the first 6 km at full speed and samples t
       expect(scene.children).toHaveLength(0)
     }
   }finally{setGroundHeightSampler(null)}
+})
+
+it('reuses daylight uniforms on restart and reproduces the original light for a given seed',()=>{
+  const sky=daylight(73)
+  const read=()=>Object.values(sky.uniforms).map(u=>u.value.toArray())
+  const original=read(), direction=sky.uniforms.lightDir.value
+  for(const seed of [3721,43819,987654]){
+    sky.reset(seed)
+    expect(read()).not.toEqual(original)
+    expect(direction).toBe(sky.uniforms.lightDir.value)
+    expect(direction.length()).toBeCloseTo(1)
+    expect(direction.y).toBeGreaterThan(.3)
+  }
+  sky.reset(73)
+  expect(read()).toEqual(original)
 })

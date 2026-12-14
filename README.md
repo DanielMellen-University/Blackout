@@ -27,6 +27,12 @@ Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
 
 Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
 
+## Archipelago terrain preview
+
+Open `/?terrain=v2` on the dev server or in a production build. The menu and flight controls are the same. Start Free Flight to fly a new coast; R, Restart and Fly again roll a new world and lighting. Pause, resume and camera changes keep the current one. Remove the query string and reload for the original world.
+
+This is a separate seeded field, not new paint over the inlet. It selects a coastal start from the generated world. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
+
 ## Terrain review
 
 With Node 22.17+ on the 22.x line, run `npm ci` once. Then run:

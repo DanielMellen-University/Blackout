@@ -6,7 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { rockShader, waterShader } from './surfaces'
+import { inletAtmosphere, rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const place='Random World'
 document.title='Blackout · '+place
@@ -22,7 +22,12 @@ views.attachToScene(scene)
 const params=new URLSearchParams(location.search)
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot')) : null
-const world=createFlightWorld(scene,shot?.seed,{landmarks:params.get('landmarks')==='1'})
+// The previous world remains playable unchanged when terrain=v2 is absent.
+const archipelago=params.get('terrain')==='v2' ? await import('./archipelagoArt') : null
+const world=createFlightWorld(scene,shot?.seed,{
+  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago
+})
+const daylight=archipelago?.daylight(world.seed)
 const {terrain,updateSites}=world
 const burst=makeImpact(scene)
 const jet = createRacer()
@@ -43,7 +48,7 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 
-// World-space sky, rock strata and ripples all use the same low sun.
+// World-space sky, rock strata and ripples share a sun direction.
 // One repeatable, mipmapped grain field for both stone and water.
 const grain=new Uint8Array(256*256)
 let seed=73
@@ -66,6 +71,9 @@ const vertexShader = `
   attribute vec4 slopes;
   uniform vec2 focus;
   uniform float spacing;
+#endif
+#ifdef ARCHIPELAGO
+  varying vec3 relative;
 #endif
 varying vec3 world, slope;
 varying float elevation;
@@ -90,11 +98,15 @@ void main(){
   #ifdef RIVER
     world.y=0.;
   #endif
+  #ifdef ARCHIPELAGO
+    relative=world-cameraPosition;
+  #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
 function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step=0){
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step}}, defines,
+    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step},...daylight?.uniforms},
+    defines:archipelago ? {...defines,ARCHIPELAGO:1}:defines,
     vertexShader, side:T.DoubleSide, fragmentShader:`
       varying vec3 world, slope;
       varying float elevation;
@@ -102,31 +114,14 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
       uniform sampler2D grain;
       uniform float clock;
       float noiseAt(vec2 p){return texture2D(grain,p/256.).r-.5;}
-      const vec3 lightDir = vec3(-.31,.135,.941);
-      void main(){
-        vec3 ray=normalize(world-cameraPosition);
-        float glow=max(dot(ray,lightDir),0.);
-        float haze=1.-exp(-dot(world-cameraPosition,world-cameraPosition)*.00000025);
-        vec3 horizon=vec3(1.,.706,.54)+vec3(.17,.21,.18)*pow(glow,18.);
-        #ifdef GRID
-          float dist=length(world-cameraPosition);
-          float veil=.40*(1.-exp(-dist*.00011))+.32*smoothstep(5000.,60000.,dist)+.29*smoothstep(64000.,74500.,dist);
-          vec3 skyColor=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
-          vec3 air=mix(vec3(.61,.71,.84),skyColor,smoothstep(3000.,15600.,dist));
-          // Pool scattered light below the peaks. Leave the nearest shore
-          // and the outer skyline blend unchanged on both land and water.
-          float basin=1.-smoothstep(80.,1050.,world.y);
-          float layer=smoothstep(450.,3800.,dist)*(1.-smoothstep(8500.,15600.,dist));
-          veil=min(1.,veil+layer*(.04+.21*basin));
-          air=mix(air,vec3(.51,.64,.84)+vec3(.34,.105,-.045)*glow*glow*glow*glow,layer*.74);
-        #endif
+      ${archipelago?.atmosphere ?? inletAtmosphere}
         ${fragmentShader}
       }`
   }))
   scene.add(mesh)
   return mesh
 }
-const sky=surface(new T.SphereGeometry(3400,48,24),`
+const sky=surface(new T.SphereGeometry(3400,48,24),archipelago?.skyShader ?? `
   vec3 col=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
   col+=vec3(.6,.36,.13)*pow(glow,155.);
   col=mix(col,vec3(1.,.996,.85),smoothstep(.9991,.9993,glow));
@@ -139,8 +134,8 @@ const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
 const levels=world.grids.map(grid=>{
   const step=grid.step
   stats?.watch(grid.geo)
-  const rock=surface(grid.geo,rockShader,{GRID:1},step)
-  const water=surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)
+  const rock=surface(grid.geo,archipelago?.rockShader ?? rockShader,{GRID:1},step)
+  const water=surface(grid.geo,archipelago?.waterShader ?? waterShader,{GRID:1,RIVER:1},step)
   rock.frustumCulled=water.frustumCulled=false
   return (x:number,z:number)=>{
     if(!grid.update(x,z))return
@@ -184,6 +179,7 @@ function fly(resume=false){
   if(!resume){
     p=start()
     world.restart()
+    daylight?.reset(world.seed)
     updateTerrain(p.x,p.z)
     jet.mesh.visible=true
     pose()

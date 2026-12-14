@@ -1,3 +1,24 @@
+export const inletAtmosphere=`
+      const vec3 lightDir = vec3(-.31,.135,.941);
+      void main(){
+        vec3 ray=normalize(world-cameraPosition);
+        float glow=max(dot(ray,lightDir),0.);
+        float haze=1.-exp(-dot(world-cameraPosition,world-cameraPosition)*.00000025);
+        vec3 horizon=vec3(1.,.706,.54)+vec3(.17,.21,.18)*pow(glow,18.);
+        #ifdef GRID
+          float dist=length(world-cameraPosition);
+          float veil=.40*(1.-exp(-dist*.00011))+.32*smoothstep(5000.,60000.,dist)+.29*smoothstep(64000.,74500.,dist);
+          vec3 skyColor=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
+          vec3 air=mix(vec3(.61,.71,.84),skyColor,smoothstep(3000.,15600.,dist));
+          // Pool scattered light below the peaks. Leave the nearest shore
+          // and the outer skyline blend unchanged on both land and water.
+          float basin=1.-smoothstep(80.,1050.,world.y);
+          float layer=smoothstep(450.,3800.,dist)*(1.-smoothstep(8500.,15600.,dist));
+          veil=min(1.,veil+layer*(.04+.21*basin));
+          air=mix(air,vec3(.51,.64,.84)+vec3(.34,.105,-.045)*glow*glow*glow*glow,layer*.74);
+        #endif
+`
+
 // Inlet stone, snowfields and shallows share the same surface and edges.
 export const rockShader=`
   vec3 n=normalize(slope);

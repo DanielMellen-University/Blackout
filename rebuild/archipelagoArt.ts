@@ -1,0 +1,150 @@
+import { Vector2, Vector3 } from 'three'
+export { createArchipelago } from './archipelago'
+
+// All of the surfaces use display-space colours, including the existing
+// livery. Pick the light once per seed, not on a frame or camera change.
+export function daylight(seed:number){
+  const drift={value:new Vector2()}
+  const lightDir={value:new Vector3()}
+  const zenith={value:new Vector3()}
+  const skyline={value:new Vector3()}
+  const sunlight={value:new Vector3()}
+  function reset(next:number){
+    const h=Math.imul(next^(next>>>16),0x9e3779b1)>>>0
+    const warm=(h>>>28)/15
+    drift.value.set((h>>>8)&255,(h>>>16)&255)
+    lightDir.value.set((h&1?-1:1)*(.51+.27*warm),.82-.32*warm,.57).normalize()
+    zenith.value.set(.123+.09*warm,.407+.046*warm,.839-.077*warm)
+    skyline.value.set(.763+.155*warm,.896-.054*warm,.987-.15*warm)
+    sunlight.value.set(1.08,.995-.062*warm,.92-.135*warm)
+  }
+  reset(seed)
+  return {uniforms:{drift,lightDir,zenith,skyline,sunlight},reset}
+}
+
+// Keep the far silhouette long. Blue air settles between lower ridges;
+// summits remain legible above it. The final fade meets the sky before
+// the last clipmap edge or the 85 km camera plane.
+export const atmosphere=`
+  uniform vec2 drift;
+  uniform vec3 lightDir, zenith, skyline, sunlight;
+  varying vec3 relative;
+  #if defined(GRID) && !defined(RIVER)
+  // Edge-filtered, triangular colour flecks break up the very flat coast.
+  // Position in metres keeps them stationary when the mesh steps up a level.
+  float pigment(vec2 xy){
+    vec2 q=mat2(1.,0.,-.57735,1.1547)*xy;
+    vec2 f=fract(q);
+    vec2 id=floor(q);
+    if(f.x<f.y)id+=vec2(47.,119.);
+    float detail=1.-smoothstep(.11,.54,max(fwidth(q.x),fwidth(q.y)));
+    return (textureLod(grain,(id+.5)/256.,0.).r-.5)*detail;
+  }
+  #endif
+  void main(){
+    vec3 ray=normalize(relative);
+    float glow=clamp(dot(ray,lightDir),0.,1.);
+    vec3 horizon=mix(skyline,vec3(1.,.954,.855),.54*pow(glow,6.));
+    vec3 skyColor=mix(horizon,zenith,1.-exp(-3.3*max(0.,ray.y+.014)));
+    skyColor+=vec3(.17,.145,.095)*pow(glow,15.);
+    #ifdef GRID
+      float dist=length(relative);
+      float valley=1.-smoothstep(90.,1850.,world.y);
+      float pool=smoothstep(400.,6200.,dist)*(1.-smoothstep(9500.,25500.,dist));
+      float veil=.57*(1.-exp(-.000105*dist))+.26*smoothstep(9500.,42000.,dist)
+        +.19*smoothstep(43000.,73500.,dist)+.165*valley*pool;
+      veil=min(1.,veil);
+      vec3 mist=mix(vec3(.417,.636,.875),horizon,.13+.48*pow(glow,5.));
+      vec3 air=mix(mist,skyColor,smoothstep(3800.,37500.,dist));
+    #endif
+`
+export const skyShader=`
+  // Broken banks of high cloud, well above the horizon fade.
+  vec2 uv=ray.xz/max(.085,ray.y+.082);
+  vec2 breeze=mat2(.86,.51,-.51,.86)*uv*vec2(1.65,3.6)+drift+clock*.002;
+  float billow=noiseAt(breeze)+.45*noiseAt(2.4*breeze)+.21*noiseAt(5.1*breeze);
+  float cloud=smoothstep(.134,.52,billow)*smoothstep(.02,.19,ray.y);
+  vec3 vapour=mix(vec3(.852,.900,.972),vec3(1.,.992,.935),smoothstep(.1,.48,billow));
+  vec3 col=mix(skyColor,vapour,.51*cloud)+vec3(.69,.58,.37)*pow(glow,195.);
+  gl_FragColor=vec4(mix(col,vec3(1.,.993,.908),smoothstep(.99946,.99958,glow)),1.);
+`
+
+export const rockShader=`
+  // Derivatives of small, eye-relative coordinates keep near facets stable
+  // after long flights. Retain a little of the continuous slope at folds.
+  vec3 face=normalize(cross(dFdx(relative),dFdy(relative)));
+  if(face.y<0.)face=-face;
+  vec3 n=normalize(.84*face+.16*normalize(slope));
+  float exposure=dot(n,lightDir);
+  float tone=.10+.23*smoothstep(-.25,.06,exposure)+.31*smoothstep(.04,.38,exposure)
+    +.30*smoothstep(.40,.79,exposure)+.06*max(0.,exposure);
+  float shelf=smoothstep(.64,.945,n.y);
+  float high=smoothstep(.24,.86,province.z);
+
+  // Broad pigment blocks instead of stretched cliff texture. The small
+  // scales fade with the texture mip levels, not a new geometry ring.
+  vec2 p=mat2(.8,.6,-.6,.8)*world.xz;
+  float wash=noiseAt(p/510.)+.49*noiseAt(world.xz/148.+world.y*.0018);
+  float fleck=noiseAt((p+vec2(.4,-.6)*world.y)/51.+wash);
+  vec2 warp=vec2(fleck,wash);
+  float brush=pigment(p/36.+.63*warp);
+  float grit=pigment(world.xz/11.4+.52*warp.yx);
+  float tint=smoothstep(-.39,.41,wash+.38*fleck+.125*brush);
+  // Sea air greens the foothills; sun-baked ridges still expose red stone.
+  float dry=smoothstep(.57,.82,province.y+.12*wash+.04*fleck
+    -.15*(1.-smoothstep(35.,275.,world.y)));
+  vec3 granite=mix(vec3(.30,.338,.423),vec3(.553,.567,.601),.29+.47*tint+.24*shelf);
+
+  vec3 meadow=mix(vec3(.143,.398,.260),vec3(.577,.726,.33),tint);
+  meadow=mix(granite,meadow,shelf);
+  vec3 alpine=mix(vec3(.099,.353,.241),vec3(.497,.701,.329),tint);
+  alpine=mix(granite,alpine,shelf*(1.-smoothstep(390.,1490.,world.y+wash*280.)));
+  vec3 sand=mix(vec3(.815,.598,.337),vec3(.954,.798,.536),tint);
+  sand=mix(vec3(.597,.395,.301),sand,.17+.83*shelf);
+
+  float layer=(world.y+42.*wash+11.*fleck)/90.;
+  float band=.5+.5*sin(layer*6.2831853);
+  float bands=mix(.5,band,1.-smoothstep(.14,.58,fwidth(layer)));
+  vec3 mesas=mix(vec3(.622,.271,.208),vec3(.943,.558,.327),.77*tint+.23*bands);
+  mesas=mix(mesas,sand,.57*shelf);
+  vec3 base=mix(mix(meadow,alpine,high),mix(sand,mesas,high),dry);
+  float beach=(1.-smoothstep(1.,13.,world.y+3.*wash))*smoothstep(.61,.95,n.y);
+  base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
+  vec3 shade=base*vec3(.415,.535,.721)+vec3(.047,.077,.148);
+  vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
+  // Snow gathers on ledges, breaking up below the crest. Preserve bare
+  // stone on the steepest walls right up to the top.
+  float snowHeight=world.y+370.*wash+81.*fleck-137.*n.x+285.*(n.y-.73);
+  float snow=smoothstep(1630.,1880.,snowHeight-745.*dry)*smoothstep(.52,.85,n.y+.12*wash);
+  col=mix(col,mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone),snow);
+  float edge=pow(max(0.,1.-abs(dot(n,ray))),4.);
+  col+=edge*.075*sunlight*max(.0,exposure);
+  col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit;
+  gl_FragColor=vec4(mix(col,air,veil),1.);
+`
+
+export const waterShader=`
+  float depth=-elevation;
+  float width=min(2.,.6*fwidth(depth));
+  if(depth<0.)discard;
+  vec2 sea=world.xz+drift*47.+clock*vec2(.9,.31);
+  float swell=noiseAt(sea/53.);
+  float wave=noiseAt(sea*vec2(.075,.23)+swell+clock*.17);
+  float shelf=1.-smoothstep(1.,43.,depth+4.*swell);
+  vec3 deep=mix(vec3(.044,.359,.581),vec3(.024,.189,.401),smoothstep(22.,152.,depth));
+  vec3 col=mix(deep,vec3(.133,.790,.747),shelf);
+  col+=vec3(.03,.056,.059)*(swell+.4*wave);
+  vec3 normal=normalize(vec3(.061*swell,1.,.102*wave));
+  float grazing=1.-clamp(-dot(ray,normal),0.,1.);
+  col=mix(col,horizon,.33*pow(grazing,4.)*(1.-.72*shelf));
+  float spec=clamp(dot(reflect(ray,normal),lightDir),0.,1.);
+  col+=sunlight*(.23*pow(spec,48.)+.95*pow(spec,438.));
+  float wavelet=noiseAt(sea*vec2(.067,.159)+vec2(.52*wave,1.3*swell));
+  float sparkle=smoothstep(.29,.47,wavelet+.20*wave);
+  col+=vec3(.093,.149,.153)*sparkle*(1.-smoothstep(500.,2500.,dist));
+  float edge=depth+.93*swell+.72*wave;
+  float foam=1.-smoothstep(.36-width,1.34+width,edge);
+  foam+=.30*(1.-smoothstep(.20+width,1.24+width,abs(edge-3.-1.42*wavelet)))*smoothstep(-.01,.38,swell);
+  col=mix(col,vec3(.925,.993,1.),min(foam,1.));
+  gl_FragColor=vec4(mix(col,air,veil),1.);
+`
