@@ -443,7 +443,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             color=color*(1.-.13*(1.-smoothstep(-.15,.35,shines))*exposed)
               +sunTint*smoothstep(.29,.76,shines)*exposed
               +shadowTint*(1.-smoothstep(-.18,.16,shines))*exposed;
-            color*=1.+grit*mix(.09,.24,exposed)+mottle*.23;
+            // A close ground skim needs enough surface motion to read
+            // speed. Use the existing band-limited grain, not new samples
+            // or geometry; let it disappear well before the distant wall.
+            float closeSoil=(1.-smoothstep(33.,570.,dist))*(1.-exposed)*(1.-snow);
+            color*=1.+grit*(mix(.09,.24,exposed)+.38*closeSoil)+mottle*(.23+.096*closeSoil);
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
