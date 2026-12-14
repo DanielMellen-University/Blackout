@@ -138,8 +138,10 @@ const sky=isCylinder?undefined:surface(new T.SphereGeometry(3400,48,24),archipel
   gl_FragColor=vec4(col,1.);
 `)
 if(sky){sky.material.depthWrite=false;sky.renderOrder=-2}
-const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
-  ? (await import('./terrainStats')).createTerrainStats(atlas?.bytes,stream?.stats) : null
+const terrainDiagnostics=import.meta.env.DEV && params.get('terrainStats')==='1'
+  ? await import('./terrainStats') : null
+const stats=!cylinder?terrainDiagnostics?.createTerrainStats(atlas?.bytes,stream?.stats):null
+const cylinderStats=cylinder?terrainDiagnostics?.createCylinderStats(cylinder.stats):null
 const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
   ? (await import('./biomeMap')).createBiomeMap() : null
 const levels=(oldWorld?.grids??[]).map(grid=>{
@@ -292,8 +294,10 @@ function titleView(now:number){
 }
 function updateTerrain(x:number,z:number,dt=0){
   if(cylinder){
+    const timer=cylinderStats?performance.now():0
     if(phase==='flying')cylinder.move(x,p.y,z,p.time,p.direction.x*p.speed*cylinderRadius/(cylinderRadius-p.y),p.direction.z*p.speed)
     else cylinder.move(x,p.y,z,p.time)
+    cylinderStats?.record(timer)
     return
   }
   const begin=stats ? performance.now() : 0

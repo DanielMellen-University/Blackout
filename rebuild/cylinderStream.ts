@@ -123,7 +123,7 @@ export function createCylinderStream(spawn=startWorker){
   function stats(){
     const resident=[...banks.values()].reduce((n,b)=>n+b.size,0)
     return {hits,misses,finished,resident,lastSample,disabled,queued:queue.length,
-      jobs:slots.filter(s=>s.job).length,bytes:resident*cylinderTileBytes}
+      jobs:slots.filter(s=>s.job).length,workers:slots.length,bytes:resident*cylinderTileBytes}
   }
   function dispose(){disable();for(const bank of banks.values())bank.clear();invalidateLookup()}
   return {restart,tick,pause,sample,stats,dispose}

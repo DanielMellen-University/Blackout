@@ -14,6 +14,7 @@ interface Grid {
   geometry:BufferGeometry
   offset:Vector2
   spacing:number
+  indexBytes:number
   update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream):number
 }
 
@@ -40,7 +41,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   const packed=[new Float32Array(2*count),new Float32Array(2*count)]
   let table=0
   let data=packed[0]!
-  const meshes=Array.from({length:4},(_,i)=>indices(width,length,hole,i&1,(i>>>1)&1))
+  const meshes=Array.from({length:far||!hole?1:4},(_,i)=>indices(width,length,hole,i&1,(i>>>1)&1))
   let lastX=Infinity,lastZ=Infinity, mask=-1
   let wet=true,dry=true
   for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k+=3){
@@ -50,13 +51,14 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
-  return {geometry,offset,spacing,update(field,u,z,reset,stream){
+  const indexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
+  return {geometry,offset,spacing,indexBytes,update(field,u,z,reset,stream){
     const x=wrapArc(u)/spacing, v=z/spacing
     // Near blocks align to doubled cells. The outer shell's smaller
     // opening aligns to the last block at exactly the same lattice.
     const cx=far?floor(x):2*floor(x/2),cz=far?floor(v):2*floor(v/2)
     const d=far?0:(floor(x)-cx)+2*(floor(v)-cz)
-    if(d!==mask){geometry.setIndex(meshes[d]!);mask=d}
+    if(d!==mask){geometry.setIndex(meshes[meshes.length===1?0:d]!);mask=d}
     offset.set(deltaArc(cx*spacing,u),cz*spacing-z)
     if(!reset&&cx===lastX&&cz===lastZ)return 0
     let sx=cx-lastX
@@ -114,7 +116,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     gradients.needsUpdate=true
     geometry.userData.wet=wet
     geometry.userData.dry=dry
-    return changed||1
+    return changed
   }}
 }
 
@@ -130,7 +132,8 @@ export function createCylinderClipmap(){
     ms=performance.now()-begin
   }
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
-  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes:vertices*52}),
+  const indices=wall.indexBytes+rings.reduce((bytes,ring)=>bytes+ring.indexBytes,0)
+  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes:vertices*52,indices}),
     dispose(){for(const r of [...rings,wall])r.geometry.dispose()}}
 }
 

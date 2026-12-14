@@ -48,3 +48,40 @@ export function createTerrainStats(atlasBytes=0,readStream?:ReturnType<typeof cr
     }
   }
 }
+
+type CylinderReading=ReturnType<ReturnType<typeof import('./cylinderWorld').createCylinderWorld>['stats']>
+
+export function createCylinderStats(read:()=>CylinderReading){
+  const panel=document.createElement('pre')
+  panel.id='terrain-stats'
+  panel.style.cssText='position:fixed;z-index:10;left:12px;top:12px;padding:10px 14px;margin:0;background:#061022e8;color:#ebf8ff;font:12px/1.55 monospace;border-left:3px solid #46dbf4;pointer-events:none'
+  document.body.append(panel)
+  let last=-Infinity,previous=0,worst=0,total=0,totalFrame=0,frames=0
+  return {
+    record(start:number){
+      const now=performance.now()
+      total+=now-start
+      worst=Math.max(worst,now-start)
+      if(previous>0)totalFrame+=now-previous
+      previous=now
+      frames++
+      if(now-last<250)return
+      const state=read(),tiles=state.stream
+      const mib=(bytes:number)=>(bytes/1048576).toFixed(2)+' MiB'
+      panel.textContent=[
+        'CYLINDER / TERRAIN',
+        'Terrain CPU    '+(total/frames).toFixed(2)+' ms avg / '+worst.toFixed(2)+' ms max',
+        'Frame interval '+ (frames>1?(totalFrame/frames).toFixed(1)+' ms avg':'warming'),
+        'Mesh and cache '+mib(state.bytes+state.indices)+' CPU / GPU n/a',
+        'Mesh vertices  '+state.vertices+' / '+state.sampled+' sampled this frame',
+        ...(!tiles?['Tiles          direct sampling; workers off']:tiles.disabled?['Tiles          direct sampling; workers failed']:[
+          'Tiles          '+tiles.jobs+'/'+tiles.workers+' active / '+tiles.queued+' queued',
+          'Tile cache     '+tiles.resident+' resident / '+mib(tiles.bytes),
+          'Tile reads     '+tiles.hits+' cached / '+tiles.misses+' direct',
+        ]),
+      ].join('\n')
+      total=worst=totalFrame=frames=0
+      last=now
+    }
+  }
+}
