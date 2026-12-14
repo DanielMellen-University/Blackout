@@ -281,3 +281,21 @@ it('collides with the curved water plane before the floor of a high lake',()=>{
   expect(p.impact?.water).toBe(true)
   expect(p.impact?.point.y).toBeCloseTo(level,3)
 })
+
+it('gives cold launch provinces high hanging shelves without closing their low route',()=>{
+  const dx=Math.sin(cylinderLaunchYaw),dz=Math.cos(cylinderLaunchYaw)
+  for(const seed of [73,616]){
+    const field=createCylinderTerrain(seed)
+    let shelf=-Infinity,route=-Infinity
+    const height=(along:number,across:number)=>field.terrain.surface(
+      field.launchArc+along*dx+across*dz,along*dz-across*dx)
+    for(let along=4000;along<=12500;along+=650){
+      for(let across=6900;across<=12500;across+=510){
+        shelf=Math.max(shelf,height(along,across),height(along,-across))
+      }
+    }
+    for(let along=0;along<=8300;along+=170)route=Math.max(route,height(along,0))
+    expect(shelf).toBeGreaterThan(7000)
+    expect(field.launchY-route).toBeGreaterThan(150)
+  }
+})

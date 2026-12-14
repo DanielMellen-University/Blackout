@@ -31,6 +31,7 @@ export function createCylinderTerrain(seed:number){
   const breadth=.86+.41*((valleyStyle>>>8)&255)/255
   const warmth=((valleyStyle>>>16)&255)/255
   const valleyTone=.24+.50*warmth
+  const alpine=1-ramp(.08,.22,warmth)
   const gulf=1-ramp(.25,.72,warmth)
   const dryBasin=ramp(.43,.80,warmth)
   const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
@@ -80,6 +81,17 @@ export function createCylinderTerrain(seed:number){
       const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
       profile=apron+bank*(asym*max(0,back)*ridgeline*(bankHeight+spur)
         +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
+      if(alpine>0){
+        // The coldest provinces get broad hanging benches, scoured into
+        // one side valley. Keep this off the low launch floor and its inlet.
+        const snowShelf=1640*ramp(940,3520,seam)+2170*ramp(3280,8130,seam)
+        const outer=1-ramp(10900,21400,shoulder)
+        const hollowAlong=1-ramp(2700,6700,abs(ahead-7600-1660*sin(t)))
+        const hollowAcross=1-ramp(1080,3940,abs(side*(across-channel)-8950))
+        const cut=hollowAlong*hollowAcross
+        const bedrock=.87+.13*ramp(-.36,.51,fold)
+        profile+=alpine*bank*outer*bedrock*snowShelf*(1-.80*cut)
+      }
       mix=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
     }
     if(mix===1)return profile
