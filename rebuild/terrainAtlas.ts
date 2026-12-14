@@ -124,6 +124,15 @@ export const atlasVertex=`
       texel.y+=atlasRow;
       return texelFetch(heightMap,texel,0).rg;
     }
+    #ifndef RIVER
+      varying vec3 bedNormal;
+      vec3 gradientAt(ivec2 p,int stepCells){
+        ivec2 east=ivec2(stepCells,0),north=ivec2(0,stepCells);
+        float dx=dataAt(p-east).x-dataAt(p+east).x;
+        float dz=dataAt(p-north).x-dataAt(p+north).x;
+        return normalize(vec3(dx,2.*spacing*float(stepCells),dz));
+      }
+    #endif
   #endif
   ${paintVertex}
   void main(){
@@ -140,6 +149,11 @@ export const atlasVertex=`
         float y=0.;
       #else
         float y=elevation;
+        // The material follows a wider slope than any single facet. Match
+        // the exact neighbour spacing at both ends of a level transition.
+        if(blend<=0.)bedNormal=gradientAt(here,1);
+        else if(blend>=1.)bedNormal=gradientAt(parent,2);
+        else bedNormal=mix(gradientAt(here,1),gradientAt(parent,2),blend);
         paintRegions(vec2(a.y,b.y),blend);
       #endif
       relative=vec3(local.x,y,local.y)-eye;

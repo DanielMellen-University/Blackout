@@ -32,6 +32,7 @@ export const atmosphere=`
   uniform vec3 lightDir, zenith, skyline, sunlight;
   varying vec3 relative;
   #if defined(GRID) && !defined(RIVER)
+  varying vec3 bedNormal;
   // Edge-filtered, triangular colour flecks break up the very flat coast.
   // Position in metres keeps them stationary when the mesh steps up a level.
   float pigment(vec2 xy){
@@ -72,22 +73,25 @@ export const skyShader=`
 `
 
 export const rockShader=`
-  // Derivatives of small, eye-relative coordinates keep near facets stable
-  // after long flights. No extra CPU probes for vertex normals.
-  vec3 n=normalize(cross(dFdx(relative),dFdy(relative)));
-  if(n.y<0.)n=-n;
+  // Keep faceted sunlight, but let a wider slope choose the material.
+  // Otherwise every other triangle along a sharp ridge can switch between
+  // snow and bare rock, or between a grassy shelf and a dark wall.
+  vec3 face=normalize(cross(dFdx(relative),dFdy(relative)));
+  if(face.y<0.)face=-face;
+  vec3 bed=normalize(mix(normalize(bedNormal),face,.085));
+  vec3 n=normalize(mix(face,bed,.23));
   float exposure=dot(n,lightDir);
   float tone=.10+.23*smoothstep(-.25,.06,exposure)+.31*smoothstep(.04,.38,exposure)
     +.30*smoothstep(.40,.79,exposure)+.06*max(0.,exposure);
-  float shelf=smoothstep(.64,.945,n.y);
+  float shelf=smoothstep(.64,.945,bed.y);
 
   // Paint cliffs in their own plane. A top-down wash alone turns into
   // vertical smears on the side of a steep range. These weights belong to
-  // each face, so they don't change with the viewing angle.
+  // the ground slope, so they don't change with the viewing angle.
   vec2 p=mat2(.8,.6,-.6,.8)*world.xz;
   vec2 wallX=world.zy*vec2(.91,1.37);
   vec2 wallZ=world.xy*vec2(.91,1.37);
-  vec3 weights=n*n;
+  vec3 weights=bed*bed;
   weights*=weights;
   weights/=dot(weights,vec3(1.));
   float wash=dot(weights,vec3(noiseAt(wallX/368.),noiseAt(p/510.),noiseAt(wallZ/368.)));
@@ -132,20 +136,28 @@ export const rockShader=`
   shale=mix(shale,mix(vec3(.13,.127,.164),vec3(.348,.305,.318),stone),basalt);
   float highRock=smoothstep(360.,1450.,world.y+280.*wash)*mountain;
   vec3 base=mix(shale,plants,shelf*(1.-highRock));
-  float beach=(1.-smoothstep(.5,10.,world.y+4.*wash+2.*fleck))*smoothstep(.61,.95,n.y);
+  float beach=(1.-smoothstep(.5,10.,world.y+4.*wash+2.*fleck))*smoothstep(.61,.95,bed.y);
   base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
   vec3 shade=base*vec3(.415,.535,.721)+vec3(.047,.077,.148);
   vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
   // Ice catches blue skylight on broken shelves, even in deep shade.
-  float snowHeight=world.y+370.*wash+81.*fleck-137.*n.x+285.*(n.y-.73);
-  float snow=smoothstep(-100.,165.,snowHeight-ecoMix.w)*smoothstep(.53-.23*ice,.85-.11*ice,n.y+.12*wash);
+  float snowHeight=world.y+370.*wash+81.*fleck-137.*bed.x+285.*(bed.y-.73);
+  float snow=smoothstep(-100.,165.,snowHeight-ecoMix.w)*smoothstep(.53-.23*ice,.85-.11*ice,bed.y+.12*wash);
   vec3 frost=mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone);
   vec3 blueIce=mix(vec3(.382,.633,.804),vec3(.878,.967,.998),.69*tone+.31*stone);
-  col=mix(col,mix(frost,blueIce,ice*.72),snow);
+  // A blue fracture and a paler lip across the low, snow-covered ice.
+  // Suppress lines thinner than the sampling footprint at long range.
+  float fault=noiseAt(p*vec2(.0026,.0083)+vec2(wash,.6*fold))+.35*wash+.13*fleck;
+  float seams=ice*shelf*smoothstep(-.18,.17,fold+.65*wash)
+    *(1.-smoothstep(.023,.115,fwidth(fault)));
+  float groove=(1.-smoothstep(.005,.043,abs(fault)))*seams;
+  float lip=(1.-smoothstep(.005,.039,abs(fault-.047)))*seams;
+  blueIce=mix(blueIce,vec3(.13,.43,.68),.60*groove)+.11*lip;
+  col=mix(col,mix(frost,blueIce,ice*.78),snow);
   // The caldera floor is fractured, glowing basalt, not another water
   // surface. Keep the glow local to the vent at coarse viewing distances.
   float ember=vent*(1.-smoothstep(4500.,13000.,dist));
-  float magma=smoothstep(.41,.89,ember+.19*wash+.12*fleck)*smoothstep(.38,.92,n.y);
+  float magma=smoothstep(.41,.89,ember+.19*wash+.12*fleck)*smoothstep(.38,.92,bed.y);
   float crack=1.-smoothstep(.01,.084,abs(fleck+.19*brush+.30*wash+.18*grit));
   vec3 crust=mix(vec3(.16,.066,.078),vec3(.96,.163,.017),.11+.89*tint);
   vec3 molten=mix(crust,vec3(1.29,.825,.225),crack);
@@ -153,7 +165,8 @@ export const rockShader=`
   col+=vec3(.36,.074,.009)*ember*ember;
   float edge=pow(max(0.,1.-abs(dot(n,ray))),4.);
   col+=edge*.075*sunlight*max(.0,exposure);
-  col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit;
+  col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit
+    +.060*clamp(dot(face-bed,lightDir),-.7,.7);
   gl_FragColor=vec4(mix(col,air,veil),1.);
 `
 

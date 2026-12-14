@@ -116,3 +116,28 @@ it('restarts into the new coast in place, with no stale heights, masks or map al
     }
   }finally{setGroundHeightSampler(null)}
 })
+
+it('uses the same centred gradient on both sides of every clipmap seam',()=>{
+  const atlas=createTerrainAtlas(),focus=new Vector2(),field=createArchipelago(43819)
+  const grids=steps.map(step=>atlas.createGrid(step,field))
+  function normal(layer:Layer,i:number,j:number,width:number){
+    const h=(u:number,v:number)=>read(layer,u,v).height!
+    return [h(i-width,j)-h(i+width,j),h(i,j-width)-h(i,j+width)]
+  }
+  for(const [x,z] of [[149.9,-2],[-16001.3,15999.5],[56088,-105281]] as const){
+    atlas.move(x,z,focus)
+    for(const grid of grids)grid.update(x,z)
+    for(let n=0;n<grids.length-1;n++){
+      const step=steps[n]!
+      const fine=atlas.layers.get(step)!,coarse=atlas.layers.get(2*step)!
+      const dx=(fine.offset.value.x-coarse.offset.value.x)/step
+      const dz=(fine.offset.value.y-coarse.offset.value.y)/step
+      for(let k=-radius;k<=radius;k+=2){
+        for(const [i,j] of [[k,-radius],[k,radius],[radius,k],[-radius,k]] as const){
+          const a=normal(fine,i,j,2),b=normal(coarse,(i+dx)/2,(j+dz)/2,1)
+          if(a[0]!==b[0]||a[1]!==b[1])throw Error('Slope seam at '+[x,z,step,i,j])
+        }
+      }
+    }
+  }
+})
