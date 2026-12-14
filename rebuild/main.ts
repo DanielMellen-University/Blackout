@@ -547,7 +547,10 @@ function titleView(now:number){
 function updateTerrain(x:number,z:number,dt=0){
   if(cylinder){
     const timer=cylinderStats?performance.now():0
-    if(phase==='flying')cylinder.move(x,p.y,z,p.time,p.direction.x*p.speed*cylinderRadius/(cylinderRadius-p.y),p.direction.z*p.speed)
+    if(phase==='flying'){
+      const worldSpeed=p.speed*(cylinder.flight.travelScale??1)
+      cylinder.move(x,p.y,z,p.time,p.direction.x*worldSpeed*cylinderRadius/(cylinderRadius-p.y),p.direction.z*worldSpeed)
+    }
     else cylinder.move(x,p.y,z,p.time)
     cylinderStats?.record(timer)
     return
