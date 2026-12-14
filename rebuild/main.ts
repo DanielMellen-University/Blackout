@@ -330,16 +330,21 @@ function fly(resume=false,fromLaunch=false){
 }
 const worldReadout=()=>cylinder?`   ·   World ${world.seed}`:''
 function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'+worldReadout()}
+function pauseTerrainWork(){
+  // A stopped render loop won't reach move() to clear the queue itself.
+  stream?.pause()
+  cylinder?.pauseStreaming()
+}
 function pause(){
   if(phase!=='flying')return
-  stream?.pause()
+  pauseTerrainWork()
   phase='pause'
   sound.leave()
   showPanel('Paused',pauseReadout())
 }
 function home(){
   burst.clear()
-  stream?.pause()
+  pauseTerrainWork()
   phase='ready'
   sound.leave()
   p=launch()

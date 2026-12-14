@@ -23,7 +23,21 @@ try{
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('request',request=>{if(/\/assets\/(?:inlet|flightWorld|surfaces|archipelagoArt)-[^/]+\.js/.test(request.url()))legacy.push(request.url())})
   await page.addInitScript(()=>{
-    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null}
+    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileReplies:[]}
+    const receive=typeof Worker==='function'?Object.getOwnPropertyDescriptor(Worker.prototype,'onmessage'):null
+    if(receive?.set){
+      const send=Worker.prototype.postMessage
+      Worker.prototype.postMessage=function(job,...rest){
+        if(typeof job?.stride==='number')smoke.tileJobs++
+        return send.call(this,job,...rest)
+      }
+      Object.defineProperty(Worker.prototype,'onmessage',{...receive,set(listener){
+        receive.set.call(this,listener&&function(event){
+          if(smoke.holdTiles&&typeof event.data?.stride==='number')smoke.tileReplies.push(()=>listener.call(this,event))
+          else listener.call(this,event)
+        })
+      }})
+    }
     const nativeRandom=crypto.getRandomValues.bind(crypto),seed=[72,73,616]
     Object.defineProperty(crypto,'getRandomValues',{value:out=>{
       if(out instanceof Uint32Array&&out.length===1&&seed.length){
@@ -119,6 +133,7 @@ try{
     return rect.bottom<footer.top&&document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('button')===node
   }),'Focused paint choice is behind the hangar footer')
   await page.locator('#cancel').click()
+  await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
   state=await tick()
   assert(state.live&&state.speed===1000&&state.agl>100)
@@ -134,11 +149,22 @@ try{
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail.endsWith('World 73'))
+  const jobsAtPause=await page.evaluate(()=>window.cylinderSmoke.tileJobs)
+  if(jobsAtPause){
+    await page.waitForFunction(()=>window.cylinderSmoke.tileReplies.length>0,null,{polling:20,timeout:10000})
+  }
+  await page.evaluate(()=>{
+    const smoke=window.cylinderSmoke
+    smoke.holdTiles=false
+    for(const deliver of smoke.tileReplies.splice(0))deliver()
+  })
+  assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),jobsAtPause,'Paused flight kept sending terrain jobs')
   await page.getByRole('button',{name:'Copy world link'}).click()
   const current=new URL(server.resolvedUrls.local[0]);current.searchParams.set('seed','73')
   assert.equal(await page.evaluate(()=>window.cylinderSmoke.clipboard.at(-1)),current.href)
   assert.equal((await tick(1000)).time,pause.time)
-  await page.keyboard.press('Escape');state=await tick();assert(state.live)
+  await page.keyboard.press('Escape');state=await tick(16);assert(state.live)
+  if(jobsAtPause)assert(await page.evaluate(before=>window.cylinderSmoke.tileJobs>before,jobsAtPause),'Terrain prediction did not return on Resume')
   await page.keyboard.press('r');state=await tick()
   assert(state.live&&state.time==='0.00'&&state.speed===1000&&state.agl>100)
   await page.keyboard.press('Escape');state=await tick()
