@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
-import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, cylinderPace, projectCylinder } from './cylinderCoordinates'
+import { createCylinderAxial } from './cylinderAxial'
+import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand, cylinderWallAxialCells } from './cylinderClipmap'
+import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, cylinderPace, cylinderRadius, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
@@ -24,6 +25,13 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
   const clipmap=createCylinderClipmap(),art=createCylinderPaint(clipmap.wall,lowDetail)
+  const axial=createCylinderAxial(clipmap.wall)
+  const frustum=new T.Frustum(),clip=new T.Matrix4(),bounds=new T.Box3()
+  const axialMeshes=axial.map(band=>{
+    const rock=art.surface(band.grid,false,true),water=art.surface(band.grid,true,true)
+    backdrop.add(rock,water)
+    return {rock,water,band}
+  })
   const stream=workers?createCylinderStream():null
   stream?.restart(seed)
   const farLens=new T.PerspectiveCamera()
@@ -76,6 +84,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz,cylinderBands[prepare>=0?prepare:band])
     else stream?.pause()
     clipmap.move(field,x,z,changed,stream??undefined,band,prepare)
+    for(const sector of axial)sector.update(field,x,z,changed)
     art.refreshWall()
     changed=false
     for(const [i,{ring,rock,water}] of pairs.entries()){
@@ -96,6 +105,19 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     farLens.near=170
     farLens.far=cylinderFarRange
     farLens.updateProjectionMatrix()
+    // The vertex shader unfolds the chart, so Three's raw geometry
+    // bounds are not world-space bounds. Test each complete continuation
+    // conservatively; in Chase the one behind the camera can be skipped.
+    farLens.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(farLens.projectionMatrix,farLens.matrixWorldInverse))
+    const extent=cylinderRadius+1000
+    for(const {rock,water,band} of axialMeshes){
+      const edge=band.grid.offset.y+band.direction*band.grid.spacing*cylinderWallAxialCells
+      const end=band.direction*cylinderFarRange
+      bounds.min.set(-extent,cylinderRadius-y-extent,Math.min(edge,end))
+      bounds.max.set( extent,cylinderRadius-y+extent,Math.max(edge,end))
+      rock.visible=water.visible=frustum.intersectsBox(bounds)
+    }
     art.sky.position.copy(view.position)
     renderer.autoClear=false
     renderer.clear()
@@ -104,15 +126,28 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     renderer.render(scene,view)
     renderer.autoClear=true
   }
+  function stats(){
+    const state=clipmap.stats(),details=axial.map(band=>band.stats())
+    for(const [i,info] of details.entries()){
+      state.vertices+=info.vertices
+      state.sampled+=info.changed
+      state.bytes+=info.bytes
+      state.indices+=axial[i]!.grid.indexBytes
+      if(axialMeshes[i]!.rock.visible)state.farTriangles+=info.triangles
+    }
+    return {...state,backdropBytes:art.wallBytes,axial:details,stream:stream?.stats()}
+  }
   const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
   return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
     pauseStreaming:()=>stream?.pause(),shadeJet:art.shadeJet,
-    floor,stats:()=>({...clipmap.stats(),backdropBytes:art.wallBytes,stream:stream?.stats()}),
+    floor,stats,
     dispose(){
       stream?.dispose()
       setGroundHeightSampler(null)
       for(const {rock,water} of pairs){rock.material.dispose();water.material.dispose()}
       scenery.removeFromParent()
+      for(const {rock,water} of axialMeshes){rock.material.dispose();water.material.dispose()}
+      for(const sector of axial)sector.dispose()
       backdrop.clear()
       clipmap.dispose()
       art.dispose()

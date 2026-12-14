@@ -21,9 +21,9 @@ export function cylinderPrepBand(agl:number,first:number){
 }
 // Match the top local chord, then spend the saved ring on a finer
 // complete wall. A 2.36 km geodesic grid softens distant shore steps.
-const farStride=256
-const farWidth=cylinderColumns/farStride/2
-const farLength=68
+export const cylinderWallStride=256
+export const cylinderWallAxialCells=68
+const farWidth=cylinderColumns/cylinderWallStride/2
 const {floor,cos,sin,round}=Math
 
 interface Grid {
@@ -261,7 +261,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
 
 export function createCylinderClipmap(){
   const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0))
-  const wall=grid(farStride,farWidth,farLength,nearRadius/2,true)
+  const wall=grid(cylinderWallStride,farWidth,cylinderWallAxialCells,nearRadius/2,true)
   let sampleCount=0, ms=0, dropped=0
   function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,first=0,prepare=-1){
     const begin=performance.now()

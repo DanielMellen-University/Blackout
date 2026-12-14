@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
+import { cylinderAxialFirstFade, cylinderAxialLastFade } from './cylinderAxial'
 import { cylinderReliefCeiling } from './cylinderTerrain'
 import { cylinderBandRadius, cylinderBlendStart, cylinderBlendEnd, type CylinderGrid } from './cylinderClipmap'
 
@@ -26,7 +27,7 @@ export function cylinderGrain(){
   return map
 }
 
-const axialFadeStart=131000,axialFadeEnd=154000
+const axialFadeStart=cylinderAxialFirstFade,axialFadeEnd=cylinderAxialLastFade
 export function createCylinderShellAtlas(grid:CylinderGrid){
   const g=grid.geometry,position=g.getAttribute('position')
   const width=1-2*position.getX(0),height=1-2*position.getZ(0)
@@ -76,6 +77,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       const vec3 warmDirection=normalize(vec3(-.65,.25,.69));
       float amber=pow(max(0.,dot(d,warmDirection)),9.);
       vec3 base=mix(haze,zenith,open)+vec3(.15,.069,.018)*amber;
+      // Only a narrow cone parallel to the infinite axis misses the
+      // habitat. Converge on daylight, not a blue disk or a solid cap.
+      base=mix(vec3(.84,.909,.97),base,smoothstep(.005,.083,length(d.xy)));
       #ifndef CLEAR_SKY
         // Keep thin cloud light in the open axial distance, not overhead
         // where the opposite wall already supplies the sky silhouette.
@@ -97,7 +101,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       float low=(1.-smoothstep(380.,6600.,altitude))*smoothstep(13200.,98100.,travel)*.026;
       float high=smoothstep(-.10,.74,d.y);
       vec3 tint=mix(haze,mix(zenith,vec3(.80,.82,.93),.69),.49*high);
-      return mix(rgb,tint,broad+low);
+      // A little more separation between successive axial layers, never
+      // enough to obscure the distant outline of the whole cylinder.
+      float remote=smoothstep(160000.,565000.,travel)*mix(.025,.091,axial);
+      float distant=smoothstep(480000.,1780000.,travel)*.235;
+      return mix(rgb,tint,broad+low+remote+distant);
     }
   `
   const skyDefinitions=lowDetail?{CLEAR_SKY:1}:{}
@@ -131,7 +139,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         if(det<=0.)return sky;
         float travel=(-b+sqrt(det))/a;
         float axial=cameraPosition.z+d.z*travel;
-        if(travel<=0.||abs(axial)>=${axialFadeEnd.toFixed(1)})return sky;
+        if(travel<=0.||abs(axial-shellOffset.y)>(shellSize.y-1.)*.5*shellSpacing)return sky;
         vec2 hit=eye+travel*d.xy;
         float chart=R*atan(hit.x,-hit.y)-shellOffset.x;
         float wrapped=mod(chart+.5*C,C)-.5*C;
@@ -451,6 +459,12 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee
             +drySnowOffset(aridity+.12*coarse,slope,elevation);
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
+          #ifdef WALL
+            // Ease the bright powder only on the most distant coarse
+            // facets so their broad relief stays readable without a
+            // repeating chain of bright triangles around the axis.
+            snow*=1.-.37*smoothstep(147000.,439000.,dist);
+          #endif
           float shines=dot(face,sun(up));
           // Separate sunlit powder from cold gullies without replacing
           // ridge shading or putting a bright outline on the snow line.

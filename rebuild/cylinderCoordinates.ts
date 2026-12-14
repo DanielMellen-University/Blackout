@@ -11,7 +11,7 @@ export const cylinderCeiling=cylinderRadius-10000
 // The near rings preserve their physical width. The distant shell keeps
 // seeing along the open axis as well as around the smaller circumference.
 export const cylinderNearRange=128000
-export const cylinderFarRange=280000
+export const cylinderFarRange=3140000
 // The river valley opens down the cylinder. Align the aircraft with
 // that geography instead of widening or turning the chase camera.
 export const cylinderLaunchYaw=.39
