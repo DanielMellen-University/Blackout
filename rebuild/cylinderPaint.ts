@@ -304,53 +304,45 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         }
       `,
       fragmentShader:context+(water?`
+        // Use the same depth profile at the last ring and first wall
+        // sample. Only the shallow silt, not the actual waterline, moves.
+        vec3 basinTint(float depth,float wash,float clear){
+          float dry=dryCoast(),lake=smoothstep(10.,120.,waterLevel);
+          float sound=smoothstep(19.,130.,depth+24.*wash);
+          float shore=1.-smoothstep(3.,28.,depth+8.*wash);
+          vec3 trough=mix(vec3(.036,.163,.297),vec3(.032,.219,.276),dry);
+          vec3 channel=mix(vec3(.036,.334,.482),vec3(.044,.416,.434),dry);
+          vec3 edge=mix(vec3(.123,.610,.660),vec3(.193,.666,.538),dry);
+          vec3 sea=mix(channel,trough,sound);
+          sea=mix(sea,edge,shore*(.47+.53*clear));
+          // Mineral tarns stay a colder jade even next to a dry plateau.
+          return mix(sea,vec3(.046,.354,.398)+shore*vec3(.147,.252,.181),lake*.75);
+        }
         void main(){
           if(elevation>waterLevel)discard;
+          float depth=max(0.,waterLevel-elevation);
           #ifdef LEAN_WALL
-            float depth=max(0.,waterLevel-elevation);
-            float shallows=1.-smoothstep(6.,280.,depth);
-            vec3 sea=mix(vec3(.060,.227,.346),vec3(.128,.385,.466),shallows);
-            sea=mix(sea,mix(vec3(.080,.271,.319),vec3(.155,.378,.407),shallows),dryCoast());
-            sea=mix(sea,vec3(.08,.35,.38),smoothstep(10.,120.,waterLevel)*.65);
+            vec3 sea=basinTint(depth,0.,0.);
             gl_FragColor=vec4(air(sea),1.);
           #else
           vec3 up=radial();
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
-          float depth=max(0.,waterLevel-elevation);
-          float wash=fleck(mark*vec2(166.,.28125)+clock*vec2(.014,-.011));
           #ifdef WALL
-            // The far wall only reaches the outer edge of the
-            // 22 km ripple fade. Keep the shelf tint and glint there.
-            const float clear=0.;
+            // The last inner ring has already faded out both wave scales.
+            // No wave texture samples are needed on the outer shell.
+            vec3 sea=basinTint(depth,0.,0.);
           #else
-            float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));
             float distanceToEye=length(world-cameraPosition);
-            float clear=1.-smoothstep(3200.,22000.,distanceToEye);
+            float clear=1.-smoothstep(3600.,21200.,distanceToEye);
+            // Two cross-grain fields stay registered at both chart seams.
+            // Broad moving sandbars; narrow glints crossing the wind chop.
+            vec2 bar=vec2(97.*mark.x+.15625*mark.y,-34.*mark.x+.296875*mark.y);
+            vec2 chop=vec2(831.*mark.x-.921875*mark.y,319.*mark.x+2.03125*mark.y);
+            float wash=fleck(bar+clock*vec2(.004,-.006));
+            float lap=fleck(chop+clock*vec2(-.019,.033));
+            vec3 sea=basinTint(depth,wash*clear,clear);
           #endif
-          #ifdef WALL
-            // A distant bank should read as a shallow shelf rather than a
-            // one-pixel white outline. Keep the exact wet/dry boundary.
-            float coast=1.-smoothstep(8.,132.+37.*wash,depth);
-            float shelf=1.-smoothstep(42.,490.,depth+65.*wash);
-          #else
-            float coast=1.-smoothstep(1.,58.+29.*wash,depth);
-            float shelf=1.-smoothstep(26.,260.,depth+28.*wash);
-          #endif
-          float dry=dryCoast();
-          vec3 deep=mix(vec3(.060,.227,.346),vec3(.074,.242,.302),dry);
-          vec3 shelfHue=mix(vec3(.063,.373,.47),vec3(.098,.337,.377),dry);
-          #ifndef WALL
-            vec3 edgeHue=mix(vec3(.056,.550,.544),vec3(.143,.470,.447),dry);
-          #endif
-          vec3 sea=mix(deep,shelfHue,shelf*.83);
-          #ifdef WALL
-            sea=mix(sea,mix(vec3(.128,.385,.466),vec3(.142,.363,.384),dry),coast);
-          #else
-            sea=mix(sea,mix(vec3(.19,.43,.52),edgeHue,clear),coast);
-          #endif
-          float lake=smoothstep(10.,120.,waterLevel);
-          sea=mix(sea,vec3(.066,.34,.36)+vec3(.075,.274,.19)*coast,lake*.62);
           // Sky bounce is strongest when grazing a surface. Keep the
           // deep-water colour underneath rather than a pale horizon.
           vec3 spec=vec3(.161,.277,.326)*(view*view*view);
@@ -360,7 +352,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             float close=1.-smoothstep(950.,5200.,distanceToEye);
             // Diagonal swells: the integer wrap/rebase periods keep the
             // highlight anchored when the jet crosses either chart seam.
-            float wave=6.2831853*(dot(mark,vec2(2949.,2.34375))-.104*clock+.65*lap);
+            float wave=6.2831853*(dot(mark,vec2(2949.,2.34375))-.104*clock+1.63*lap+.93*wash);
             float swell=sin(wave);
             vec3 tangent=vec3(up.y,-up.x,0.);
             vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
@@ -370,13 +362,16 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float g=pow(glint,64.);
           vec3 color=sea*(.54+.46*visibility)+spec*(.13+.87*visibility)+vec3(.75,.66,.46)*g*visibility;
           #ifndef WALL
-            float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
-              *smoothstep(-.18,.11,lap+.22*wash)*clear;
-            float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
-            float crest=smoothstep(.68,.98,swell)*smoothstep(-.13,.22,lap)*close*(1.-smoothstep(.38,1.92,fwidth(wave)));
-            color+=vec3(.07,.14,.16)*(wash+.22*lap)*clear;
-            color+=vec3(.031,.050,.058)*crest*(.55+.45*view);
-            color=mix(color,vec3(.72,.87,.82),max(.58*reef,.91*foam)*(.9-.27*view));
+            // The wind breaks in short patches instead of drawing a
+            // white contour around the entire coast. Filter subpixel waves.
+            float breaker=1.-smoothstep(.56,2.38,abs(depth-4.2+7.*wash+2.9*lap));
+            float lace=1.-smoothstep(.26,1.7,depth);
+            float foam=max(lace,.65*breaker)*smoothstep(-.16,.19,lap+.41*wash);
+            float sparkle=smoothstep(.83,.98,swell)*smoothstep(.09,.26,lap+.32*wash);
+            float crest=sparkle*close*(1.-smoothstep(.50,2.,fwidth(wave)));
+            color+=vec3(.068,.106,.130)*(wash+.18*lap)*clear;
+            color+=vec3(.129,.179,.165)*crest*visibility;
+            color=mix(color,vec3(.759,.933,.879),foam*clear*(.82-.19*view)*visibility);
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
