@@ -54,8 +54,10 @@ export function makeImpact(scene:T.Scene) {
               pos.y=(3.+u*8.)*jet;
               size=vec2(3.+seed*4.,(9.+u*20.)*jet);
               if(i>13.5){pos=vec3(0.,13.*jet,0.);size=vec2(8.,34.*jet);}
+            }else{
+              // The round flame size must not replace the tall water plume.
+              size=vec2((5.+seed*9.)*(.18+spread));
             }
-            size=vec2((5.+seed*9.)*(.18+spread));
             life=1.-smoothstep(water?.64:.42,water?1.36:.84+u*.36,t);
           #else
             // Droplets and incandescent fragments follow diverging arcs.
