@@ -6,6 +6,7 @@ import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYa
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
+import { createCylinderWindow } from './cylinderWindow'
 import { start } from './race'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
@@ -40,7 +41,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const far=ring===clipmap.wall
     const rock=art.surface(ring,false,far),water=art.surface(ring,true,far)
     ;(far?backdrop:scenery).add(rock,water)
-    return {ring,rock,water}
+    return {ring,rock,water,rows:createCylinderWindow(ring)}
   })
   let field=createCylinderTerrain(seed),changed=true,band=0
   let x=field.launchArc,y=field.launchY,z=0
@@ -87,10 +88,6 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     for(const sector of axial)sector.update(field,x,z,changed)
     art.refreshWall()
     changed=false
-    for(const [i,{ring,rock,water}] of pairs.entries()){
-      rock.visible=i>=band&&ring.geometry.userData.dry===true
-      water.visible=i>=band&&ring.geometry.userData.wet===true
-    }
   }
   function crashAt(impact:NonNullable<ReturnType<typeof start>['impact']>){
     const {point,water}=impact
@@ -119,12 +116,22 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
       rock.visible=water.visible=frustum.intersectsBox(bounds)
     }
     art.sky.position.copy(view.position)
-    renderer.autoClear=false
-    renderer.clear()
-    renderer.render(backdrop,farLens)
-    renderer.clearDepth()
-    renderer.render(scene,view)
-    renderer.autoClear=true
+    for(const [i,{ring,rock,water,rows}] of pairs.entries()){
+      if(i>=band)rows.select(frustum,y)
+      rock.visible=i>=band&&ring.geometry.userData.dry===true&&rock.geometry.drawRange.count>0
+      water.visible=i>=band&&ring.geometry.userData.wet===true&&water.geometry.drawRange.count>0
+    }
+    const autoClear=renderer.autoClear
+    try{
+      renderer.autoClear=false
+      renderer.clear()
+      renderer.render(backdrop,farLens)
+      renderer.clearDepth()
+      renderer.render(scene,view)
+    }finally{
+      renderer.autoClear=autoClear
+      for(let i=band;i<pairs.length;i++)pairs[i]!.rows.restore()
+    }
   }
   function stats(){
     const state=clipmap.stats(),details=axial.map(band=>band.stats())

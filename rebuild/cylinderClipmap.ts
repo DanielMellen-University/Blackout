@@ -32,6 +32,7 @@ interface Grid {
   offset:Vector2
   spacing:number
   indexBytes:number
+  relief?:{min:number,max:number}
   update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,fill?:boolean):number
 }
 
@@ -85,6 +86,7 @@ export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,
 function grid(stride:number,width:number,length:number,hole:number,far=false):Grid{
   const row=width*2+1,rows=length*2+1,count=row*rows,spacing=cylinderStep*stride
   const geometry=new BufferGeometry(),offset=new Vector2()
+  const relief={min:0,max:0}
   const lattice=new Float32Array(3*count),surface=new Float32BufferAttribute(new Float32Array(3*count),3)
   const target=surface.array as Float32Array
   const coarse=new Float32BufferAttribute(new Float32Array(far?0:4*count),4)
@@ -148,7 +150,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     if(waterCount){wallIndices.water.addUpdateRange(0,waterCount);wallIndices.water.needsUpdate=true}
     if(far){dry=landCount>0;wet=waterCount>0}
   }
-  return {geometry,waterGeometry,offset,spacing,
+  return {geometry,waterGeometry,offset,spacing,relief,
     get indexBytes(){return normalIndexBytes+(filled?.array.byteLength??0)},
     update(field,u,z,reset,stream,fill){
     reset ||= source!==field
@@ -202,11 +204,14 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
       }
     }
     wet=dry=false
+    let low=Infinity,high=-Infinity
     lastX=cx;lastZ=cz
     // Precompute each parent chord so the shader can blend before
     // the ring topology changes, with an exact join at the outer edge.
     for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k++){
       const h=delta[3*k]!,water=delta[3*k+2]!
+      low=Math.min(low,h,water)
+      high=Math.max(high,h,water)
       if(h<=water)wet=true
       else dry=true
       let hue=delta[3*k+1]!
@@ -249,6 +254,8 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
       }else slope[2*k]=(delta[3*east]!-delta[3*west]!)/(spacing*(east-west))
       slope[2*k+1]=(delta[3*north]!-delta[3*south]!)/(spacing*(north-south)/row)
     }
+    relief.min=low
+    relief.max=high
     surface.needsUpdate=true
     gradients.needsUpdate=true
     if(!far)coarse.needsUpdate=true
