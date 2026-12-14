@@ -299,3 +299,27 @@ it('gives cold launch provinces high hanging shelves without closing their low r
     expect(field.launchY-route).toBeGreaterThan(150)
   }
 })
+
+it('gives highland lakes coves and uneven rims without moving their water plane',()=>{
+  const field=createCylinderTerrain(73),lake=field.basinAt(577547.4955072416,18112.051006731497)
+  if(!lake)throw Error('missing highland lake')
+  expect(lake.level).toBe(1780)
+  const crossings:number[]=[],rims:number[]=[]
+  for(let i=0;i<24;i++){
+    const u=lake.across*Math.cos(i*Math.PI/12),v=lake.along*Math.sin(i*Math.PI/12)
+    const x=u*lake.cos-v*lake.sin,z=u*lake.sin+v*lake.cos
+    let low=.3,high=1.035
+    expect(field.terrain.isWater(lake.arc+low*x,lake.axial+low*z)).toBe(true)
+    expect(field.terrain.isWater(lake.arc+high*x,lake.axial+high*z)).toBe(false)
+    for(let step=0;step<12;step++){
+      const mid=(low+high)*.5
+      if(field.terrain.isWater(lake.arc+mid*x,lake.axial+mid*z))low=mid
+      else high=mid
+    }
+    crossings.push((low+high)*.5)
+    rims.push(field.height(lake.arc+1.025*x,lake.axial+1.025*z)-lake.level)
+  }
+  expect(Math.max(...crossings)-Math.min(...crossings)).toBeGreaterThan(.08)
+  expect(Math.min(...rims)).toBeGreaterThan(459)
+  expect(Math.max(...rims)-Math.min(...rims)).toBeGreaterThan(200)
+})

@@ -13,6 +13,7 @@ export interface Basin {
   cos:number
   sin:number
   level:number
+  shoreStyle:number
 }
 
 /** Sparse closed tarns. A band of solid rim surrounds every water mask. */
@@ -35,7 +36,7 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
         if(ground>760&&ground<8100){
           const angle=((s>>>22)&1023)*Math.PI/510
           site={arc,axial,across:3900+12*(s&255),along:2600+11*((s>>>8)&255),
-            cos:cos(angle),sin:sin(angle),level:5*Math.round((ground+85)/5)}
+            cos:cos(angle),sin:sin(angle),level:5*Math.round((ground+85)/5),shoreStyle:(s>>>16)&63}
         }
       }
     }
@@ -43,22 +44,35 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
     return site
   }
   function choose(arc:number,z:number){return cell(floor(wrapArc(arc)/acrossSpan)&(cells-1),floor(z/axialSpan))}
-  function distance(site:Basin,arc:number,z:number){
-    const a=deltaArc(arc,site.arc),b=z-site.axial
-    return hypot((a*site.cos+b*site.sin)/site.across,(-a*site.sin+b*site.cos)/site.along)
-  }
   function shape(arc:number,z:number,y:number,out:{water:number}){
     out.water=0
     const site=choose(arc,z)
     if(!site)return y
-    const d=distance(site,arc,z)
+    const a=deltaArc(arc,site.arc),b=z-site.axial
+    const x=(a*site.cos+b*site.sin)/site.across
+    const w=(-a*site.sin+b*site.cos)/site.along
+    const d=hypot(x,w)
     if(d>=1.43)return y
-    const rim=site.level-180+650*ramp(.42,.97,d)
+    let rim=site.level-180
+    if(d>.42){
+      // Receding coves, longer shelves and high shoulders replace the
+      // constant-height rim. The water plane and the closed overflow
+      // envelope remain fixed; the central floor is untouched.
+      const u=x/d,v=w/d
+      const flip=(site.shoreStyle&1)?-1:1
+      const lobe=flip*(4*u*u*u-3*u)
+      const inset=(.059+.00047*site.shoreStyle)*(.5+.5*(.65*lobe+.35*2*u*v))
+      const shoulder=(225+2.4*site.shoreStyle)*ramp(.09,.77,.68*(2*v*v-1)+.32*lobe)
+      // Bend the inner shore without moving the outer overflow lip.
+      const cove=(.069+.00026*site.shoreStyle)*(.64*lobe+.36*(1-2*v*v))
+        *ramp(.42,.58,d)*(1-ramp(.73,.98,d))
+      rim+=650*ramp(.42+inset,.97+.33*inset,d+cove)+shoulder*ramp(.66,1.013,d)
+    }
     // The visible basin and the water-mask boundary are inside a
     // complete raised rim, even overlooking an abrupt lower valley.
     const blend=1-ramp(1.12,1.43,d)
     if(d<1.04)out.water=site.level
     return y+(rim-y)*blend
   }
-  return {shape,choose,distance}
+  return {shape,choose}
 }
