@@ -10,6 +10,14 @@ The pause and impact screens show the cylinder world number and offer Copy world
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
+## Optional starting corridors
+
+On the start-preview branch only, add `start=v1` to opt into a different starting route. Try `/?seed=2654435761&start=v1` for inland terrain, `/?seed=387276917&start=v1` for the coast, and `/?seed=1013904226&start=v1` for an inlet. Each route is selected from the same world, not cut into the terrain. Remove `start=v1` for the original inlet starts, including previously shared seed links. Other values for `start`, and `start=v1` on the flat/classic worlds, have no effect.
+
+A valid numeric `seed` (0 through 4294967295) pins the first Launch and its heading. With no valid seed, the deck prepares a fresh world for your first flight. R always takes the new-world path, even with an initial seed link; it can use the already prepared random world on a deck with no seed. After the first flight, R, Restart, Fly again, and Launch after returning to the deck all use a fresh world and keep the chosen start profile. Pause, Resume and camera changes keep the current flight. Copy world link records the current world number and `start=v1` when applicable, so it opens the same starting route, not your current position or settings.
+
+The preview prepares the initial route on a one-shot worker while loading when possible. If workers are disabled with `cylinderWorkers=off`, unavailable, or unable to answer, the same deterministic route is selected on the main thread before the deck opens. Later restarts still choose their route on the main thread and may pause briefly. The selector checks the first ten seconds at cruise, including short steering/pitch taps; keep flying actively after launch. There is no change to water, terrain shapes, flight controls, or the standard cylinder branch.
+
 | Keys | Action |
 | --- | --- |
 | Enter / Esc / R | Fly or resume / pause / restart in a new world |

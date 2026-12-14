@@ -1,26 +1,18 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
-import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
+import { cylinderCameraFloor, cylinderFlight, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
-import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
+import { createCylinderTerrain } from './cylinderTerrain'
 import { start } from './race'
+import { cylinderPilot, type CylinderLaunchSite } from './cylinderLaunchPose'
+import type { PreparedCylinderLaunch } from './cylinderLaunchPrep'
+export { cylinderPilot } from './cylinderLaunchPose'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
-const up=new T.Vector3(0,1,0)
 
-export function cylinderPilot(field:CylinderTerrain){
-  const pilot=start()
-  pilot.x=field.launchArc;pilot.y=field.launchY
-  pilot.yaw=cylinderLaunchYaw
-  pilot.attitude.setFromAxisAngle(up,pilot.yaw)
-  pilot.hullPose.copy(pilot.attitude)
-  pilot.direction.set(0,0,1).applyQuaternion(pilot.attitude)
-  return pilot
-}
-
-export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,lowDetail=false){
+export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,lowDetail=false,prepared?:Pick<PreparedCylinderLaunch,'site'|'select'>){
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
   const clipmap=createCylinderClipmap(),art=createCylinderPaint(clipmap.wall,lowDetail)
@@ -35,7 +27,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     return {ring,rock,water}
   })
   let field=createCylinderTerrain(seed),changed=true,band=0
-  let x=field.launchArc,y=field.launchY,z=0
+  let site:CylinderLaunchSite|undefined=prepared?.site
+  let x=site?.arc??field.launchArc,y=site?.y??field.launchY,z=site?.z??0
   const ground=(sx:number,sz:number)=>cylinderCameraFloor(x,z,sx,sz,field.terrain.surface)
   const floor=(sx:number,sz:number)=>ground(sx,sz)-y
   setGroundHeightSampler(floor)
@@ -55,6 +48,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
       seed=next===seed?(next+1)>>>0:next
     }
     field=createCylinderTerrain(seed)
+    site=prepared?.select(seed,field)
     stream?.restart(seed)
     changed=true
     art.seed(seed)
@@ -104,8 +98,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     renderer.render(scene,view)
     renderer.autoClear=true
   }
-  const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
-  return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
+  const world={terrain,restart,get seed(){return seed},get launchY(){return site?.y??field.launchY},
+    get launchKind(){return site?.kind??'inlet'}}
+  return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field,site),draw,move,crashAt,
     pauseStreaming:()=>stream?.pause(),shadeJet:art.shadeJet,
     floor,stats:()=>({...clipmap.stats(),backdropBytes:art.wallBytes,stream:stream?.stats()}),
     dispose(){

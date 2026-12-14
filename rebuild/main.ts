@@ -16,6 +16,9 @@ const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
+// Bare numeric seed links retain the original runway. Only this
+// explicit version opts into a different, reproducible launch profile.
+const launchVersion=isCylinder&&params.get('start')==='v1'?'v1':undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
@@ -25,10 +28,21 @@ el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
 const pendingCylinder=isCylinder?import('./cylinderWorld'):null
+const launchBoot=launchVersion?new AbortController():null
+function abandonLaunchBoot(event:PageTransitionEvent){
+  // A cached back/forward navigation resumes this same page and world.
+  if(!event.persisted)launchBoot?.abort()
+}
+if(launchBoot)window.addEventListener('pagehide',abandonLaunchBoot)
+const pendingBootLaunch=launchBoot?import('./cylinderLaunchPrep').then(p=>p.prepareCylinderLaunch(
+  requestedWorld,params.get('cylinderWorkers')!=='off',launchBoot.signal
+)).finally(()=>window.removeEventListener('pagehide',abandonLaunchBoot)):null
 void pendingCylinder?.catch(()=>{})
+void pendingBootLaunch?.catch(()=>{})
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
 function launchFailure(title:string,description:string,error:unknown):never{
+  launchBoot?.abort()
   el('loading').dataset.loadError=''
   el('stage').textContent=title
   const help=el('loading-help')
@@ -75,7 +89,10 @@ const fallback=isCylinder?null:await worldChunk(Promise.all([
 const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
+const bootLaunch=pendingBootLaunch?await worldChunk(pendingBootLaunch):undefined
+let preparedFreshFlight=bootLaunch?.fresh??false
+const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(
+  scene,bootLaunch?.seed??requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality,bootLaunch):null
 const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -237,6 +254,7 @@ el('copy-world-link').onclick=async()=>{
   link.search=''
   link.hash=''
   link.searchParams.set('seed',String(world.seed))
+  if(launchVersion)link.searchParams.set('start',launchVersion)
   try{
     if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable')
     await navigator.clipboard.writeText(link.href)
@@ -298,6 +316,8 @@ function showGraphicsNotice(){
   hangarGraphics.hidden=false
   hangarGraphics.textContent='Waiting for 3D graphics. Your paint choices are still selected.'
 }
+const launchNames={inlet:'Inlet start',shore:'Shore start',inland:'Inland start'} as const
+const launchLabel=()=>cylinder&&launchVersion?launchNames[cylinder.world.launchKind]:''
 function showPanel(title:string,detail:string){
   const ready=phase==='ready'
   keys.clear()
@@ -315,7 +335,8 @@ function showPanel(title:string,detail:string){
   linkBox.value=''
   el('title').textContent=title
   el('tag').textContent=place+'  /  Free flight'
-  el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
+  const route=launchLabel()
+  el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${route?route+' · ':''}${detail}`:detail
   playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
   if(graphicsLost){
     showGraphicsNotice()
@@ -327,6 +348,7 @@ function fly(resume=false,fromLaunch=false){
   // A second R/Enter before the new view appears belongs to the
   // same handoff, not to a second world.
   if(graphicsLost||pendingHandoff===phase)return
+  const reusePreparedFlight=preparedFreshFlight&&phase==='ready'
   burst.clear()
   keys.clear()
   phase='flying'
@@ -336,7 +358,8 @@ function fly(resume=false,fromLaunch=false){
       // A seed link is drawn in the menu already. Keep its prepared
       // terrain, but start the flight and cameras like any other launch.
       if(world.seed!==requestedWorld)cylinder.world.restart(requestedWorld)
-    }else world.restart()
+    }else if(!reusePreparedFlight)world.restart()
+    preparedFreshFlight=false
     requestedWorld=undefined
     p=launch()
     daylight?.reset(world.seed)
@@ -353,7 +376,7 @@ function fly(resume=false,fromLaunch=false){
   last=performance.now()
   queueFrame()
 }
-const worldReadout=()=>cylinder?`   ·   World ${world.seed}`:''
+const worldReadout=()=>cylinder?`   ·   ${launchVersion?launchLabel()+'   ·   ':''}World ${world.seed}`:''
 function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'+worldReadout()}
 function pauseTerrainWork(){
   // A stopped render loop won't reach move() to clear the queue itself.
