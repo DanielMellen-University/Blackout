@@ -3,14 +3,17 @@ import type { CylinderGrid } from './cylinderClipmap'
 import { cylinderRadius } from './cylinderCoordinates'
 
 // Regular rings and the complete wall are already in ascending axial
-// order, even after the land and water split. Both triangles of a cell
-// start on its lower row. Look up a row without scanning the mesh or
-// allocating another index buffer for every possible view.
-function firstAt(values:ArrayLike<number>,count:number,vertex:number){
+// order, even after the land and water split. Subdivided triangles can
+// start partway through a row; all their minimum Zs remain in their
+// parent's integer row. No rebuilt indices for each possible view.
+function firstAt(geometry:BufferGeometry,count:number,row:number){
+  const values=geometry.getIndex()!.array,positions=geometry.getAttribute('position')
   let lo=0,hi=count/3
   while(lo<hi){
     const mid=(lo+hi)>>>1
-    if(values[3*mid]!<vertex)lo=mid+1
+    const k=3*mid
+    const min=Math.min(positions.getZ(values[k]!),positions.getZ(values[k+1]!),positions.getZ(values[k+2]!))
+    if(min<row)lo=mid+1
     else hi=mid
   }
   return lo*3
@@ -23,8 +26,8 @@ function range(geometry:BufferGeometry){
       const index=geometry.getIndex()!
       count=geometry.drawRange.count
       const n=Math.min(index.count,count)
-      const start=first>0?firstAt(index.array,n,first):0
-      const stop=end<=first?start:firstAt(index.array,n,end)
+      const start=firstAt(geometry,n,first)
+      const stop=end<=first?start:firstAt(geometry,n,end)
       geometry.setDrawRange(start,stop-start)
     },
     restore(){geometry.setDrawRange(0,count)}
@@ -61,8 +64,8 @@ export function createCylinderWindow(grid:CylinderGrid){
       else if(z<0)high=Math.min(high,-gap/z)
       else if(gap<0){high=low;break}
     }
-    const first=low<high?Math.max(0,half+Math.floor((low-offset.y)/spacing))*columns:0
-    const end=low<high?Math.min(2*half,half+Math.ceil((high-offset.y)/spacing))*columns:0
+    const first=low<high?Math.max(-half,Math.floor((low-offset.y)/spacing)):0
+    const end=low<high?Math.min(half,Math.ceil((high-offset.y)/spacing)):0
     land.select(first,end)
     sea?.select(first,end)
   }

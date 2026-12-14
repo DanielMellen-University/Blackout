@@ -4,6 +4,7 @@ import { createCylinderClipmap, type CylinderGrid } from '../rebuild/cylinderCli
 import { circumference, cylinderRadius } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 import { createCylinderWindow } from '../rebuild/cylinderWindow'
+import { createCylinderBanks } from '../rebuild/cylinderBanks'
 
 // Independent of the interval calculation: project every vertex at both
 // ends of its LOD blend. If all three vertices lie beyond one side plane
@@ -43,9 +44,11 @@ function verify(geometry:BufferGeometry,available:number,masks:Uint8Array){
 
 it('clips only off-screen rows on both shores and preserves all buffers on a turn',()=>{
   const map=createCylinderClipmap(),field=createCylinderTerrain(2450242805)
-  const grids=[...map.rings,map.wall],windows=grids.map(createCylinderWindow)
+  const banks=createCylinderBanks(map.wall)
+  const grids=[...map.rings,map.wall,banks.grid],windows=grids.map(createCylinderWindow)
   for(const [u,z,h] of [[circumference-.02,-.31,810],[.05,48000010,27000]] as const){
     map.move(field,u,z,false)
+    banks.update(field,u,z,false)
     const camera=new PerspectiveCamera(56,16/9,170,3140000)
     camera.position.set(3,5,-13)
     for(const [dx,dy,dz,roll] of [[.39,0,1,0],[.2,.1,-1,1],[-.3,1,.3,.4],[1,.25,-.4,2]] as const){
@@ -72,5 +75,6 @@ it('clips only off-screen rows on both shores and preserves all buffers on a tur
       expect(removed).toBeGreaterThan(8000)
     }
   }
+  banks.dispose()
   map.dispose()
 })

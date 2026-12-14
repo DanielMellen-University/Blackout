@@ -7,6 +7,7 @@ import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
 import { createCylinderWindow } from './cylinderWindow'
+import { createCylinderBanks } from './cylinderBanks'
 import { start } from './race'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
@@ -27,6 +28,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   scene.add(scenery)
   const clipmap=createCylinderClipmap(),art=createCylinderPaint(clipmap.wall,lowDetail)
   const axial=createCylinderAxial(clipmap.wall)
+  const banks=createCylinderBanks(clipmap.wall)
   const frustum=new T.Frustum(),clip=new T.Matrix4(),bounds=new T.Box3()
   const axialMeshes=axial.map(band=>{
     const rock=art.surface(band.grid,false,true),water=art.surface(band.grid,true,true)
@@ -37,8 +39,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   stream?.restart(seed)
   const farLens=new T.PerspectiveCamera()
   backdrop.add(art.sky)
-  const pairs=[...clipmap.rings,clipmap.wall].map(ring=>{
-    const far=ring===clipmap.wall
+  const pairs=[...clipmap.rings,banks.grid].map(ring=>{
+    const far=ring===banks.grid
     const rock=art.surface(ring,false,far),water=art.surface(ring,true,far)
     ;(far?backdrop:scenery).add(rock,water)
     return {ring,rock,water,rows:createCylinderWindow(ring)}
@@ -85,6 +87,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz,cylinderBands[prepare>=0?prepare:band])
     else stream?.pause()
     clipmap.move(field,x,z,changed,stream??undefined,band,prepare)
+    banks.update(field,x,z,changed)
     for(const sector of axial)sector.update(field,x,z,changed)
     art.refreshWall()
     changed=false
@@ -135,6 +138,12 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function stats(){
     const state=clipmap.stats(),details=axial.map(band=>band.stats())
+    const coast=banks.stats()
+    state.vertices+=coast.vertices
+    state.sampled+=coast.changed
+    state.bytes+=coast.bytes
+    state.indices+=coast.indices
+    state.farTriangles=coast.triangles
     for(const [i,info] of details.entries()){
       state.vertices+=info.vertices
       state.sampled+=info.changed
@@ -156,6 +165,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
       for(const {rock,water} of axialMeshes){rock.material.dispose();water.material.dispose()}
       for(const sector of axial)sector.dispose()
       backdrop.clear()
+      banks.dispose()
       clipmap.dispose()
       art.dispose()
     }}

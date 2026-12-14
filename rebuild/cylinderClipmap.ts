@@ -34,6 +34,7 @@ interface Grid {
   spacing:number
   indexBytes:number
   relief?:{min:number,max:number}
+  topology?:Uint16Array
   update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,fill?:boolean):number
 }
 
@@ -151,7 +152,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     if(waterCount){wallIndices.water.addUpdateRange(0,waterCount);wallIndices.water.needsUpdate=true}
     if(far){dry=landCount>0;wet=waterCount>0}
   }
-  return {geometry,waterGeometry,offset,spacing,relief,
+  return {geometry,waterGeometry,offset,spacing,relief,topology:far?meshes[0]!.array as Uint16Array:undefined,
     get indexBytes(){return normalIndexBytes+(filled?.array.byteLength??0)},
     update(field,u,z,reset,stream,fill){
     reset ||= source!==field
