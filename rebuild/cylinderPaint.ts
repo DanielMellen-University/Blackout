@@ -146,15 +146,22 @@ export function createCylinderPaint(){
           vec3 soil=mix(vec3(.33,.49,.304),vec3(.66,.48,.269),warm);
           soil=mix(soil,mix(vec3(.16,.36,.28),vec3(.76,.68,.32),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
           vec3 stone=mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm);
-          float layers=.5+.5*sin(elevation*.029+12.*coarse+5.*mottle);
-          stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.46);
-          float cliffs=smoothstep(.09,.43,slope+.085*mottle);
+          // Project weathered stone into the face as well as along the
+          // floor. A vertical bluff should not stretch the grass grain.
+          float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
+          float cliffZ=fleck(vec2(mark.x*480.,elevation/261.))+.34*fleck(vec2(mark.x*3240.,elevation/91.));
+          float exposure=abs(dot(face,along));
+          float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
+          float layers=.5+.5*sin(elevation*.027+9.*coarse+5.*veins);
+          stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
+          stone*=1.+veins*.38+.12*mottle;
+          float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
           vec3 color=mix(soil,stone,cliffs);
           float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
           color=mix(color,vec3(.83,.70,.46)+vec3(.22,.16,.076)*mottle,sand);
           float lee=clamp(dot(face,normalize(vec3(.63,.02,.77))),-.65,.65);
           float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee;
-          float snow=smoothstep(-330.,520.,elevation-snowline)*(1.-smoothstep(.21,.57,slope+.145*mottle));
+          float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
           color=mix(color,mix(vec3(.70,.79,.85),vec3(.94,.92,.87),.38+.38*coarse),snow);
           float shines=dot(face,sun());
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);

@@ -222,3 +222,19 @@ it('keeps exact speed, attitude, and impact results when the fast clearance path
     }
   }
 })
+
+it('widens the wet basin or keeps the arid valley narrow without erasing the coast',()=>{
+  const samples=(seed:number)=>{
+    const f=createCylinderTerrain(seed)
+    let water=0
+    const dx=Math.sin(cylinderLaunchYaw),dz=Math.cos(cylinderLaunchYaw)
+    for(let along=3000;along<=11000;along+=200)for(let across=-5200;across<=5200;across+=150){
+      const x=f.launchArc+dx*along+dz*across,z=dz*along-dx*across
+      if(f.terrain.isWater(x,z))water++
+    }
+    return water
+  }
+  expect(samples(73)).toBeGreaterThan(800)
+  expect(samples(43819)).toBeGreaterThan(130)
+  expect(samples(73)).toBeGreaterThan(samples(43819)*2)
+})

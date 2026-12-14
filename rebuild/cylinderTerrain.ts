@@ -30,6 +30,8 @@ export function createCylinderTerrain(seed:number){
   const breadth=.86+.41*((valleyStyle>>>8)&255)/255
   const warmth=((valleyStyle>>>16)&255)/255
   const valleyTone=.24+.50*warmth
+  const gulf=1-ramp(.25,.72,warmth)
+  const dryBasin=ramp(.43,.80,warmth)
   const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
   function raw(u:number,z:number){
     const bend=n(u,z,17,29500,1),sway=n(u,z,31,27100,2)
@@ -47,11 +49,15 @@ export function createCylinderTerrain(seed:number){
       const across=s*headingZ-z*headingX
       const t=phase*.91
       const channel=side*(1370+breadth*(1920*(sin(ahead/9980+t)-sin(t))+490*sin(ahead/2720)))
-      const shore=abs(across-channel)-breadth*(690+280*sin(ahead/6260+phase))
+      const bay=gulf*(ramp(1100,8800,ahead)-ramp(13400,24900,ahead))*
+        (2750+1750*ramp(-.12,.48,coast))
+      const narrows=dryBasin*(ramp(150,4400,ahead)-ramp(11100,19300,ahead))
+      const shelfWidth=breadth*(690+280*sin(ahead/6260+phase))
+      const shore=abs(across-channel-side*.56*bay)-shelfWidth-bay+narrows*.39*shelfWidth
       const flood=24+21*ramp(-.10,.06,coast)
-      const apron=shore>0?ramp(0,1600,shore)*(100+plains*.27)+flood*ramp(0,390,shore):
+      const apron=shore>0?ramp(0,1600,shore)*(100+plains*.27+dryBasin*66)+flood*ramp(0,390,shore):
           -85*ramp(0,940,-shore)
-      const shoulder=max(0,abs(across-channel)-(2400+850*sin(ahead/13600+t)))
+      const shoulder=max(0,abs(across-channel-side*.4*bay)-(2400+850*sin(ahead/13600+t)+.78*bay))
       const asym=side*(across-channel)<0?.76+warmth*.20:1.15
       const serration=n(U,V,52,16400,32)+.29*n(U,V,109,8350,33)
       const ridgeline=.62+.38*ramp(-.58,.63,serration+.35*sin(ahead/10900))
@@ -61,13 +67,17 @@ export function createCylinderTerrain(seed:number){
       const ledges=ramp(-.37,.095,crag)*(.47+.53*ramp(-.14,.26,fold))
       const fissure=ramp(.018,.22,abs(fold-.16*serration))
       const spur=foot*(570+1020*ramp(-.39,.49,serration))*ledges*(.31+.69*fissure)
-      const ledge=ramp(2200,10800,shoulder)
+      const ledge=ramp(1800,11300,shoulder)
       const high=ramp(3800,19800,shoulder)
+      const seam=shoulder+870*serration+440*fold
+      const bands=1380*ramp(950,2440,seam)+1820*ramp(4140,5810,seam)+2360*ramp(8500,11100,seam)
+      const rising=1620*ledge+7550*high
+      const bankHeight=rising+(bands+820*high-rising)*dryBasin
       const back=1-ramp(14300,34100,shoulder)
       // Allow the inlet to wander inside its broad coastal plain.
       // Shoulders rise out of both banks, not across the low valley floor.
       const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
-      profile=apron+bank*(asym*max(0,back)*ridgeline*(1620*ledge+7550*high+spur)
+      profile=apron+bank*(asym*max(0,back)*ridgeline*(bankHeight+spur)
         +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
       mix=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
     }
