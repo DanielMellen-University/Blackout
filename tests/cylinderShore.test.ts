@@ -58,12 +58,11 @@ it('keeps the 37 m inlet detail band on the same shoreline as the close mesh',()
 
 it('keeps open-world coasts aligned with sea level beyond the launch province',()=>{
   const sections=[
-    // Actual low passes past both shores of the bay in World 616.
-    {seed:616,x:57115.19,z:-15912.61,du:.707,dz:.707},
-    {seed:616,x:57875.95,z:-16163.15,du:0,dz:1},
-    // A dry coast and a route close to the edge of the launch province.
-    {seed:43819,x:2515.57,z:50405.54,du:0,dz:1},
-    {seed:1337,x:37996.31,z:24292.76,du:.707,dz:-.707}
+    // Four seeded sea banks at different headings on the smaller shell.
+    {seed:616,x:-125000,z:52871.06994,du:-.15210738,dz:-.98836397},
+    {seed:616,x:-105500,z:48104.99214,du:-.70177871,dz:-.712395},
+    {seed:43819,x:-101600,z:42809.54071,du:-.66986012,dz:.74248732},
+    {seed:1337,x:-105500,z:37931.5003,du:-.54360574,dz:-.8393407}
   ]
   for(const {seed,x,z,du,dz} of sections){
     const f=createCylinderTerrain(seed)

@@ -70,7 +70,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   expect(bed.array).toEqual(original)
   // Keep only one raw sliding window alongside the render attributes.
   expect(grid.stats().bytes).toBeLessThan(1830000)
-  expect(grid.stats().indices).toBe(825600+2*67200*2+4*(48*48*6)*2*2)
+  expect(grid.stats().indices).toBe(691200+31872*2*3+4*(48*48*6)*2*2)
   expect(grid.rings.filter(r=>r.waterGeometry).map(r=>r.spacing/cylinderStep)).toEqual([32,64,128,256])
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
@@ -217,7 +217,7 @@ it('keeps the wall water outside the near-ripple and foam range at every flight 
   }
   // The 5 km altitude steps and sub-kilometre camera boom still leave
   // a wide margin over the 22 km end of the close-water effects.
-  expect(Math.sqrt(closest)).toBeGreaterThan(42000)
+  expect(Math.sqrt(closest)).toBeGreaterThan(27000)
   map.dispose()
 })
 it('keeps the two copies of the far overhead seam identically shaded across seeds and rebases',()=>{

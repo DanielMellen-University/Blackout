@@ -1,12 +1,17 @@
 import type { Vector3 } from 'three'
 import type { FlightSpace } from './race'
 
-export const cylinderRadius=96000
+export const cylinderRadius=48000
 export const circumference=2*Math.PI*cylinderRadius
-// All visual rings and the contact sampler use this same angular lattice.
-export const cylinderColumns=65536
+// Keep the 9.2 m wall grid: half the radius and half the angular columns.
+export const cylinderColumns=32768
 export const cylinderStep=circumference/cylinderColumns
-export const cylinderCeiling=cylinderRadius-25000
+// Keep the aircraft at least 10 km from the central axis.
+export const cylinderCeiling=cylinderRadius-10000
+// The near rings preserve their physical width. The distant shell keeps
+// seeing along the open axis as well as around the smaller circumference.
+export const cylinderNearRange=128000
+export const cylinderFarRange=280000
 export const cylinderLaunchYaw=.96
 export const cylinderStartArc=-350
 

@@ -25,6 +25,9 @@ function gradient(d:number,a:number,b:number){
   const x=(d&1)?-a:a, y=(d&2)?-b:b
   return d&4?(x+y)*.7071067811865476:d&8?x:y
 }
+// Periods are authored at the original circumference. Preserve widths
+// in metres after reducing the shell instead of squeezing every range.
+const bandsAround=(period:number)=>Math.max(1,Math.round(period*.5))
 function eased(t:number){return t*t*t*(t*(6*t-15)+10)}
 function blendGradients(a:number,b:number,p:number,q:number,r:number,s:number){
   const x=eased(a),y=eased(b)
@@ -35,6 +38,7 @@ function blendGradients(a:number,b:number,p:number,q:number,r:number,s:number){
 // A gradient lattice on the unrolled surface: the first and last
 // sectors share gradients, not merely colours or matching endpoints.
 export function wrappedNoise(arc:number,z:number,period:number,axialSpan:number,seed:number){
+  period=bandsAround(period)
   const u=wrapArc(arc)*period/circumference,v=z/axialSpan
   const i=floor(u),j=floor(v),a=u-i,b=v-j
   const next=i+1===period?0:i+1
@@ -59,6 +63,7 @@ export function createCylinderTerrain(seed:number){
   const rightX=new Int32Array(bands),directions=new Uint8Array(4*bands)
   function n(arc:number,z:number,period:number,span:number,k:number){
     if(k<0||k>=bands)return wrappedNoise(arc,z,period,span,seed+k)
+    period=bandsAround(period)
     const u=wrapArc(arc)*period/circumference,v=z/span
     const i=floor(u),j=floor(v),next=i+1===period?0:i+1,at=4*k
     if(cellX[k]!==i||cellZ[k]!==j||rightX[k]!==next){

@@ -39,7 +39,7 @@ try{
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight,cylinderCeiling}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {cylinderFlight,cylinderCeiling,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   const terrainBand=descent?(await reference.ssrLoadModule('/rebuild/cylinderClipmap.ts')).cylinderRenderBand:null
   await mkdir(output,{recursive:true})
@@ -203,7 +203,8 @@ try{
       }
     }else if(ceiling||descent){
       let peak=p.y
-      for(let i=0;i<752;i++){
+      const highLegEnd=635
+      for(let i=0;i<highLegEnd;i++){
         if(i===3)await swap('Shift','ShiftLeft',true)
         if(i===4||i===26)await swap('w','KeyW',i===4)
         if(i===560||i===594)await swap('s','KeyS',i===560)
@@ -211,8 +212,8 @@ try{
         state=await tick(80)
         verify()
         peak=Math.max(p.y,peak)
-        if(ceiling&&i===210)await capture('Climb above 32 km')
-        if(ceiling&&i===343)await capture('Climb above 63 km')
+        if(ceiling&&i===150)await capture('Climb through the highlands')
+        if(ceiling&&i===250)await capture('Climb above 36 km')
         if(ceiling&&i===520){
           await capture('Near ceiling / chase')
           for(const view of ['orbit','cockpit','chase']){
@@ -223,8 +224,8 @@ try{
           }
         }
       }
-      assert(peak>69000&&peak<=cylinderCeiling&&p.y>=40000&&p.y<42000)
-      if(ceiling)await capture('Recovered to 41 km')
+      assert(peak>cylinderCeiling-1000&&peak<=cylinderCeiling&&p.y>=27000&&p.y<31000)
+      if(ceiling)await capture('Recovered to '+Math.round(p.y/1000)+' km above shell')
       else{
         await capture('Descending from the ceiling')
         const gates=[
@@ -234,7 +235,7 @@ try{
         ]
         const clearances=[]
         let band=terrainBand(state.agl,0),gate=0,flare=-1,level=-1,low=Infinity
-        for(let i=752;i<1080;i++){
+        for(let i=highLegEnd;i<1080;i++){
           advance(p,controls,.08,field.terrain,cylinderFlight)
           state=await tick(80)
           verify()
@@ -294,7 +295,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · ${cylinderRadius/1000} km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')

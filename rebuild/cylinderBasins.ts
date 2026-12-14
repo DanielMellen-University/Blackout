@@ -1,7 +1,9 @@
 import { circumference, cylinderStartArc, deltaArc, wrapArc } from './cylinderCoordinates'
 import { hash, ramp } from './terrainNoise'
 
-const cells=16
+// Keep the old cell width in metres so every closed rim fits inside
+// its home cell even at the largest rotated lake size.
+const cells=8
 const acrossSpan=circumference/cells
 const axialSpan=34000
 const {abs,cos,floor,hypot,sin}=Math

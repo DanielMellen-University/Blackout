@@ -32,13 +32,16 @@ it('accepts only unsigned decimal world codes, including zero',()=>{
 it('uses the real radius and left-handed convention of the stock chase frame',()=>{
   const p=new Vector3()
   projectCylinder(p,35000,0,432,0,92)
-  expect(p.y).toBeCloseTo(6309.37,-2)
+  expect(cylinderRadius).toBe(48000)
+  expect(circumference).toBeCloseTo(Math.PI*96000,7)
+  expect(cylinderStep).toBeCloseTo(9.2039,3)
+  expect(p.y).toBeCloseTo(cylinderRadius*(1-Math.cos(35000/cylinderRadius)),7)
   expect(p.z).toBe(340)
-  expect(p.x).toBeGreaterThan(33000)
+  expect(p.x).toBeCloseTo(cylinderRadius*Math.sin(35000/cylinderRadius),7)
   expect(Math.hypot(p.x,cylinderRadius-p.y)).toBeCloseTo(cylinderRadius,8)
   projectCylinder(p,5,384,-9,circumference-10,3)
   expect(p.x).toBeCloseTo(15*(1-384/cylinderRadius),3)
-  expect(p.y).toBeCloseTo(384.001,3)
+  expect(p.y).toBeCloseTo(384+(cylinderRadius-384)*(1-Math.cos(15/cylinderRadius)),5)
   expect(p.z).toBe(-12)
 })
 
@@ -61,7 +64,7 @@ it('wraps the noise and the surface cleanly, including negative and very distant
 
 it('queries the same rendered triangles at the seam, over slopes and far from launch',()=>{
   const {height,vertex}=createCylinderTerrain(73),point=new Vector3()
-  const ray=new Raycaster(new Vector3(0,23000,0),new Vector3(0,-1,0))
+  const ray=new Raycaster(new Vector3(0,cylinderRadius,0),new Vector3(0,-1,0))
   const mesh=new Mesh(new BufferGeometry(),new MeshBasicMaterial({side:DoubleSide}))
   mesh.geometry.setIndex([0,1,2, 1,3,2])
   for(const [u,z] of [[-.008,30.4],[.008,30.4],[-125.863,699.474],
@@ -201,7 +204,7 @@ it('clears only hulls proved above both rendered ground and water',()=>{
     for(let i=-18;i<=18;i++)for(let j=-21;j<=21;j++){
       const u=f.launchArc+1723.8*i,z=3115.4*j
       const h=t.surface(u,z)
-      for(const y of [h-.03,h+r,h+9,h+83,h+660,51000]){
+      for(const y of [h-.03,h+r,h+9,h+83,h+660,cylinderCeiling-1]){
         const clear=t.clearsHull!(u,y,z,r)
         if(y<=h+r&&clear)throw Error("Ignored contact under the jet")
         if(!clear)continue
@@ -364,9 +367,9 @@ it('opens an oblique pass in very dry country without lifting the low launch cor
 })
 
 it('gives highland lakes coves and uneven rims without moving their water plane',()=>{
-  const field=createCylinderTerrain(73),lake=field.basinAt(577547.4955072416,18112.051006731497)
+  const field=createCylinderTerrain(73),lake=field.basinAt(24282.663216570516,-91164)
   if(!lake)throw Error('missing highland lake')
-  expect(lake.level).toBe(1780)
+  expect(lake.level).toBe(3310)
   const crossings:number[]=[],rims:number[]=[]
   for(let i=0;i<24;i++){
     const u=lake.across*Math.cos(i*Math.PI/12),v=lake.along*Math.sin(i*Math.PI/12)
@@ -391,7 +394,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   const {p,f}=plane(73)
   let low=Infinity,high=-Infinity
   for(let u=-2400;u<=2400;u+=1200)for(let v=-2200;v<=2200;v+=1100){
-    const x=12518+u,z=-313900+v,level=f.height(x,z)
+    const x=286000+u,z=198800+v,level=f.height(x,z)
     expect(f.terrain.isWater(x,z)).toBe(false)
     low=Math.min(low,level)
     high=Math.max(high,level)
@@ -400,9 +403,9 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   expect(high-low).toBeLessThan(1550)
   expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(235,6)
 
-  p.x=12518.02072642023
-  p.y=6335.137758613419
-  p.z=-310098.87045470934
+  p.x=286000
+  p.y=8500
+  p.z=202300
   const yaw=3.14,keys=new Set<string>()
   p.attitude.setFromAxisAngle(up,yaw)
   p.hullPose.copy(p.attitude)

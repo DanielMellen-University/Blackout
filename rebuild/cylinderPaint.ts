@@ -388,7 +388,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float facet=mix(.31,.055,smoothstep(1150.,11000.,dist));
           face=normalize(mix(normal,face,facet));
           float slope=1.-dot(face,up);
-          // The chart is 603 km around but Z repeats in 1,024 m
+          // The chart spans the full circumference but Z repeats in 1,024 m
           // units. Use equal physical wavelengths, and integer repeats
           // within each 65,536 m Z rebase. This avoids stretched bands.
           float coarse=fleck(mark*vec2(21.,.03125));

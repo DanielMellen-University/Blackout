@@ -6,7 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
+import { cylinderNearRange, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
@@ -61,7 +61,7 @@ views.attachToScene(scene)
 const v2=!isCylinder&&choice!=='classic'
 // The horizontal clipmap footprint is unchanged, but the vertical
 // separation of a summit and a valley can exceed the old 85 km plane.
-views.camera.far=isCylinder ? 128000 : v2 ? 260000 : 85000
+views.camera.far=isCylinder ? cylinderNearRange : v2 ? 260000 : 85000
 views.camera.updateProjectionMatrix()
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null

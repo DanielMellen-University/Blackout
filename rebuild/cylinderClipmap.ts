@@ -55,11 +55,18 @@ export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,
     let high=Math.max(ah,bh,ch),low=Math.min(ah,bh,ch)
     if(parent){
       const ap=parent[4*a]!-parent[4*a+2]!,bp=parent[4*b]!-parent[4*b+2]!,cp=parent[4*c]!-parent[4*c+2]!
-      // The broad local rings have parent radii of at least 66 km.
-      // Their bounded chord offsets contribute under
-      // two metres of sag error to the difference.
-      high=Math.max(high,Math.max(ap,bp,cp)+2)
-      low=Math.min(low,Math.min(ap,bp,cp)-2)
+      // On a smaller shell with tall ridges, the parent chord's
+      // sideways component matters at the shore. Use the same radial
+      // length tested by the material before culling either surface.
+      const parentDelta=(i:number,radial:number)=>{
+        const k=4*i,t=parent[k+1]!,w=parent[k+3]!
+        if(t===0&&w===0)return radial
+        const rock=cylinderRadius-parent[k]!,sea=cylinderRadius-parent[k+2]!
+        return Math.sqrt(sea*sea+w*w)-Math.sqrt(rock*rock+t*t)
+      }
+      const am=parentDelta(a,ap),bm=parentDelta(b,bp),cm=parentDelta(c,cp)
+      high=Math.max(high,am,bm,cm)
+      low=Math.min(low,am,bm,cm)
     }
     // Multisample coverage can shade an edge pixel whose center is just
     // outside the triangle. Keep a small clearance proportional to the
@@ -213,7 +220,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
         // Parent mesh uses the B–C diagonal too. Store each parent
         // chord in the tangent of this vertex, independent of origin.
         // Heights relative to the nominal shell keep sub-millimetre
-        // buffer precision at the coast instead of rounding a 96 km radius.
+        // buffer precision at the coast instead of rounding the whole shell radius.
         let cr=h,ct=0,wr=water,wt=0
         const oddX=i&1,oddZ=j&1
         if((oddX||oddZ)&&Math.max(Math.abs(i-width),Math.abs(j-length))>=floor(cylinderBlendStart)-2){

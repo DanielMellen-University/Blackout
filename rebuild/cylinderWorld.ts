@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
-import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
+import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
@@ -94,7 +94,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     // reduce the lens and runway precision of the near flight scene.
     farLens.copy(view,false)
     farLens.near=170
-    farLens.far=360000
+    farLens.far=cylinderFarRange
     farLens.updateProjectionMatrix()
     art.sky.position.copy(view.position)
     renderer.autoClear=false
