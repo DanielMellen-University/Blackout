@@ -1,0 +1,151 @@
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, DoubleSide, Quaternion, Raycaster, Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import {
+  circumference, cylinderCameraFloor, cylinderCeiling, cylinderColumns, cylinderFlight,
+  cylinderLaunchYaw, cylinderRadius, cylinderStep, deltaArc, projectCylinder, wrapArc
+} from '../rebuild/cylinderCoordinates'
+import { createCylinderTerrain, wrappedNoise } from '../rebuild/cylinderTerrain'
+import { advance, start } from '../rebuild/race'
+import { createTerrainQuery } from '../rebuild/terrainQuery'
+
+const up=new Vector3(0,1,0)
+const seeds=[0,73,987654,3721,0xffffffff]
+const forward=new Vector3(0,0,1)
+function plane(seed:number){
+  const p=start(),f=createCylinderTerrain(seed)
+  p.x=f.launchArc
+  p.y=f.launchY
+  p.attitude.setFromAxisAngle(up,cylinderLaunchYaw)
+  p.direction.copy(forward).applyQuaternion(p.attitude)
+  return {p,f}
+}
+
+it('uses the real radius and left-handed convention of the stock chase frame',()=>{
+  const p=new Vector3()
+  projectCylinder(p,35000,0,432,0,92)
+  expect(p.y).toBeCloseTo(6309.37,-2)
+  expect(p.z).toBe(340)
+  expect(p.x).toBeGreaterThan(33000)
+  expect(Math.hypot(p.x,cylinderRadius-p.y)).toBeCloseTo(cylinderRadius,8)
+  projectCylinder(p,5,384,-9,circumference-10,3)
+  expect(p.x).toBeCloseTo(15*(1-384/cylinderRadius),3)
+  expect(p.y).toBeCloseTo(384.001,3)
+  expect(p.z).toBe(-12)
+})
+
+it('wraps the noise and the surface cleanly, including negative and very distant axial rows',()=>{
+  for(const seed of seeds){
+    const f=createCylinderTerrain(seed),copy=createCylinderTerrain(seed)
+    expect(f.vertex(0,7)).toBe(f.vertex(cylinderColumns,7))
+    expect(f.vertex(-1,7)).toBe(f.vertex(cylinderColumns-1,7))
+    for(const z of [-93215831,0,628,77527839]){
+      for(const u of [-30001,-6000,-.1,0,.1,428,12415]){
+        expect(wrappedNoise(u,z,46,36000,seed)).toBeCloseTo(wrappedNoise(u+circumference,z,46,36000,seed),10)
+        expect(f.height(u,z)).toBeCloseTo(copy.height(u+circumference,z),7)
+      }
+      const e=.01
+      expect(Math.abs((f.raw(-e,z)-f.raw(0,z))+(f.raw(e,z)-f.raw(0,z)))).toBeLessThan(.001)
+    }
+  }
+  expect(createCylinderTerrain(0).height(54817,18191)).not.toBe(createCylinderTerrain(73).height(54817,18191))
+})
+
+it('queries the same rendered triangles at the seam, over slopes and far from launch',()=>{
+  const {height,vertex}=createCylinderTerrain(73),point=new Vector3()
+  const ray=new Raycaster(new Vector3(0,23000,0),new Vector3(0,-1,0))
+  const mesh=new Mesh(new BufferGeometry(),new MeshBasicMaterial({side:DoubleSide}))
+  mesh.geometry.setIndex([0,1,2, 1,3,2])
+  for(const [u,z] of [[-.008,30.4],[.008,30.4],[-125.863,699.474],
+    [17984.31,9938.999],[220339,26629],[11653,35039135],[-8273,-41257424]]){
+    const i=Math.floor(wrapArc(u)/cylinderStep),j=Math.floor(z/cylinderStep)
+    const a:number[]=[]
+    for(const [x,y] of [[i,j],[i+1,j],[i,j+1],[i+1,j+1]]){
+      projectCylinder(point,x*cylinderStep,vertex(x,y),y*cylinderStep,u,z)
+      a.push(...point.toArray())
+    }
+    mesh.geometry.setAttribute('position',new Float32BufferAttribute(a,3))
+    mesh.geometry.computeBoundingSphere()
+    const hits=ray.intersectObject(mesh)
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits[0]!.point.y).toBeCloseTo(height(u,z),2)
+    expect(cylinderCameraFloor(u,z,0,0,height)).toBeCloseTo(height(u,z),7)
+  }
+})
+
+it('flies through the wrap without altitude or attitude jumps and reaches a new axial tile',()=>{
+  const passed=new Set()
+  for(const seed of seeds){
+    const {p,f}=plane(seed)
+    let crossed=false
+    const v0=new Quaternion().copy(p.attitude)
+    for(let i=0;i<50;i++){
+      const before=p.x
+      advance(p,new Set(),.08,f.terrain,cylinderFlight)
+      expect(p.state).toBe('flying')
+      if(before>circumference-200&&p.x<200)crossed=true
+      passed.add(f.terrain.isWater(p.x,p.z))
+      expect(p.y).toBe(f.launchY)
+    }
+    expect(crossed).toBe(true)
+    expect(p.attitude.angleTo(v0)).toBeLessThan(1e-6)
+    expect(deltaArc(p.x,f.launchArc)).toBeGreaterThan(3200)
+    expect(p.z).toBeGreaterThan(2200)
+  }
+  expect(passed.has(false)).toBe(true)
+  const coast=createCylinderTerrain(73)
+  const u=coast.launchArc+1320*Math.cos(cylinderLaunchYaw),z=-1320*Math.sin(cylinderLaunchYaw)
+  expect(coast.terrain.isWater(u,z)).toBe(true)
+  expect(coast.terrain.agl(u,235,z)).toBe(235)
+})
+
+it('continues original turn, pitch, roll and stabilization in the transported frame',()=>{
+  const flat=start(),round=start()
+  flat.y=round.y=14000
+  round.x=circumference-7
+  const noGround=createTerrainQuery(()=>-300)
+  for(let i=0;i<102;i++){
+    const keys=new Set(i<6?['KeyQ','KeyW']:i<8?['KeyD']:i>83?['KeyS','ShiftLeft']:[])
+    advance(flat,keys,.05,noGround)
+    advance(round,keys,.05,noGround,cylinderFlight)
+    expect(round.y).toBe(flat.y)
+    expect(round.z).toBe(flat.z)
+    expect(round.speed).toBe(flat.speed)
+    expect(round.attitude.angleTo(flat.attitude)).toBeLessThan(1e-6)
+  }
+  expect(round.levelDelay).toBeLessThan(0)
+})
+
+it('sweeps across a two-metre obstacle at full boost and distinguishes water from rock',()=>{
+  for(const water of [false,true]){
+    const p=start();p.x=circumference-3; p.y=60;p.speed=3000
+    p.attitude.setFromAxisAngle(up,Math.PI/2)
+    p.hullPose.copy(p.attitude)
+    p.direction.set(1,0,0)
+    const obstruction=(u:number)=>u>30&&u<32?110:-200
+    const t=createTerrainQuery(water?()=>-200:obstruction, undefined,water?obstruction:()=>0)
+    advance(p,new Set(['ShiftLeft']),.08,t,cylinderFlight)
+    expect(p.state).toBe('impact')
+    expect(p.impact?.water).toBe(water)
+    expect(p.impact?.point.y).toBe(110)
+    expect(p.impact?.point.x).toBeGreaterThan(30)
+    expect(p.impact?.point.x).toBeLessThan(32)
+  }
+})
+
+it('keeps the radial ceiling outside the singularity and permits pitch down immediately',()=>{
+  const p=start(),g=createTerrainQuery(()=>-100)
+  p.y=cylinderCeiling-400
+  p.attitude.setFromAxisAngle(new Vector3(1,0,0),-1.28)
+  p.direction.copy(forward).applyQuaternion(p.attitude)
+  for(let i=0;i<45;i++)advance(p,new Set(['ShiftLeft']),.08,g,cylinderFlight)
+  expect(p.y).toBeGreaterThan(cylinderCeiling-400)
+  expect(p.y).toBeLessThan(cylinderCeiling)
+  const at=p.y
+  advance(p,new Set(),.4,g,cylinderFlight)
+  expect(p.y).toBeLessThan(cylinderCeiling)
+  expect(Math.hypot(p.x,p.y,p.z)).toBeGreaterThan(0)
+  const fall=start()
+  fall.y=at
+  cylinderFlight.move(fall,1,-21,0)
+  expect(fall.y).toBe(at-21)
+})

@@ -1,0 +1,61 @@
+import type { Vector3 } from 'three'
+import type { FlightSpace } from './race'
+
+export const cylinderRadius=96000
+export const circumference=2*Math.PI*cylinderRadius
+// All visual rings and the contact sampler use this same angular lattice.
+export const cylinderColumns=65536
+export const cylinderStep=circumference/cylinderColumns
+export const cylinderCeiling=cylinderRadius-25000
+export const cylinderLaunchYaw=.96
+export const cylinderStartArc=-350
+
+export function wrapArc(arc:number){
+  if(arc>=0&&arc<circumference)return arc
+  const wrapped=arc%circumference
+  return wrapped<0?wrapped+circumference:wrapped+0
+}
+
+export function deltaArc(arc:number,origin:number){
+  const d=wrapArc(arc-origin)
+  return d>circumference*.5?d-circumference:d
+}
+
+const softCeiling=cylinderCeiling-6200
+export const cylinderFlight:FlightSpace={
+  move(p,x,y,z){
+    if(y>0&&p.y>softCeiling){
+      const t=Math.max(0,Math.min(1,(cylinderCeiling-p.y)/6200))
+      y*=t*t*(3-2*t)
+    }
+    // Fly in the transported local frame, as on the planar world.
+    // A level cruise follows the shell instead of falling into it.
+    p.x=wrapArc(p.x+x*cylinderRadius/(cylinderRadius-p.y-y*.5))
+    p.y=Math.min(cylinderCeiling,p.y+y)
+    p.z+=z
+  },
+  offset(p,offset){
+    // A rigid hull sample is not a chart-space offset. At high altitude
+    // a metre along the wing spans several metres on the wall below.
+    const r=cylinderRadius-p.y-offset.y
+    const x=offset.x
+    offset.y=cylinderRadius-Math.hypot(r,x)
+    offset.x=wrapArc(p.x+cylinderRadius*Math.atan2(x,r))
+    offset.z+=p.z
+  }
+}
+
+/** Convert a chart point to the render frame tangent to the shell at origin. */
+export function projectCylinder(out:Vector3,arc:number,height:number,axial:number,originArc:number,originZ:number){
+  const angle=deltaArc(arc,originArc)/cylinderRadius,r=cylinderRadius-height
+  return out.set(r*Math.sin(angle),cylinderRadius-r*Math.cos(angle),axial-originZ)
+}
+
+/** Radial floor projected onto the short vertical ray used by the camera. */
+export function cylinderCameraFloor(arc:number,axial:number,x:number,z:number,height:(u:number,v:number)=>number){
+  let r=cylinderRadius
+  // Camera probes are centimetres to tens of metres from the tangent
+  // point. Refine the angle using the same terrain query as the aircraft.
+  for(let i=0;i<4;i++)r=cylinderRadius-height(arc+cylinderRadius*Math.asin(x/r),axial+z)
+  return cylinderRadius-Math.sqrt(r*r-x*x)
+}

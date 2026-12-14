@@ -113,17 +113,24 @@ const hull = [
   ])
 ].map(([x,y,z,r])=>({offset:new Vector3(x,y,z), radius:r!}))
 // One allocation-free batch per sweep step, checked in the original hull order.
+export interface FlightSpace {
+  move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
+  offset(p:{x:number,y:number,z:number},point:Vector3):void
+}
+
 const sample = new Vector3()
 const xz = new Float64Array(2*hull.length)
 const bottoms = new Float64Array(hull.length)
 const surfaces = new Float64Array(hull.length)
-function contact(p:ReturnType<typeof start>, terrain:TerrainQuery){
+function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:FlightSpace){
   for (let i=0; i<hull.length; i++) {
     const {offset,radius}=hull[i]!
     sample.copy(offset).applyQuaternion(p.hullPose)
-    xz[2*i]=p.x+sample.x
-    xz[2*i+1]=p.z+sample.z
-    bottoms[i]=p.y+sample.y-radius
+    if(space)space.offset(p,sample)
+    else {sample.x+=p.x;sample.y+=p.y;sample.z+=p.z}
+    xz[2*i]=sample.x
+    xz[2*i+1]=sample.z
+    bottoms[i]=sample.y-radius
   }
   terrain.sampleMany(xz,surfaces)
   for (let i=0; i<hull.length; i++) {
@@ -138,7 +145,7 @@ function contact(p:ReturnType<typeof start>, terrain:TerrainQuery){
   }
 }
 
-export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: TerrainQuery) {
+export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: TerrainQuery, space?:FlightSpace) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
@@ -165,10 +172,9 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
     }
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
-    p.x += vx * dt
-    p.y += vy * dt
-    p.z += vz * dt
+    if(space)space.move(p,vx*dt,vy*dt,vz*dt)
+    else {p.x+=vx*dt;p.y+=vy*dt;p.z+=vz*dt}
     p.time += dt
-    contact(p,terrain)
+    contact(p,terrain,space)
   }
 }
