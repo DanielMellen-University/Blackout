@@ -71,10 +71,9 @@ export const skyShader=`
 
 export const rockShader=`
   // Derivatives of small, eye-relative coordinates keep near facets stable
-  // after long flights. Retain a little of the continuous slope at folds.
-  vec3 face=normalize(cross(dFdx(relative),dFdy(relative)));
-  if(face.y<0.)face=-face;
-  vec3 n=normalize(.84*face+.16*normalize(slope));
+  // after long flights. No extra CPU probes for vertex normals.
+  vec3 n=normalize(cross(dFdx(relative),dFdy(relative)));
+  if(n.y<0.)n=-n;
   float exposure=dot(n,lightDir);
   float tone=.10+.23*smoothstep(-.25,.06,exposure)+.31*smoothstep(.04,.38,exposure)
     +.30*smoothstep(.40,.79,exposure)+.06*max(0.,exposure);

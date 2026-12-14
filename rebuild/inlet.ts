@@ -135,25 +135,26 @@ function topology(dx:number,dz:number,solid=false){
 }
 const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(0,0,true)]
 
-export function level(step:number,seed=73,field=inletField(seed)){
+export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   const geo=new T.BufferGeometry()
-  // Both resolutions move together. Upload one record per vertex and
-  // reconstruct the constant vertical component of each slope in the shader.
-  const vertices=new T.InterleavedBuffer(new Float32Array(width*width*12),12).setUsage(T.DynamicDrawUsage)
+  // A faceted surface shades from the actual triangles. Skip the four
+  // extra height probes and their four resident floats on that path.
+  const stride=faceted ? 8 : 12
+  const vertices=new T.InterleavedBuffer(new Float32Array(width*width*stride),stride).setUsage(T.DynamicDrawUsage)
   const pos=new T.InterleavedBufferAttribute(vertices,3,0)
   const target=new T.InterleavedBufferAttribute(vertices,3,3)
-  const slopes=new T.InterleavedBufferAttribute(vertices,4,6)
-  const zones=new T.InterleavedBufferAttribute(vertices,2,10)
+  const slopes=faceted ? null : new T.InterleavedBufferAttribute(vertices,4,6)
+  const zones=new T.InterleavedBufferAttribute(vertices,2,stride-2)
   geo.setAttribute('zones',zones)
   geo.setAttribute('position',pos)
   geo.setAttribute('coarse',target)
-  geo.setAttribute('slopes',slopes)
+  if(slopes)geo.setAttribute('slopes',slopes)
   // Wrap the sample cache, never the world coordinates. On a two-cell
   // move only the entering strips need fresh height and slope probes.
   const size=width*width
   const xs=new Float64Array(size).fill(NaN),zs=new Float64Array(size)
   const colors=new Uint16Array(size)
-  const heights=new Float32Array(size),normals=new Float32Array(size*2)
+  const heights=new Float32Array(size),normals=faceted ? null : new Float32Array(size*2)
   function slot(x:number,z:number){
     return ((z%width+width)%width)*width+(x%width+width)%width
   }
@@ -175,8 +176,10 @@ export function level(step:number,seed=73,field=inletField(seed)){
         const {dry,high}=field.climate(u,v)
         colors[k]=Math.round(dry*255)+256*Math.round(high*255)
         heights[k]=field.height(u,v)
-        normals[k*2]=field.height(u-8,v)-field.height(u+8,v)
-        normals[k*2+1]=field.height(u,v-8)-field.height(u,v+8)
+        if(normals){
+          normals[k*2]=field.height(u-8,v)-field.height(u+8,v)
+          normals[k*2+1]=field.height(u,v-8)-field.height(u,v+8)
+        }
       }
       // Coarse targets are a subset of these same samples.
       if(heights[k]!<=0)wet=true
@@ -186,7 +189,7 @@ export function level(step:number,seed=73,field=inletField(seed)){
       const pa=a-(a&1),pb=b-(b&1),m=slot(pa,pb)
       zones.setXY(i,colors[k]!,colors[m]!)
       target.setXYZ(i,pa*step,heights[m]!,pb*step)
-      slopes.setXYZW(i,normals[k*2]!,normals[k*2+1]!,normals[m*2]!,normals[m*2+1]!)
+      if(slopes && normals)slopes.setXYZW(i,normals[k*2]!,normals[k*2+1]!,normals[m*2]!,normals[m*2+1]!)
     }
     geo.userData.wet=wet
     geo.userData.dry=dry

@@ -25,7 +25,7 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
 // The previous world remains playable unchanged when terrain=v2 is absent.
 const archipelago=params.get('terrain')==='v2' ? await import('./archipelagoArt') : null
 const world=createFlightWorld(scene,shot?.seed,{
-  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago
+  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago, faceted:!!archipelago
 })
 const daylight=archipelago?.daylight(world.seed)
 const {terrain,updateSites}=world
@@ -68,7 +68,9 @@ const vertexShader = `
 #ifdef GRID
   attribute vec3 coarse;
   attribute vec2 zones;
-  attribute vec4 slopes;
+  #ifndef ARCHIPELAGO
+    attribute vec4 slopes;
+  #endif
   uniform vec2 focus;
   uniform float spacing;
 #endif
@@ -89,7 +91,9 @@ void main(){
       province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
         mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
     #endif
-    slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
+    #ifndef ARCHIPELAGO
+      slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
+    #endif
   #else
     slope=normal;
     world=(modelMatrix*vec4(position,1.)).xyz;

@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { createArchipelago } from '../rebuild/archipelago'
 import { daylight } from '../rebuild/archipelagoArt'
 import { createFlightWorld } from '../rebuild/flightWorld'
+import { level } from '../rebuild/inlet'
 import { advance, start } from '../rebuild/race'
 import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
 
@@ -46,7 +47,7 @@ it('spans open sea, low country and high ridges without exceeding the vertical e
 
 it('restarts on a fresh coast, clears the first 6 km at full speed and samples the actual mesh',()=>{
   const scene=new Scene()
-  const world=createFlightWorld(scene,73,{field:createArchipelago})
+  const world=createFlightWorld(scene,73,{field:createArchipelago,faceted:true})
   const cache=createGroundHeightCache()
   const mesh=new Mesh(world.grids[0]!.geo)
   const ray=new Raycaster()
@@ -89,4 +90,30 @@ it('reuses daylight uniforms on restart and reproduces the original light for a 
   }
   sky.reset(73)
   expect(read()).toEqual(original)
+})
+
+it('streams the same triangles and climate with one height probe instead of five per new sample',()=>{
+  let calls=0
+  const source=createArchipelago(73)
+  const counted={...source,height:(x:number,z:number)=>{calls++;return source.height(x,z)}}
+  const lean=level(10,73,counted,true)
+  const full=level(10,73,source)
+  expect(lean.geo.hasAttribute('slopes')).toBe(false)
+  expect(lean.geo.getAttribute('position').array.byteLength).toBe(65*65*8*4)
+  for(const [x,z] of [[0,0],[-11,12],[1200,1005],[1221,1005],[1221,1005]] as const){
+    calls=0
+    const count=lean.update(x,z)
+    expect(calls).toBe(count)
+    expect(count).toBe(full.update(x,z))
+    expect(lean.geo.index).toBe(full.geo.index)
+    expect(lean.geo.userData).toEqual(full.geo.userData)
+    for(const attr of ['position','coarse','zones']){
+      const a=lean.geo.getAttribute(attr), b=full.geo.getAttribute(attr)
+      for(let i=0;i<a.count;i++){
+        if(a.getX(i)!==b.getX(i)||a.getY(i)!==b.getY(i)||(a.itemSize===3&&a.getZ(i)!==b.getZ(i))){
+          throw new Error(attr+' differs at vertex '+i)
+        }
+      }
+    }
+  }
 })

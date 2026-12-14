@@ -6,14 +6,20 @@ import { createTerrainQuery } from './terrainQuery'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
 
-export function createFlightWorld(scene:Scene, seed=randomSeed(), options:{landmarks?:boolean, field?:typeof inletField}={}){
+interface WorldOptions {
+  landmarks?:boolean
+  field?:typeof inletField
+  faceted?:boolean
+}
+
+export function createFlightWorld(scene:Scene, seed=randomSeed(), options:WorldOptions={}){
   const generate=options.field ?? inletField
   let field=generate(seed)
   let height=createGround(seed,field)
   // Gate construction, not just visibility: hidden roofs must never reach the query.
   const sites=options.landmarks ? landmarks(scene,seed,height) : null
   const terrain=createTerrainQuery((x,z)=>height(x,z),sites?.ground)
-  const grids=steps.map(step=>level(step,seed,field))
+  const grids=steps.map(step=>level(step,seed,field,options.faceted))
   setGroundHeightSampler(terrain.surface)
 
   function restart(next=randomSeed()){
