@@ -22,6 +22,10 @@ try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)=
 
 el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
+// Fetch the selected world while the loading screen paints and WebGL
+// starts. The ordinary loading handler still owns any failure after that.
+const pendingCylinder=isCylinder?import('./cylinderWorld'):null
+void pendingCylinder?.catch(()=>{})
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
 function launchFailure(title:string,description:string,error:unknown):never{
@@ -71,7 +75,7 @@ const fallback=isCylinder?null:await worldChunk(Promise.all([
 const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=isCylinder?(await worldChunk(import('./cylinderWorld'))).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
+const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
 const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
