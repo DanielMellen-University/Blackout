@@ -396,8 +396,20 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           vec3 stone=highStone(mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm),warm,elevation+810.*coarse+540.*mottle);
           // Project weathered stone into the face as well as along the
           // floor. A vertical bluff should not stretch the grass grain.
-          float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
-          float cliffZ=fleck(vec2(mark.x*2272.,elevation/261.))+.34*fleck(vec2(mark.x*6710.,elevation/91.));
+          #ifdef WALL
+            float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
+            float cliffZ=fleck(vec2(mark.x*2272.,elevation/261.))+.34*fleck(vec2(mark.x*6710.,elevation/91.));
+          #else
+            // Oblique large-scale weathering breaks long vertical bands
+            // on steep inland peaks. The finer material remains visible
+            // close up. Integer wrap periods keep both projections fixed.
+            float seam=elevation/1080.;
+            float fold=.68*coarse+.26*mottle;
+            float cliffX=fleck(vec2(mark.y*.390625+.43*seam+fold,seam+.64*fold))
+              +.34*fleck(vec2(mark.y*19.+fold,elevation/87.));
+            float cliffZ=fleck(vec2(mark.x*237.-.34*seam+fold,seam-.39*fold))
+              +.34*fleck(vec2(mark.x*6710.+fold,elevation/91.));
+          #endif
           float exposure=abs(dot(face,along));
           float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
           // Distant and edge-on rock was repeating into tight stripes.
@@ -406,10 +418,14 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float layerDetail=clamp(1.22-.62*fwidth(layerPhase),0.,1.)*clamp(1.26-.000041*dist,.36,1.);
           float layers=.5+.5*layerDetail*sin(layerPhase);
           stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
-          stone*=1.+veins*.38+.12*mottle;
           #ifdef WALL
+            stone*=1.+veins*.38+.12*mottle;
             float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
           #else
+            // Keep crisp weathering beside the jet. From above, broader
+            // folds should be more legible than the repeated fine bands.
+            float closeRock=min(1.,3.5*facet);
+            stone*=1.+veins*(.10+.28*closeRock)+.17*mottle+.24*coarse*(1.-closeRock);
             // A face grows exposed along folds and ledges, not along a hard
             // matching contour on each hill. Green ramps remain climbable.
             float scarp=smoothstep(.09,.48,slope+.12*mottle+.18*veins+.04*coarse);
