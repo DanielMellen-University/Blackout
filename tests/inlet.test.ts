@@ -1,9 +1,11 @@
 import { Mesh, Raycaster, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { fjord, createGround, level, steps } from '../rebuild/inlet'
-import { advance, altitudeAboveSurface, start } from '../rebuild/race'
+import { advance, start } from '../rebuild/race'
+import { createTerrainQuery } from '../rebuild/terrainQuery'
 
 const ground=createGround(73)
+const terrain=createTerrainQuery(ground)
 
 it('covers at least three legacy radii after a full grid shift',()=>{
   expect(steps[steps.length-1]! * 30).toBeGreaterThanOrEqual(3*20480)
@@ -43,21 +45,20 @@ it('reads vertical metres at the jet centre on both sides of a sloping mesh cell
     if(z===5007)expect(hit!.point.y).toBeLessThan(0)
     else expect(hit!.point.y).toBeGreaterThan(0)
     // Check against the actual rendered triangles, independently of the terrain sampler.
-    expect(altitudeAboveSurface(jet,ground)).toBeCloseTo(Math.min(hit!.distance,jet.y),3)
+    expect(terrain.agl(jet.x,jet.y,jet.z)).toBeCloseTo(Math.min(hit!.distance,jet.y),3)
   }
 })
 
 it('counts one metre per world unit without borrowing height from slopes ahead or beside the jet',()=>{
   const jet=start()
-  const slope=(x:number,z:number)=>20+2*x+3*z
-  expect(altitudeAboveSurface(jet,slope)).toBe(118)
+  const slope=createTerrainQuery((x,z)=>20+2*x+3*z)
+  expect(slope.agl(jet.x,jet.y,jet.z)).toBe(118)
   jet.x=5
   jet.z=10
-  expect(altitudeAboveSurface(jet,slope)).toBe(78)
+  expect(slope.agl(jet.x,jet.y,jet.z)).toBe(78)
   jet.y+=1
-  expect(altitudeAboveSurface(jet,slope)).toBe(79)
-  expect(altitudeAboveSurface(jet,()=>-65)).toBe(139)
-  expect(altitudeAboveSurface(jet,()=>150)).toBe(0)
+  expect(slope.agl(jet.x,jet.y,jet.z)).toBe(79)
+  expect(createTerrainQuery(()=>-65).agl(jet.x,jet.y,jet.z)).toBe(139)
 })
 
 it('reuses the grid and samples only entering strips in either direction',()=>{

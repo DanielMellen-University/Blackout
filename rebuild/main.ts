@@ -5,9 +5,10 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, cruise, nitroMax, assistDelay, altitudeAboveSurface } from './race.ts'
+import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
 import { createGround, level, steps } from './inlet'
+import { createTerrainQuery } from './terrainQuery'
 import { rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const place='Random World'
@@ -22,8 +23,10 @@ views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
 const worldSeed=crypto.getRandomValues(new Uint32Array(1))[0]!
-const {ground,update:updateSites}=landmarks(scene,worldSeed,createGround(worldSeed))
-setGroundHeightSampler((x,z) => Math.max(0, ground(x,z)))
+const height=createGround(worldSeed)
+const {ground,update:updateSites}=landmarks(scene,worldSeed,height)
+const terrain=createTerrainQuery(height,ground)
+setGroundHeightSampler(terrain.surface)
 const burst=makeImpact(scene)
 const jet = createRacer()
 const hangar=customize(jet.finish)
@@ -154,7 +157,7 @@ const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks eas
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
 const speedReading=()=>Math.round(p.speed)
-const altitudeReading=()=>Math.round(altitudeAboveSurface(p,ground))
+const altitudeReading=()=>Math.round(Math.max(0,terrain.agl(p.x,p.y,p.z)))
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 
 function showPanel(title:string,detail:string){
@@ -283,7 +286,7 @@ function frame(now:number){
       keys.clear()
       hud.hidden=true
       jet.mesh.visible=false
-      burst.begin(p.impact,p.direction,ground)
+      burst.begin(p.impact,p.direction,terrain.surface)
     }
   }
   pose()

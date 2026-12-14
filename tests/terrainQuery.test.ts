@@ -2,6 +2,7 @@ import { Scene } from 'three'
 import { expect, it } from 'vitest'
 import { createGround } from '../rebuild/inlet'
 import { landmarks, site } from '../rebuild/landmarks'
+import { cameraMinY, setGroundHeightSampler } from '../src/world/ground'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 
 it('matches the existing sampled height exactly on random points across three worlds',()=>{
@@ -53,4 +54,18 @@ it('preserves the current roof override without raising the bare height',()=>{
   const out=new Float64Array(2)
   query.sampleMany(new Float64Array([x,z,x+150,z]),out)
   expect(Array.from(out)).toEqual([roof,height(x+150,z)])
+})
+
+it('gives the camera floor and instrument the same surface, including on a shore',()=>{
+  const query=createTerrainQuery((x,z)=>x+z)
+  setGroundHeightSampler(query.surface)
+  try {
+    for(const x of [-7,0,7]){
+      const floor=cameraMinY(x,2,1.5)
+      expect(floor).toBe(Math.max(0,x+2)+1.5)
+      expect(query.agl(x,floor,2)).toBe(1.5)
+    }
+  } finally {
+    setGroundHeightSampler(null)
+  }
 })

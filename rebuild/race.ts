@@ -38,13 +38,6 @@ export function start() {
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
-// One world unit is one metre. Measure straight down from the aircraft
-// centre, not a wing, the camera, or a point ahead along the flight path.
-// The lake surface is at y=0 even where its bed is much lower.
-export function altitudeAboveSurface({x,y,z}:Pick<Vector3,'x'|'y'|'z'>, terrain:(x:number,z:number)=>number) {
-  return max(0, y - max(0, terrain(x,z)))
-}
-
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
 const rotation = new Quaternion(), aim = new Vector3()
 
