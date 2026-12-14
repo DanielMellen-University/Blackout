@@ -1,17 +1,37 @@
-# Blackout cylinder landscape
+# Cylinder landscape
 
-The 96 km-diameter habitat uses the same terrain for wildlife-free scenery, the flight contact mesh, water and altitude. The landscape is sampled on demand on a cylinder chart in metres. The circumference wraps; the axial coordinate does not repeat or stop.
+Blackout's default world is the inside of a 96 km diameter cylinder. Its circumference wraps after about 302 km. Along the axis the game keeps generating terrain as you fly. The terrain is not a repeating map or a painted end cap.
 
-## What the terrain generator does
+## Try three worlds
 
-- Seven unequal watersheds are the scaffolding, not flat tiles. Signed periodic fields bend their waterways and mountain divides through one continuous chart. The channels have different widths, floors and intermittent wet reaches. The departure valley follows the starting heading, then opens into the regional geography.
-- Regional uplift creates connected alpine divides and lower, eroded uplands. Resolvable foothill shelves, low river fans and raised dry benches break up the sides. Branching tributaries cut into the mountain flanks; their influence fades before reach boundaries and at the divide.
-- A connected wet reach is at the shared sea datum. Higher tarns use an enclosed water level with a solid rim; they are not projected onto the sea. The shore's incline is continuous across the wet line. This is a landform and static-water model, not a simulation of river flow or erosion over time.
+Open a seed link on this build and press **Launch**. The seed selects the first flight only. Pause and camera changes keep the world. Restart, R and Fly again choose a new one.
 
-The terrain worker, near meshes and distance meshes all use the same seeded samples. The existing radial chord interpolation remains authoritative for aircraft contact and AGL. Climate sampling, controls, cylinder radius, cruise/nitro and cameras are unchanged by this generator.
+| URL suffix | What to look for in Chase |
+| --- | --- |
+| `/?seed=616` | Follow the broad blue inlet between cold slopes, then climb to see the shore behind the headland. |
+| `/?seed=43819` | Compare the tight bend, warm banks and high sandstone walls with the wider inlet. |
+| `/?seed=2450242805` | Leave the branching channel, climb under boost and turn toward the open axis. You should see the far wall curve overhead and the terrain continue toward the centre of the view. |
 
-## Review routes
+The same number can produce different terrain on older builds. The separate `/?terrain=flat` and `/?terrain=v2` options load the previous archipelago; `/?terrain=classic` loads the original inlet. These worlds do not use the cylinder generator or its seed-link handling.
 
-Open the default cylinder mode with numeric seeds 616 (coast), 43819 (dry valley), and 2450242805 (highland loop). Starting positions match the standard route, but numeric seeds on this prototype use its new terrain, so old low-level flight routes need to be rechecked. The standard launch, rapid restart, copy link and flat-world fallback are still handled by the existing game.
+## What changes as you fly
 
-The terrain regression suite includes periodic sampling, contact-mesh agreement, wet-line accuracy, traversable bays and passes, broad inland shelves, and sustained 3,000/5,000 m/s departures. Recorded screenshots and cloud software timing are comparisons, not real-hardware FPS claims.
+- **Land and water.** A seeded network of basins and tributaries cuts across folded highlands. Some channels join, some open into bays, and others start as high dry passes. Gently graded banks keep the waterline close to the same place at different viewing distances. High lakes sit inside their own rims. The water levels are fixed, not a flow simulation.
+- **Climate.** Broad regions blend between tundra, maritime, prairie, steppe, badlands and dunes. Elevation, slope and exposure affect the rock, soil and snow within each region. A climate transition changes the material, not the collision surface.
+- **Lighting.** The light direction follows the local curve of the habitat. Nearby slopes and water share a soft shadow field built from the distant terrain grid. The distant wall uses simpler shading.
+- **Distance.** Coarser geometry continues in both axial directions. Rows wholly outside the camera view can be skipped without changing the sampled world. The axial fade starts at 1,320 km and ends at 2,650 km; peaks can block a view much sooner. This is not a promise of full-resolution detail at those distances.
+
+The active field starts in `rebuild/cylinderTerrain.ts` and uses `cylinderGeology.ts`. The older `cylinderLandscape.ts` is retained for comparison, not used by normal flight. Contact and altitude above ground (AGL) use the fine grid even when the view switches to a coarser one. Over water, AGL measures to the surface rather than the bed. The 34 km terrain limit and 38 km flight ceiling are measured from the shell, not from the ground below the jet.
+
+## Repeat the visual check
+
+Use Node 22 and run `npm ci` once. From the repository root, run these commands one at a time:
+
+```sh
+npm run cylinder:shots -- --landscape
+npm run cylinder:shots -- --landscape --low
+```
+
+Each run builds the production game, launches the three seeded flights through the menu and checks the HUD against the flight simulation for 327 fixed steps. It captures launch and two later views per world. The high route reaches 5,000 m/s before turning down the axis; the other two use the same climb inputs over different coasts. Compare the nine images, `contact-sheet.png` and `routes.json` under `artifacts/terrain/cylinder/landscape/` and `artifacts/terrain/cylinder-low/landscape/`. The low run uses `?quality=low`, which also simplifies distant shading. The in-game Screen detail setting changes pixel count alone.
+
+For separate checks, run `npm run cylinder:smoke` for launch, pause, restart and graphics recovery, or `npm run cylinder:shots -- --impacts` for land and water contacts. Fixed-step shots and software-rendered cloud timings do not establish hardware FPS. To measure a specific machine, run `npm run cylinder:profile -- --hardware` there and check which renderer the report lists.
