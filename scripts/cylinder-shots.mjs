@@ -8,12 +8,13 @@ import { chromium } from 'playwright-core'
 const viewport={width:960,height:540}
 const args=process.argv.slice(2)
 const ceiling=args.length===1&&args[0]==='--ceiling'
+const descent=args.length===1&&args[0]==='--descent'
 const orbit=args.length===1&&args[0]==='--orbit'
 const impacts=args.length===1&&args[0]==='--impacts'
-assert(ceiling||orbit||impacts||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
-  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --orbit or --impacts')
-const seeds=ceiling?[73]:orbit?[73,43819]:impacts?[73,73]:args.length?args.map(Number):[987654,3721,43819]
-const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
+assert(ceiling||descent||orbit||impacts||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
+  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --descent, --orbit or --impacts')
+const seeds=ceiling?[73]:(orbit||descent)?[73,43819]:impacts?[73,73]:args.length?args.map(Number):[987654,3721,43819]
+const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':descent?'descent':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -37,9 +38,10 @@ try{
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
   const {cylinderFlight,cylinderCeiling}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
+  const terrainBand=descent?(await reference.ssrLoadModule('/rebuild/cylinderClipmap.ts')).cylinderRenderBand:null
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({...await browserOptions(),args:browserArgs})
-  const frames=[],contacts=[]
+  const frames=[],contacts=[],descents=[]
   for(const [scenario,seed] of seeds.entries()){
     const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[]
@@ -183,7 +185,7 @@ try{
         await capture('Look up · Orbit '+(turn+1)+'/8')
       }
       assert(p.time>12&&p.time<20)
-    }else if(ceiling){
+    }else if(ceiling||descent){
       let peak=p.y
       for(let i=0;i<752;i++){
         if(i===3)await swap('Shift','ShiftLeft',true)
@@ -193,9 +195,9 @@ try{
         state=await tick(80)
         verify()
         peak=Math.max(p.y,peak)
-        if(i===210)await capture('Climb above 32 km')
-        if(i===343)await capture('Climb above 63 km')
-        if(i===520){
+        if(ceiling&&i===210)await capture('Climb above 32 km')
+        if(ceiling&&i===343)await capture('Climb above 63 km')
+        if(ceiling&&i===520){
           await capture('Near ceiling / chase')
           for(const view of ['orbit','cockpit','chase']){
             await page.keyboard.press('c')
@@ -206,7 +208,50 @@ try{
         }
       }
       assert(peak>69000&&peak<=cylinderCeiling&&p.y>=40000&&p.y<42000)
-      await capture('Recovered to 41 km')
+      if(ceiling)await capture('Recovered to 41 km')
+      else{
+        await capture('Descending from the ceiling')
+        const gates=[
+          [24050,3,'Above the 23.7 km switch'],[23300,2,'Below the 23.7 km switch'],
+          [12650,2,'Above the 12.3 km switch'],[11900,1,'Below the 12.3 km switch'],
+          [5650,1,'Above the 5.3 km switch'],[5050,0,'Below the 5.3 km switch']
+        ]
+        const clearances=[]
+        let band=terrainBand(state.agl,0),gate=0,flare=-1,level=-1,low=Infinity
+        for(let i=752;i<1080;i++){
+          advance(p,controls,.08,field.terrain,cylinderFlight)
+          state=await tick(80)
+          verify()
+          const height=field.terrain.agl(p.x,p.y,p.z)
+          band=terrainBand(height,band)
+          low=Math.min(low,height)
+          if(gate<gates.length&&height<gates[gate][0]){
+            const [,expected,label]=gates[gate]
+            assert.equal(band,expected,label)
+            assert.equal(state.speed,3000,label)
+            await capture(label)
+            clearances.push({label,band,agl:height,time:p.time,speed:p.speed})
+            gate++
+          }
+          if(flare<0&&height<4800){
+            flare=i
+            await swap('Shift','ShiftLeft',false)
+            await swap('w','KeyW',true)
+          }
+          if(flare>=0&&level<0&&p.pitch>-.12){
+            level=i
+            await swap('w','KeyW',false)
+          }
+          if(level>=0&&i-level===52)break
+        }
+        assert(gate===gates.length&&level>=0&&low>2600&&low<3700&&Math.abs(p.pitch)<.006)
+        assert(state.speed<1100)
+        await page.keyboard.press('c')
+        state=await tick(0)
+        verify()
+        await capture('Level recovery / Orbit')
+        descents.push({seed,changes:clearances,minAgl:low,recoveredAgl:field.terrain.agl(p.x,p.y,p.z),seconds:p.time})
+      }
     }else{
       for(let i=1;i<=86;i++){
         if(i===25)await swap('Shift','ShiftLeft',true)
@@ -233,7 +278,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
@@ -245,7 +290,7 @@ try{
     },{...frame,png:bytes.toString('base64')})
   }
   await sheet.screenshot({path:join(output,'contact-sheet.png'),fullPage:true})
-  await writeFile(join(output,'routes.json'),JSON.stringify({viewport,frames:frames.map(({bytes,...pose})=>pose),...(impacts?{contacts}:{})},null,2)+'\n')
+  await writeFile(join(output,'routes.json'),JSON.stringify({viewport,frames:frames.map(({bytes,...pose})=>pose),...(impacts?{contacts}:{}),...(descent?{descents}:{})},null,2)+'\n')
   console.log('Saved '+frames.length+' production flight views and '+join(output,'contact-sheet.png'))
 }finally{
   await browser?.close()
