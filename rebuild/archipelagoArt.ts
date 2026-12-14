@@ -141,6 +141,15 @@ export const rockShader=`
   vec3 frost=mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone);
   vec3 blueIce=mix(vec3(.382,.633,.804),vec3(.878,.967,.998),.69*tone+.31*stone);
   col=mix(col,mix(frost,blueIce,ice*.72),snow);
+  // The caldera floor is fractured, glowing basalt, not another water
+  // surface. Keep the glow local to the vent at coarse viewing distances.
+  float ember=vent*(1.-smoothstep(4500.,13000.,dist));
+  float magma=smoothstep(.41,.89,ember+.19*wash+.12*fleck)*smoothstep(.38,.92,n.y);
+  float crack=1.-smoothstep(.01,.084,abs(fleck+.19*brush+.30*wash+.18*grit));
+  vec3 crust=mix(vec3(.16,.066,.078),vec3(.96,.163,.017),.11+.89*tint);
+  vec3 molten=mix(crust,vec3(1.29,.825,.225),crack);
+  col=mix(col,molten,magma);
+  col+=vec3(.36,.074,.009)*ember*ember;
   float edge=pow(max(0.,1.-abs(dot(n,ray))),4.);
   col+=edge*.075*sunlight*max(.0,exposure);
   col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit;

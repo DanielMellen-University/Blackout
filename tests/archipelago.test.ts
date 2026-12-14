@@ -23,7 +23,7 @@ it('repeats height in millimetres and climate across six seeded 100 km regions',
     }
     return hash>>>0
   })
-  expect(digests).toEqual([1043383636,1418738650,45827870,1458441527,4154676277,2734853665])
+  expect(digests).toEqual([4175903377,3733269297,1972600513,2758097866,2129320302,2160038178])
 })
 
 it('spans open sea, low country and high ridges without exceeding the vertical envelope',()=>{

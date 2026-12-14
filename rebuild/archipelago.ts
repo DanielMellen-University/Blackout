@@ -1,6 +1,6 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
-import { dryRelief, humidRelief } from './landforms'
+import { caldera, dryRelief, humidRelief } from './landforms'
 import type { TerrainSample } from './terrainField'
 import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
 import { hash, noise, ramp, ridges, warp } from './terrainNoise'
@@ -40,7 +40,7 @@ export function createArchipelago(seed:number){
     const range=rise*(320+rise*3700*spine)
     const base=plain+ramp(.005,.195,c)*range
     if(foundation)return base
-    const dry=dryness(x,z),sea=seaTemperature(x,z,seed)
+    const dry=dryness(x,z),sea=seaTemperature(x,z,seed),odd=anomaly(x,z,seed)
     // Retain open beaches and the approach corridor on every coast.
     const land=ramp(.035,.13,c)*ramp(86,163,base)
     let y=base
@@ -49,7 +49,9 @@ export function createArchipelago(seed:number){
       const sculpted=humidRelief(x,z,u,v,seed,arid,plain,spine,rise,dry,sea)
       y+=(sculpted-y)*land
     }
-    if(vertex)vertex.zone=regionMix(y,dry,rise,sea,anomaly(x,z,seed))
+    const cone=caldera(x,z,seed,y,spine,rise,odd,land)
+    if(cone)y=cone.height
+    if(vertex)vertex.zone=regionMix(y,dry,rise,sea,odd,cone?.hot)
     return y
   }
   // Find the origin on the large-scale field so adding regional detail
@@ -67,9 +69,10 @@ export function createArchipelago(seed:number){
     inspect(x:number,z:number){
       x+=ox
       z+=oz
-      const y=relief(x,z), {dry,high}=climate(x,z)
+      const vertex={height:0,zone:0}
+      const y=relief(x,z,vertex), {dry,high}=climate(x,z)
       const sea=seaTemperature(x,z,seed),odd=anomaly(x,z,seed)
-      const mix=regionMix(y,dry,high,sea,odd)
+      const mix=vertex.zone
       return {height:y,dry,high,odd,temperature:airTemperature(sea,y),mix,region:primaryRegion(mix)}
     }
   }

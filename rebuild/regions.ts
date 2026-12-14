@@ -53,7 +53,9 @@ function potential(d:number){
 // last weight is the remainder. Never interpolate the packed value: unpack
 // at the vertices, then blend the resulting colours across each triangle.
 function single(id:number){return id+4096*63}
-export function regionMix(y:number,dry:number,high:number,sea:number,odd:number){
+// A negative code tags a hot vent. The magnitude still contains the exact
+// same climate, so a vent needs no extra channel in the streamed mesh.
+export function regionMix(y:number,dry:number,high:number,sea:number,odd:number,hot=false){
   if(y<=-42)return single(region.ocean)
   if(y<=0)return single(region.shoal)
   if(y<=1)return single(region.beach)
@@ -83,10 +85,12 @@ export function regionMix(y:number,dry:number,high:number,sea:number,odd:number)
   if(total<1e-15)return single(t<0?region.tundra:region.meadow)
   const w0=Math.round(63*(wa-fourth)/total)
   const w1=Math.min(63-w0,Math.round(63*(wb-fourth)/total))
-  return a+16*b+256*c+4096*(w0+64*w1)
+  const code=a+16*b+256*c+4096*(w0+64*w1)
+  return hot ? -code : code
 }
-export function primaryRegion(mix:number){return mix&15}
+export function primaryRegion(mix:number){return Math.abs(mix)&15}
 export function unpackRegion(mix:number){
+  mix=Math.abs(mix)
   const a=mix&15,b=(mix>>>4)&15,c=(mix>>>8)&15
   const wa=(mix>>>12)&63,wb=(mix>>>18)&63
   return {ids:[a,b,c],weights:[wa,wb,63-wa-wb]}

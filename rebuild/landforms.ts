@@ -70,3 +70,27 @@ export function humidRelief(x:number,z:number,u:number,v:number,seed:number,
   }
   return y
 }
+
+// A volcanic province can contain a vent, not a whole carpet of cones.
+// Radius and summit vary by cell; warped flanks rise to a collapsed rim.
+// Support ends before the nearest-cell boundary, even on a noisy rim.
+export function caldera(x:number,z:number,seed:number,base:number,spine:number,
+  rise:number,odd:number,land:number){
+  const strength=land*ramp(.34,.57,odd)*ramp(.17,.52,rise)
+  if(strength===0)return
+  const centre=cell(x/19200,z/19200,seed+57)
+  if(centre.r2>=.24*.24)return
+  const r=Math.sqrt(centre.r2)
+  const outside=.176+(centre.id&255)*.00025
+  const weight=strength*(1-ramp(.71*outside,outside,r))
+  if(weight===0)return
+  const rim=.026+((centre.id>>>8)&63)*.00018
+  const cap=2390+((centre.id>>>14)&1023)
+  const fold=noise(x/1970,z/1970,seed+58)+.43*noise(z/720,-x/720,seed+59)
+  const dist=r*(1+.139*fold)
+  const slope=Math.max(0,Math.min(1,(outside-dist)/(outside-rim)))
+  const cone=565+(cap-565)*slope*(.29+.71*slope)
+  const bowl=1-ramp(.33*rim,.96*rim,dist)
+  const summit=cone-730*bowl+(146*fold+235*(spine-.5))*(1-.9*bowl)
+  return {height:base+(summit-base)*weight,hot:weight>.83&&dist<.57*rim}
+}

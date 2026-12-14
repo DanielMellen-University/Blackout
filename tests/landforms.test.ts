@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { createArchipelago } from '../rebuild/archipelago'
+import { primaryRegion, region, unpackRegion } from '../rebuild/regions'
 import { dryRelief, humidRelief } from '../rebuild/landforms'
 
 it('changes the land itself across dry climates without snapping at weight boundaries',()=>{
@@ -46,4 +48,23 @@ it('a cold drainage centre leaves a quieter ice floor between high ridges',()=>{
   expect(ice(2400,-8)).toBeGreaterThan(1100)
   expect(ice(2400,-8)).toBeLessThan(1500)
   expect(ice(2400,19)).toBe(2400)
+})
+
+it('forms a collapsed summit with a hot basalt floor below the rim, not a water pool',()=>{
+  const field=createArchipelago(987654)
+  const x=-87700,z=79154
+  const floor=field.inspect(x,z)
+  expect(floor.height).toBeGreaterThan(1500)
+  expect(primaryRegion(floor.mix)).toBe(region.volcanic)
+  expect(floor.mix).toBeLessThan(0)
+  expect(unpackRegion(floor.mix)).toEqual(unpackRegion(-floor.mix))
+  const sample={height:0,zone:0}
+  field.sample(x,z,sample)
+  expect(sample).toEqual({height:floor.height,zone:floor.mix})
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]] as const){
+    const rim=field.inspect(x+dx*560,z+dz*560)
+    expect(rim.height).toBeGreaterThan(floor.height+400)
+    expect(rim.mix).toBeGreaterThan(0)
+    expect(field.height(x+dx*3300,z+dz*3300)).toBeLessThan(rim.height)
+  }
 })

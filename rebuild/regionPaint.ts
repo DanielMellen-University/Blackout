@@ -18,7 +18,7 @@ const palette:Record<keyof typeof region,Paint>={
   taiga:       [0x143f34,0x538174, 0,0,0,0, 0,0,.78,1250],
   alpine:      [0x405847,0x84976d, 0,0,1,0, 0,0,0,1600],
   glacier:     [0x81bcda,0xdbecfa, 0,0,1,1, 0,0,0,1030],
-  volcanic:    [0x262537,0x685654, 0,0,0,0, 1,0,0,2370],
+  volcanic:    [0x262537,0x685654, 0,0,0,0, 1,0,0,3140],
   wetland:     [0x336c68,0x84a55e, 0,0,0,0, 0,1,0,1760]
 }
 const toRgb=(hex:number)=>new Vector3(hex>>>16,(hex>>8)&255,hex&255).divideScalar(255)
@@ -35,6 +35,7 @@ const varyings=`
 #if defined(GRID) && !defined(RIVER)
   varying vec3 lowTint, highTint;
   varying vec4 rockMix, ecoMix;
+  varying float vent;
 #endif
 `
 export const paintFragment=varyings
@@ -49,13 +50,15 @@ export const paintVertex=varyings+`
     ecoMix+=habitat[id]*w;
   }
   void mixPaint(float zone,float strength){
-    int code=int(zone);
+    if(zone<0.)vent+=strength;
+    int code=int(abs(zone));
     int a=(code>>12)&63, b=(code>>18)&63;
     addPaint(code&15,strength*float(a)/63.);
     addPaint((code>>4)&15,strength*float(b)/63.);
     addPaint((code>>8)&15,strength*float(63-a-b)/63.);
   }
   void paintRegions(float blend){
+    vent=0.;
     lowTint=vec3(0.);highTint=vec3(0.);
     rockMix=vec4(0.);ecoMix=vec4(0.);
     mixPaint(zones.x,1.-blend);
