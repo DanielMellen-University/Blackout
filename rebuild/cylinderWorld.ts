@@ -2,21 +2,22 @@ import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { createCylinderAxial } from './cylinderAxial'
 import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand, cylinderWallAxialCells } from './cylinderClipmap'
-import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, cylinderPace, cylinderRadius, projectCylinder } from './cylinderCoordinates'
+import { cylinderCameraFloor, cylinderFarRange, cylinderLaunchYaw, cylinderPace, cylinderRadius, cylinderTraversalFlight, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
 import { createCylinderWindow } from './cylinderWindow'
 import { createCylinderBanks } from './cylinderBanks'
 import { start } from './race'
+import { findTraversalStart, type TraversalStart } from './cylinderTraversalStart'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
 const up=new T.Vector3(0,1,0)
 
-export function cylinderPilot(field:CylinderTerrain){
+export function cylinderPilot(field:CylinderTerrain,site?:TraversalStart){
   const pilot=start(cylinderPace.cruise)
-  pilot.x=field.launchArc;pilot.y=field.launchY
-  pilot.yaw=cylinderLaunchYaw
+  pilot.x=field.launchArc;pilot.y=site?.y??field.launchY
+  pilot.yaw=site?.yaw??cylinderLaunchYaw
   pilot.attitude.setFromAxisAngle(up,pilot.yaw)
   pilot.hullPose.copy(pilot.attitude)
   pilot.direction.set(0,0,1).applyQuaternion(pilot.attitude)
@@ -45,8 +46,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     ;(far?backdrop:scenery).add(rock,water)
     return {ring,rock,water,rows:createCylinderWindow(ring)}
   })
-  let field=createCylinderTerrain(seed),changed=true,band=0
-  let x=field.launchArc,y=field.launchY,z=0
+  let field=createCylinderTerrain(seed),departure=findTraversalStart(field),changed=true,band=0
+  let x=field.launchArc,y=departure.y,z=0
   const ground=(sx:number,sz:number)=>cylinderCameraFloor(x,z,sx,sz,field.terrain.surface)
   const floor=(sx:number,sz:number)=>ground(sx,sz)-y
   setGroundHeightSampler(floor)
@@ -66,6 +67,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
       seed=next===seed?(next+1)>>>0:next
     }
     field=createCylinderTerrain(seed)
+    departure=findTraversalStart(field)
     stream?.restart(seed)
     changed=true
     art.seed(seed)
@@ -153,8 +155,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     }
     return {...state,backdropBytes:art.wallBytes,axial:details,stream:stream?.stats()}
   }
-  const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
-  return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
+  const world={terrain,restart,get seed(){return seed},get launchY(){return departure.y}}
+  return {world,flight:cylinderTraversalFlight,launch:()=>cylinderPilot(field,departure),draw,move,crashAt,
     pauseStreaming:()=>stream?.pause(),shadeJet:art.shadeJet,
     floor,stats,
     dispose(){

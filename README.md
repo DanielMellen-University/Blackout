@@ -4,7 +4,7 @@ Open this branch and press Enter to fly the inside of the cylinder. The publishe
 
 One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
-Level cruise is 3,000 m/s. Holding Shift reaches the 5,000 m/s cap in about a second; release eases back to cruise over roughly the same time. Climbing or pulling hard can trim a little cruise speed. The previous flat worlds keep their original speeds.
+The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet moves four times as far over the landscape each second: 12 km/s at cruise and up to 20 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
@@ -18,7 +18,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | A / D | Steer left / right |
 | W / S | Climb / dive |
 | Q / E | Roll |
-| Left Shift / Space | Unlimited boost to 5,000 m/s in the half-scale cylinder / brake |
+| Left Shift / Space | Unlimited boost to 5,000 m/s on the cylinder HUD / brake |
 | C | Cycle chase, orbit and cockpit |
 | M | Toggle optional engine and wind sound |
 | Middle drag / wheel | Look around / zoom in external views |

@@ -12,7 +12,7 @@ Open a seed link on this build and press **Launch**. The seed selects the first 
 | `/?seed=43819` | Compare the tight bend, warm banks and high sandstone walls with the wider inlet. |
 | `/?seed=2450242805` | Copper cliffs frame a fork in the river. Above them the far wall curves overhead. |
 
-**To see the curve:** Try `616` or `2450242805`. Press Enter, pull up with W and release. Let the jet climb above the ridges, then ease the nose down with S and nudge D to bring the bright opening toward the centre. You don’t need boost. Watch the terrain as you fly: holding a level course from launch can take you straight into rising ground. To retry the same flight, reload the seed link instead of pressing R.
+**To see the curve:** Try `616` or `2450242805`. Press Enter, hold W for about half a second, then release. Let the jet climb for another second or two, use a similar tap on S to level out and steer for a gap. Turn before using boost: the HUD stays at 3,000 or 5,000 m/s for level cruise and full boost, but you cover 12 or 20 km per second. Launch is airborne and selected to leave time to react, not an autopilot. To retry the same flight, reload the seed link instead of pressing R.
 
 The same number can produce different terrain on older builds. The separate `/?terrain=flat` and `/?terrain=v2` options load the previous archipelago; `/?terrain=classic` loads the original inlet. These worlds do not use the cylinder generator or its seed-link handling.
 
@@ -34,6 +34,6 @@ npm run cylinder:shots -- --landscape
 npm run cylinder:shots -- --landscape --low
 ```
 
-Each run builds the production game, launches the three seeded flights through the menu and checks the HUD against the flight simulation for 327 fixed steps. It captures launch and two later views per world. The high route reaches 5,000 m/s before turning down the axis; the other two use the same climb inputs over different coasts. Compare the nine images, `contact-sheet.png` and `routes.json` under `artifacts/terrain/cylinder/landscape/` and `artifacts/terrain/cylinder-low/landscape/`. The low run uses `?quality=low`, which also simplifies distant shading. The in-game Screen detail setting changes pixel count alone.
+Each run builds the production game, launches the three seeded flights through the menu and checks the HUD against the flight simulation for 327 fixed steps. It captures launch and two later views per world. The high route reaches 5,000 m/s on the HUD before turning down the axis; the other two use the same climb inputs over different coasts. Compare the nine images, `contact-sheet.png` and `routes.json` under `artifacts/terrain/cylinder/landscape/` and `artifacts/terrain/cylinder-low/landscape/`. The low run uses `?quality=low`, which also simplifies distant shading. The in-game Screen detail setting changes pixel count alone.
 
 For separate checks, run `npm run cylinder:smoke` for launch, pause, restart and graphics recovery, or `npm run cylinder:shots -- --impacts` for land and water contacts. Fixed-step shots and software-rendered cloud timings do not establish hardware FPS. To measure a specific machine, run `npm run cylinder:profile -- --hardware` there and check which renderer the report lists.
