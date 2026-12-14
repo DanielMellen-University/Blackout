@@ -41,7 +41,7 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,undefined,params.get('cylinderWorkers')!=='off',lowQuality):null
+const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
 const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -228,8 +228,11 @@ function fly(resume=false,fromLaunch=false){
   keys.clear()
   phase='flying'
   if(!resume){
-    if(cylinder&&fromLaunch&&requestedWorld!==undefined)cylinder.world.restart(requestedWorld)
-    else world.restart()
+    if(cylinder&&fromLaunch&&requestedWorld!==undefined){
+      // A seed link is drawn in the menu already. Keep its prepared
+      // terrain, but start the flight and cameras like any other launch.
+      if(world.seed!==requestedWorld)cylinder.world.restart(requestedWorld)
+    }else world.restart()
     requestedWorld=undefined
     p=launch()
     daylight?.reset(world.seed)

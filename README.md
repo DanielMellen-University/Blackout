@@ -6,7 +6,7 @@ One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL)
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
-The pause screen shows the cylinder world number. To revisit one, open `/?seed=43819` (try that number for a dry sandstone valley) and press Launch once. R, Restart and Fly again still create a fresh random world; the link selects only the first Launch and never changes the default.
+The pause screen shows the cylinder world number. To revisit one, open `/?seed=43819` (try that number for a dry sandstone valley) and press Launch once. The menu previews that same world before takeoff. R, Restart and Fly again still create a fresh random world; the link selects only the first Launch and never changes the default.
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
