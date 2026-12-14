@@ -321,10 +321,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         void main(){
           if(elevation>waterLevel)discard;
           float depth=max(0.,waterLevel-elevation);
-          #ifdef LEAN_WALL
-            vec3 sea=basinTint(depth,0.,0.);
-            gl_FragColor=vec4(air(sea),1.);
-          #else
+          // Reduced detail still needs the same analytic reflection.
+          // Dropping it at the outer wall cuts a dark line across rivers.
           vec3 up=radial();
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
@@ -374,7 +372,6 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             color=mix(color,vec3(.759,.933,.879),foam*clear*(.82-.19*view)*visibility);
           #endif
           gl_FragColor=vec4(air(color),1.);
-          #endif
         }
       `:`
         ${cylinderMaterials}
