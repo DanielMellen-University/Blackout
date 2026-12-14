@@ -175,9 +175,12 @@ export function makeImpact(scene:T.Scene) {
       camera.position.y=Math.max(hit.point.y+14,ground(camera.position.x,camera.position.z)+9)
       camera.lookAt(hit.point.x,hit.point.y+6,hit.point.z)
     },
-    update(dt:number,aspect:number){
+    resize(aspect:number){
+      if(camera.aspect===aspect)return
       camera.aspect=aspect
       camera.updateProjectionMatrix()
+    },
+    update(dt:number){
       age.value+=dt
       ring.scale.setScalar(2+age.value*25)
       return age.value>=1.65

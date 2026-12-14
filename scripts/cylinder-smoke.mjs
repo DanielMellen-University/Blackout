@@ -160,7 +160,18 @@ try{
         d.set.call(this,value)
       }})
     }
-    let t=0,id=0,q=new Map(),observer
+    let t=0,id=0,q=new Map(),observer,projectionAspect
+    const gl=WebGL2RenderingContext.prototype,projections=new WeakSet()
+    const getUniform=gl.getUniformLocation,uploadMatrix=gl.uniformMatrix4fv
+    gl.getUniformLocation=function(program,name){
+      const location=getUniform.call(this,program,name)
+      if(location&&name==='projectionMatrix')projections.add(location)
+      return location
+    }
+    gl.uniformMatrix4fv=function(location,transpose,values,...rest){
+      if(projections.has(location))projectionAspect=values[5]/values[0]
+      return uploadMatrix.call(this,location,transpose,values,...rest)
+    }
     Object.defineProperty(performance,'now',{value:()=>t})
     window.requestAnimationFrame=f=>{q.set(++id,f);return id}
     window.cancelAnimationFrame=i=>q.delete(i)
@@ -179,7 +190,7 @@ try{
         drive:el('drive').textContent,status:el('status').textContent,time:hud.dataset.flightSeconds,
         title:el('title').textContent,detail:el('detail').textContent,
         hangar:el('hangar').open,captured:smoke.hangarPointer!==null&&el('turntable').hasPointerCapture(smoke.hangarPointer),
-        canvas:[canvas.width,canvas.height],audio:smoke.audioContexts,
+        canvas:[canvas.width,canvas.height],audio:smoke.audioContexts,projectionAspect,
         rewritten:(observer?.takeRecords()??[]).filter(r=>['velocity','drive','status'].includes(r.target.id)).length}
     }
   })
@@ -388,6 +399,14 @@ try{
     for(let i=0;i<42&&await page.locator('#panel').isHidden();i++)state=await tick(62.5)
     assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail.endsWith('World 616'),
       'Graphics recovery replaced the impact report or changed the world')
+    for(const [width,height,bufferWidth] of [[390,844,319],[1060,360,869],[960,540,787]]){
+      await page.setViewportSize({width,height})
+      await page.waitForFunction(expected=>document.querySelector('canvas').width===expected,bufferWidth,{polling:25,timeout:15000})
+      const resizedImpact=await tick(0)
+      assert.equal(resizedImpact.detail,state.detail,'Resizing changed the completed impact')
+      assert.equal(resizedImpact.time,contactTime,'Resizing advanced the completed flight')
+      assert(Math.abs(resizedImpact.projectionAspect-width/height)<1e-5,'Impact report kept the previous window aspect')
+    }
     await page.getByRole('button',{name:'Fly again'}).click()
     state=await tick()
     assert(state.live&&state.time==='0.00')
@@ -426,7 +445,7 @@ try{
   await page.close()
   await checkEarlyGraphicsLoss(browser)
   await checkSavedHangarFocus(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
 }finally{
   await browser?.close()
   await server.close()

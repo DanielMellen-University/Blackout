@@ -111,6 +111,8 @@ function resize(force=false){
   // Setting the ratio and size separately clears the canvas twice.
   renderer.setDrawingBufferSize(width,height,ratio)
   views.resize(width,height)
+  // A settled impact report redraws but no longer steps the animation.
+  burst.resize(views.camera.aspect)
   queueFrame()
 }
 resize()
@@ -582,7 +584,7 @@ function frame(now:number){
     views.update(jet,dt)
     sound.update(p.speed,p.burning,views.mode==='cockpit')
   }
-  if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
+  if(phase==='burst' && burst.update(dt)){
     phase='impact'
     showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world'+worldReadout())
   }
