@@ -251,6 +251,17 @@ if(isCylinder){
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
+function hudText(node:HTMLElement){
+  let shown:number|string|undefined
+  return (value:number|string)=>{
+    if(value===shown)return
+    shown=value
+    node.textContent=String(value)
+  }
+}
+const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
+const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
+let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 const speedReading=()=>Math.round(p.speed)
 const altitudeReading=()=>Math.round(Math.max(0,terrain.agl(p.x,p.y,p.z)))
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
@@ -479,14 +490,25 @@ function frame(now:number){
   atlas?.camera(camera.position)
   sky?.position.copy(camera.position)
   // Keep simulation time available to the external flight profiler without a visible clock.
-  hud.dataset.flightSeconds=p.time.toFixed(2)
-  el('agl').textContent=String(altitudeReading())
+  const seconds=p.time.toFixed(2)
+  if(seconds!==shownSeconds){
+    shownSeconds=seconds
+    hud.dataset.flightSeconds=seconds
+  }
+  showAltitude(altitudeReading())
   clock.value=p.time
-  el('velocity').textContent=String(speedReading())
-  el('drive').textContent=p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise'
-  el('status').textContent=p.burning?'Nitro':'Nitro ready'
-  dial.style.setProperty('--thrust',String(Math.min(1,p.speed/cruise)))
-  dial.classList.toggle('burn',p.burning)
+  showSpeed(speedReading())
+  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise')
+  showStatus(p.burning?'Nitro':'Nitro ready')
+  const thrust=Math.min(1,p.speed/cruise)
+  if(thrust!==shownThrust){
+    shownThrust=thrust
+    dial.style.setProperty('--thrust',String(thrust))
+  }
+  if(p.burning!==shownBurn){
+    shownBurn=p.burning
+    dial.classList.toggle('burn',shownBurn)
+  }
   if(cylinder)cylinder.draw(renderer,camera)
   else renderer.render(scene,camera)
   if(!el('loading').hidden){
