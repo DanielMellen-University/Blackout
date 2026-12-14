@@ -80,6 +80,7 @@ export function createCylinderStats(read:()=>CylinderReading){
           'Tiles          '+tiles.jobs+'/'+tiles.workers+' active / '+tiles.queued+' queued',
           'Tile cache     '+tiles.resident+' resident / '+mib(tiles.bytes),
           'Tile reads     '+tiles.hits+' cached / '+tiles.misses+' direct',
+          ...(tiles.timeouts?['Worker timeouts '+tiles.timeouts+' (bounded retries)']:[]),
         ]),
       ].join('\n')
       total=worst=totalFrame=frames=0

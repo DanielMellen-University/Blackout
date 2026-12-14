@@ -22,13 +22,13 @@ class WorkerStub {
   }
   terminate(){this.stopped=true}
 }
-function harness(){
+function harness(now?:()=>number){
   const workers:WorkerStub[]=[]
   const stream=createCylinderStream(()=>{
     const w=new WorkerStub()
     workers.push(w)
     return w as unknown as Worker
-  })
+  },now)
   return {stream,workers}
 }
 
@@ -120,4 +120,50 @@ it('produces identical clipmap buffers whether worker tiles arrive or the main t
   expect(stream.stats().hits).toBeGreaterThan(1000)
   expect(stream.stats().misses).toBeGreaterThan(1000)
   cached.dispose();direct.dispose();stream.dispose()
+})
+it('replaces a silent cylinder worker once without disrupting the healthy worker or accepting stale results',()=>{
+  let time=0
+  const {stream,workers}=harness(()=>time),data=new Float32Array(cylinderTileSide*cylinderTileSide*3)
+  stream.restart(73)
+  stream.tick(0,0,1000,0)
+  for(time=250;time<=3500;time+=250){
+    if(workers[1]!.next)workers[1]!.deliver(data)
+    stream.tick(0,0,1000,0)
+  }
+  expect(workers).toHaveLength(3)
+  expect(workers[0]!.stopped).toBe(true)
+  expect(workers[1]!.stopped).toBe(false)
+  expect(workers[2]!.next?.seed).toBe(73)
+  const before=stream.stats().finished
+  workers[0]!.deliver(data)
+  workers[0]!.onerror?.({preventDefault(){}})
+  expect(stream.stats()).toMatchObject({finished:before,disabled:false,workers:2,timeouts:1})
+  workers[2]!.deliver(data)
+  expect(stream.stats().finished).toBe(before+1)
+  stream.dispose()
+})
+
+it('keeps worker replacement bounded and falls back if a replacement stays silent',()=>{
+  let time=0
+  const {stream,workers}=harness(()=>time)
+  stream.restart(73);stream.tick(0,0,1000,0)
+  for(time=250;time<=7250;time+=250)stream.tick(0,0,1000,0)
+  expect(workers).toHaveLength(4)
+  expect(workers.every(w=>w.stopped)).toBe(true)
+  expect(stream.stats()).toMatchObject({disabled:true,workers:0,jobs:0,queued:0,timeouts:3})
+  expect(stream.sample(0,0,1,new Float32Array(3),0)).toBe(false)
+  stream.dispose()
+})
+
+it('does not punish paused or backgrounded workers for the time with no flight frames',()=>{
+  let time=0
+  const {stream,workers}=harness(()=>time)
+  stream.restart(43819);stream.tick(0,0,1000,0)
+  time=21000;stream.tick(0,0,1000,0)
+  stream.pause()
+  time=45000;stream.tick(0,0,1000,0)
+  for(time=45250;time<=48000;time+=250)stream.tick(0,0,1000,0)
+  expect(workers).toHaveLength(2)
+  expect(stream.stats()).toMatchObject({disabled:false,workers:2,timeouts:0})
+  stream.dispose()
 })

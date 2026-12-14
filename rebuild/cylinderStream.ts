@@ -7,8 +7,9 @@ import type { CylinderTile, CylinderTileJob } from './cylinderTiles'
 const {floor,max,min}=Math
 const residentPerStride=24
 const maxQueue=40
+const workerWait=3500, inactiveGap=750
 type Request=CylinderTileJob&{cost:number}
-interface WorkerSlot { worker:Worker; job?:CylinderTileJob }
+interface WorkerSlot { worker:Worker; job?:CylinderTileJob; sentAt:number; active:boolean; replaced:boolean }
 const slotKey=(x:number,z:number)=>x+'/'+z
 const startWorker=()=>new Worker(new URL('./cylinderWorker.ts',import.meta.url),{type:'module'})
 function same(a:CylinderTileJob,b:CylinderTileJob){
@@ -16,21 +17,28 @@ function same(a:CylinderTileJob,b:CylinderTileJob){
 }
 
 /** Optional prediction for the nearest visual grids, never for collision. */
-export function createCylinderStream(spawn=startWorker){
+export function createCylinderStream(spawn=startWorker,now=()=>performance.now()){
   const banks=new Map(cylinderTileStrides.map(n=>[n as number,new Map<string,CylinderTile>()]))
   const slots:WorkerSlot[]=[],queue:Request[]=[]
   let seed=0,epoch=0,fx=Infinity,fz=Infinity,dx=0,dz=0,disabled=false
-  let hits=0,misses=0,finished=0,lastSample=0
+  let hits=0,misses=0,finished=0,lastSample=0,timeouts=0
+  let lastTick:number|undefined
   let lastStride=0,lastX=Infinity,lastZ=Infinity,lastTile:CylinderTile|undefined
   function invalidateLookup(){
     lastStride=0
     lastTile=undefined
   }
-  function pause(){queue.length=0;fx=Infinity}
+  function pause(){queue.length=0;fx=Infinity;lastTick=undefined}
+  function retire(slot:WorkerSlot){
+    if(!slot.active)return
+    slot.active=false
+    slot.job=undefined
+    slot.worker.terminate()
+  }
   function disable(){
     pause()
     disabled=true
-    for(const {worker} of slots)worker.terminate()
+    for(const slot of slots)retire(slot)
     slots.length=0
   }
   function send(slot:WorkerSlot){
@@ -38,10 +46,11 @@ export function createCylinderStream(spawn=startWorker){
     const job=queue.pop()
     if(!job)return
     slot.job=job
+    slot.sentAt=now()
     try{slot.worker.postMessage(job)}catch{disable()}
   }
   function receive(slot:WorkerSlot,tile:CylinderTile){
-    if(!slot.job||!same(slot.job,tile)||disabled)return
+    if(!slot.active||!slot.job||!same(slot.job,tile)||disabled)return
     slot.job=undefined
     if(tile.epoch===epoch){
       const bank=banks.get(tile.stride)!
@@ -54,16 +63,34 @@ export function createCylinderStream(spawn=startWorker){
     }
     send(slot)
   }
+  function makeSlot(replaced=false){
+    const worker=spawn(),slot:WorkerSlot={worker,replaced,active:true,sentAt:0}
+    worker.onmessage=({data}:MessageEvent<CylinderTile>)=>receive(slot,data)
+    worker.onerror=event=>{event.preventDefault();if(slot.active)disable()}
+    worker.onmessageerror=()=>{if(slot.active)disable()}
+    return slot
+  }
   function begin(){
-    try{
-      for(let i=0;i<2;i++){
-        const worker=spawn(),slot={worker}
-        slots.push(slot)
-        worker.onmessage=({data}:MessageEvent<CylinderTile>)=>receive(slot,data)
-        worker.onerror=event=>{event.preventDefault();disable()}
-        worker.onmessageerror=disable
-      }
-    }catch{disable()}
+    try{for(let i=0;i<2;i++)slots.push(makeSlot())}catch{disable()}
+  }
+  function checkWorkers(){
+    const at=now(),resumed=lastTick===undefined||at-lastTick>inactiveGap
+    lastTick=at
+    for(let i=0;i<slots.length;i++){
+      const slot=slots[i]!
+      if(!slot.job)continue
+      // A hidden or sleeping tab isn't a failed worker. Start a fresh
+      // deadline when the active render loop resumes.
+      if(resumed){slot.sentAt=at;continue}
+      if(at-slot.sentAt<workerWait)continue
+      timeouts++
+      if(slot.replaced){disable();return}
+      // Keep the other worker and all valid cached tiles. One retry per
+      // slot prevents a broken browser from spawning workers forever.
+      retire(slot)
+      try{slots[i]=makeSlot(true)}catch{disable();return}
+      fx=Infinity
+    }
   }
   function restart(next:number){
     seed=next
@@ -75,6 +102,8 @@ export function createCylinderStream(spawn=startWorker){
   }
   function tick(x:number,z:number,vx:number,vz:number){
     if(disabled||!epoch)return
+    checkWorkers()
+    if(disabled)return
     if(fx!==Infinity&&deltaArc(x,fx)**2+(z-fz)**2<79**2&&(vx-dx)**2+(vz-dz)**2<180**2)return
     if(!slots.length)begin()
     if(disabled)return
@@ -124,7 +153,7 @@ export function createCylinderStream(spawn=startWorker){
   function stats(){
     const resident=[...banks.values()].reduce((n,b)=>n+b.size,0)
     return {hits,misses,finished,resident,lastSample,disabled,queued:queue.length,
-      jobs:slots.filter(s=>s.job).length,workers:slots.length,bytes:resident*cylinderTileBytes}
+      jobs:slots.filter(s=>s.job).length,workers:slots.length,timeouts,bytes:resident*cylinderTileBytes}
   }
   function dispose(){disable();for(const bank of banks.values())bank.clear();invalidateLookup()}
   return {restart,tick,pause,sample,stats,dispose}
