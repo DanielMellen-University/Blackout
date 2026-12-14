@@ -1,0 +1,76 @@
+import { Mesh, Raycaster, Scene, Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import { createArchipelago } from '../rebuild/archipelago'
+import { createFlightWorld } from '../rebuild/flightWorld'
+import { advance, start } from '../rebuild/race'
+import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
+
+const seeds=[0,73,987654,43819,3721,0xffffffff]
+
+it('repeats height in millimetres and climate across six seeded 100 km regions',()=>{
+  const digests=seeds.map(seed=>{
+    const field=createArchipelago(seed)
+    let hash=0x811c9dc5
+    for(let i=-20;i<=20;i++)for(let j=-20;j<=20;j++){
+      const x=i*2591.25,z=j*2467.75
+      const {dry,high}=field.climate(x,z)
+      for(const n of [field.height(x,z)*1000,dry*65535,high*65535]){
+        hash=Math.imul(hash^Math.round(n),0x01000193)
+      }
+    }
+    return hash>>>0
+  })
+  expect(digests).toEqual([3518916850,186582531,3996964077,3896947400,220242649,405733340])
+})
+
+it('spans open sea, low country and high ridges without exceeding the vertical envelope',()=>{
+  for(const seed of seeds){
+    const field=createArchipelago(seed)
+    let sea=0, plains=0, peaks=0, lowest=Infinity, highest=-Infinity
+    for(let x=-100000;x<=100000;x+=1250)for(let z=-100000;z<=100000;z+=1250){
+      const y=field.height(x,z)
+      lowest=Math.min(y,lowest)
+      highest=Math.max(y,highest)
+      if(y<=0)sea++
+      else if(y<300)plains++
+      else if(y>1800)peaks++
+    }
+    expect(lowest).toBeGreaterThan(-400)
+    expect(highest).toBeLessThan(4500)
+    expect(sea).toBeGreaterThan(2000)
+    expect(plains).toBeGreaterThan(1000)
+    expect(peaks).toBeGreaterThan(100)
+  }
+})
+
+it('restarts on a fresh coast, clears the first 6 km at full speed and samples the actual mesh',()=>{
+  const scene=new Scene()
+  const world=createFlightWorld(scene,73,{field:createArchipelago})
+  const cache=createGroundHeightCache()
+  const mesh=new Mesh(world.grids[0]!.geo)
+  const ray=new Raycaster()
+  try{
+    for(const seed of seeds){
+      world.restart(seed)
+      expect(world.seed).toBe(seed)
+      const {terrain}=world
+      expect(terrain.height(0,0)).toBeLessThan(0)
+      expect(cameraMinYCached(0,0,2,cache)).toBe(2)
+      const jet=start()
+      jet.speed=3000
+      for(let frame=0;frame<25;frame++)advance(jet,new Set(['ShiftLeft']),.08,terrain)
+      expect(jet.state).toBe('flying')
+      expect(jet.z).toBeCloseTo(6000)
+      for(const [x,z] of [[0,0],[850.6,951.2],[-851.2,951.6],[2345.3,3101.85],[-9998,5056]] as const){
+        world.grids[0]!.update(x,z)
+        mesh.geometry.computeBoundingSphere()
+        ray.set(new Vector3(x,5500,z),new Vector3(0,-1,0))
+        const y=ray.intersectObject(mesh)[0]!.point.y
+        expect(terrain.height(x,z)).toBeCloseTo(y,3)
+        expect(terrain.agl(x,5500,z)).toBeCloseTo(5500-Math.max(0,y),3)
+        expect(cameraMinYCached(x,z,2,cache)).toBeCloseTo(Math.max(0,y)+2,3)
+      }
+      expect(scene.children).toHaveLength(0)
+    }
+  }finally{setGroundHeightSampler(null)}
+})

@@ -94,16 +94,21 @@ export function fjord(x:number,z:number,seed=73){
   return shelf>=400 ? heights : shore+(heights-shore)*ramp((shelf-155)/245)
 }
 
+// Generated fields share the same rendering and contact triangulation.
+export function inletField(seed:number){
+  return {height:(x:number,z:number)=>fjord(x,z,seed),climate:(x:number,z:number)=>climate(x,z,seed)}
+}
+
 // Reuse lattice corners across the hull probes and successive 2 m
 // substeps. Exact world keys prevent aliasing when crossing the origin.
-export function createGround(seed:number){
+export function createGround(seed:number,field=inletField(seed)){
   const cacheX=new Float64Array(256).fill(NaN),cacheZ=new Float64Array(256),cacheY=new Float64Array(256)
   function contactHeight(x:number,z:number){
     const k=(x/10&15)+16*(z/10&15)
     if(cacheX[k]!==x||cacheZ[k]!==z){
       cacheX[k]=x
       cacheZ[k]=z
-      cacheY[k]=fjord(x,z,seed)
+      cacheY[k]=field.height(x,z)
     }
     return cacheY[k]!
   }
@@ -130,7 +135,7 @@ function topology(dx:number,dz:number,solid=false){
 }
 const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(0,0,true)]
 
-export function level(step:number,seed=73){
+export function level(step:number,seed=73,field=inletField(seed)){
   const geo=new T.BufferGeometry()
   // Both resolutions move together. Upload one record per vertex and
   // reconstruct the constant vertical component of each slope in the shader.
@@ -167,11 +172,11 @@ export function level(step:number,seed=73){
         count++
         xs[k]=a
         zs[k]=b
-        const {dry,high}=climate(u,v,seed)
+        const {dry,high}=field.climate(u,v)
         colors[k]=Math.round(dry*255)+256*Math.round(high*255)
-        heights[k]=fjord(u,v,seed)
-        normals[k*2]=fjord(u-8,v,seed)-fjord(u+8,v,seed)
-        normals[k*2+1]=fjord(u,v-8,seed)-fjord(u,v+8,seed)
+        heights[k]=field.height(u,v)
+        normals[k*2]=field.height(u-8,v)-field.height(u+8,v)
+        normals[k*2+1]=field.height(u,v-8)-field.height(u,v+8)
       }
       // Coarse targets are a subset of these same samples.
       if(heights[k]!<=0)wet=true
@@ -188,8 +193,8 @@ export function level(step:number,seed=73){
     vertices.needsUpdate=true
     return count
   }
-  function reseed(next:number){
-    seed=next
+  function reseed(next:number,nextField=inletField(next)){
+    field=nextField
     // The next update must replace every cached height, zone and slope,
     // even when a restart returns to the very same grid cell.
     xs.fill(NaN)
