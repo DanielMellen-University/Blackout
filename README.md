@@ -27,7 +27,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 ## The cylinder
 
-Run `npm run cylinder:shots` to recreate nine normal chase-flight screenshots: launch, low approach and boosted climb in three fixed seeds. Results are in `artifacts/terrain/cylinder/`, with a contact sheet and coordinates, speeds and clearance in `routes.json`. The script uses the normal Launch button, checks the live HUD every step and leaves no test hooks in the game. Set `CHROMIUM_PATH` to use a local Chromium executable. It captures fixed simulation steps, not a frame-rate benchmark.
+Run `npm run cylinder:shots` to recreate nine normal chase-flight screenshots: launch, low approach and boosted climb in three fixed seeds. Results are in `artifacts/terrain/cylinder/`, with a contact sheet and coordinates, speeds and clearance in `routes.json`. The command builds the production version, uses its normal Launch button and checks the live HUD every step. No test hooks ship in the game. To capture other seeds separately, pass up to eight numbers, for example `npm run cylinder:shots -- 73 616`; those outputs go in a `seeds-…` subfolder. Set `CHROMIUM_PATH` to use a local Chromium executable. It captures fixed simulation steps, not a frame-rate benchmark.
 
 The shell radius is 96 km, with an approximately 603 km circumference. Fly around it to return to the same ground, or follow the unlimited, seeded axial landscape. Up is toward the middle, and controls follow that local up as you fly. A climb tap still makes a small adjustment; sustained climb softens near 71 km above the shell so the camera never has to cross the cylinder axis. There is no separate orbital or gravity simulation.
 

@@ -2,12 +2,15 @@
 import { mkdir,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { createServer } from 'vite'
+import { build,createServer,preview } from 'vite'
 import { chromium } from 'playwright-core'
 
 const viewport={width:960,height:540}
-const output='artifacts/terrain/cylinder'
-const seeds=[987654,3721,43819]
+const args=process.argv.slice(2)
+assert(args.length<=8 && args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
+  'Supply up to eight unsigned 32-bit decimal seeds')
+const seeds=args.length?args.map(Number):[987654,3721,43819]
+const output=args.length?join('artifacts/terrain/cylinder','seeds-'+seeds.join('-')):'artifacts/terrain/cylinder'
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -19,14 +22,16 @@ async function browserOptions(){
   return {channel:'chrome'}
 }
 
-const server=await createServer({server:{host:'127.0.0.1',port:5305,strictPort:true,hmr:false},logLevel:'error'})
-let browser
+// Only the independent reference simulation needs Vite's source loader.
+const reference=await createServer({server:{middlewareMode:true,hmr:false},logLevel:'error'})
+let browser,server
 try{
-  await server.listen()
-  const {createCylinderTerrain}=await server.ssrLoadModule('/rebuild/cylinderTerrain.ts')
-  const {cylinderPilot}=await server.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight}=await server.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
-  const {advance}=await server.ssrLoadModule('/rebuild/race.ts')
+  await build({logLevel:'error'})
+  server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
+  const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
+  const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
+  const {cylinderFlight}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({...await browserOptions(),args:browserArgs})
   const frames=[]
@@ -125,8 +130,9 @@ try{
   }
   await sheet.screenshot({path:join(output,'contact-sheet.png'),fullPage:true})
   await writeFile(join(output,'routes.json'),JSON.stringify({viewport,frames:frames.map(({bytes,...pose})=>pose)},null,2)+'\n')
-  console.log('Saved '+frames.length+' ordinary flight views and '+join(output,'contact-sheet.png'))
+  console.log('Saved '+frames.length+' production flight views and '+join(output,'contact-sheet.png'))
 }finally{
   await browser?.close()
-  await server.close()
+  await server?.close()
+  await reference.close()
 }
