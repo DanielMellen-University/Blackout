@@ -1,4 +1,4 @@
-import { DoubleSide, ShaderMaterial, Vector3 } from 'three'
+import { DoubleSide, ShaderMaterial, Vector3, Vector4 } from 'three'
 
 export const Region = { Hull:0, Glass:1, Wing:2, Tail:3, Fin:4, Fairing:5, Collar:6 } as const
 export type Region = typeof Region[keyof typeof Region]
@@ -9,6 +9,9 @@ export function racingFinish() {
   return new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
+      // XYZ is the unit light direction. W is visibility, or negative
+      // for the studio/flat-world finish.
+      habitatKey: {value:new Vector4(0,0,0,-1)},
       pattern: {value:0},
       pearl: {value:new Vector3(.833,.884,.94)},
       carbon: {value:new Vector3(.035,.058,.105)},
@@ -38,6 +41,7 @@ export function racingFinish() {
 // the fine panel joints as the camera pulls out into orbit.
 const finish = `
 uniform int pattern;
+uniform vec4 habitatKey;
 uniform vec3 pearl, carbon, slate, flare, amber;
 varying vec3 p, n, eye;
 varying vec2 st;
@@ -64,12 +68,33 @@ vec3 horizon(vec3 ray){
   return mix(rock,sky,smoothstep(rim-.024,rim+.024,ray.y));
 }
 
+// Retain cool fill on dark liveries as the direct light falls away.
+// Painted tip lights and the exhaust stay emissive.
+vec3 skyFill(vec3 color,float direct){
+  return color+(1.-direct)*(vec3(.026,.045,.086)-color*vec3(.205,.117,.046));
+}
+
 void main(){
   vec3 N=normalize(n), V=normalize(eye);
   if(dot(N,V)<0.) N=-N;
   vec3 R=reflect(-V,N);
   float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
-  float sun=max(0.,dot(R,normalize(vec3(-.31,.135,.941))));
+  bool studio=habitatKey.w<0.;
+  float direct=studio?1.:habitatKey.w;
+  vec3 key=studio?normalize(vec3(-.54,.65,.61)):habitatKey.xyz;
+  float sun=max(0.,dot(R,studio?normalize(vec3(-.31,.135,.941)):key));
+  vec3 gleam=vec3(1.,.79,.54);
+  if(!studio){
+    // The brightest open sky is along the cylinder's axis. Keep a
+    // broad satin reflection there even when the sun is out of view.
+    vec3 ribbon=normalize(vec3(.44*key.x,.22*key.y,1.));
+    float bounce=.992*dot(vec3(R.xy,abs(R.z)),ribbon);
+    // Pearl light at +Z and ice at the opposite end. Keep the warm
+    // direct glint where it wins, without a hard colour boundary.
+    vec3 skylight=mix(vec3(.64,.82,1.),vec3(1.,.905,.735),.5+.5*R.z);
+    gleam=mix(gleam,skylight,smoothstep(0.,.12,bounce-sun));
+    sun=max(sun,bounce);
+  }
   float x=abs(p.x), z=p.z, y=p.y, u=st.x, v=st.y;
   vec3 paint=pearl, emission=vec3(0.);
   float seam=0., gloss=.082, shade=1.;
@@ -117,10 +142,10 @@ void main(){
       glass+=reflection*(.487+.192*fres);
       glass+=vec3(.65,.34,.148)*exp(-abs(R.y-.19)*7.)*.53;
       glass+=vec3(.36,.65,.88)*(.195*fres+.135*band(sill-.132,.018));
-      glass+=vec3(1.,.93,.73)*.72*pow(sun,86.);
+      glass+=vec3(1.,.93,.73)*.72*pow(sun,86.)*direct;
       glass+=vec3(.22,.54,.75)*.24*band(sill-.074,.023);
       glass*=.56+.44*smoothstep(.05,.365,sill);
-      gl_FragColor=vec4(glass,1.);
+      gl_FragColor=vec4(skyFill(glass,direct),1.);
       return;
     }
     paint=carbon;
@@ -341,8 +366,8 @@ void main(){
       }
     }
   }
-  float light=.585+.178*N.y+.28*max(0.,dot(N,normalize(vec3(-.54,.65,.61))));
+  float light=.585+.178*N.y+.28*direct*max(0.,dot(N,key));
   vec3 c=mix(paint*light,horizon(R),gloss+.237*fres);
-  c+=vec3(1.,.79,.54)*(.17*pow(sun,25.)+.43*pow(sun,192.));
-  gl_FragColor=vec4(c*shade*(1.-.34*seam)+emission,1.);
+  c+=gleam*(.17*pow(sun,25.)+.43*pow(sun,192.))*direct;
+  gl_FragColor=vec4(skyFill(c,direct)*shade*(1.-.34*seam)+emission,1.);
 }`

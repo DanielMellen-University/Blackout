@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { cylinderMaterials, climatePalette, terrainGrain } from './cylinderMaterials'
-import { createCylinderSun } from './cylinderSun'
+import { createCylinderSun, penumbraStart, penumbraEnd } from './cylinderSun'
 import { cylinderGradePitch } from './cylinderGrades'
 import { hash } from './terrainNoise'
 import { cylinderAxialFirstFade, cylinderAxialLastFade } from './cylinderAxial'
@@ -60,17 +60,22 @@ export function createCylinderShellAtlas(grid:CylinderGrid){
 
 export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
+  const sunlight=createCylinderSun(wall)
+  const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   // opacity, penumbra, and horizontal nose direction in the jet's frame
   const jetShadow={value:new T.Vector4(0,0,0,1)}
-  function shadeJet(clearance:number,x:number,z:number){
+  function shadeJet(clearance:number,x:number,z:number,key:T.Vector4){
+    const sun=daylight.value
+    // Altitude relative to the shell, not clearance above the terrain.
+    // The title and Hangar use their original studio light.
+    if(Number.isFinite(clearance))key.set(sun.x,sun.y,sun.z,sunlight.pilotVisibility(origin.value.y))
+    else key.set(0,0,0,-1)
     const fade=1-T.MathUtils.smoothstep(clearance,15,96)
     if(fade<=0||clearance<0){jetShadow.value.x=0;return}
     const horizontal=Math.hypot(x,z),soft=.79+.061*clearance
     if(horizontal>.01)jetShadow.value.set(.37*fade,soft,x/horizontal,z/horizontal)
     else jetShadow.value.set(.37*fade,soft,jetShadow.value.z,jetShadow.value.w)
   }
-  const sunlight=createCylinderSun(wall)
-  const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
   const veil={value:new T.Vector2()}, shell=createCylinderShellAtlas(wall)
   // Never layer the wisps in front of the wall. Use the same directional
@@ -205,7 +210,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       #else
         // Interpolate the incoming horizon *before* thresholding it.
         // Otherwise fine and coarse edges disagree on shadow strength.
-        return 1.-penumbra.y*smoothstep(90.,1450.,penumbra.x);
+        return 1.-penumbra.y*smoothstep(${penumbraStart}.,${penumbraEnd}.,penumbra.x);
       #endif
     }
     const float R=${cylinderRadius.toFixed(1)};

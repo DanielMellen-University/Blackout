@@ -90,6 +90,7 @@ const burst=makeImpact(scene)
 if(v2||isCylinder){burst.camera.far=views.camera.far;burst.camera.updateProjectionMatrix()}
 const jet = createRacer()
 const hangar=customize(jet.finish)
+const jetKey=jet.finish.uniforms.habitatKey!.value as T.Vector4
 scene.add(jet.mesh)
 scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
 const sun = new T.DirectionalLight(0xffce8a,3)
@@ -610,7 +611,7 @@ function frame(now:number){
   }
   const clearance=terrain.agl(p.x,p.y,p.z)
   showAltitude(altitudeReading(clearance))
-  cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z)
+  cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z,jetKey)
   clock.value=p.time
   showSpeed(speedReading())
   showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruiseSpeed+1?'Coast':'Cruise')

@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest'
-import { Vector3 } from 'three'
+import { Vector3, Vector4 } from 'three'
+import { racingFinish } from '../rebuild/livery'
 import { createCylinderClipmap } from '../rebuild/cylinderClipmap'
 import { circumference } from '../rebuild/cylinderCoordinates'
 import { createCylinderPaint } from '../rebuild/cylinderPaint'
@@ -75,4 +76,46 @@ it('shares the same small shadow field on land and sea, refreshing only on wall 
   terrain.material.dispose();water.material.dispose()
   art.dispose();map.dispose()
   expect(freed).toBe(true)
+})
+
+it('filters the four wall neighbours before evaluating visibility at aircraft altitude',()=>{
+  const map=createCylinderClipmap(),wall=map.wall,light=createCylinderSun(wall)
+  const data=light.texture.image.data as Uint8Array,side=light.texture.image.width
+  const mid=(data.length-1)/2
+  wall.offset.set(-.25*wall.spacing,-.75*wall.spacing)
+  data[mid+1]=255
+  const horizon=.25*.25*cylinderReliefCeiling
+  expect(light.pilotVisibility(horizon)).toBe(1)
+  expect(light.pilotVisibility(horizon-770)).toBeCloseTo(.75)
+  expect(light.pilotVisibility(horizon-1450)).toBe(.5)
+  // A new wall cell replaces the centre on a boundary, not the aircraft.
+  wall.offset.set(-wall.spacing,0)
+  expect(light.pilotVisibility(5000)).toBe(.5)
+  wall.offset.set(0,0)
+  data[mid]=255
+  expect(light.pilotVisibility(5000)).toBe(.5)
+  light.dispose();map.dispose()
+})
+
+it('shares terrain daylight during flight and restores the studio key outside it',()=>{
+  const map=createCylinderClipmap(),art=createCylinderPaint(map.wall)
+  const mesh=art.surface(map.rings[0]!,false,false),paint=racingFinish()
+  const key=paint.uniforms.habitatKey!.value as Vector4
+  const studio=key.clone()
+  expect(studio.w).toBeLessThan(0)
+  const light=mesh.material.uniforms.daylight!.value as Vector3
+  const shadow=mesh.material.uniforms.ridgeMap!.value
+  shadow.image.data.fill(255)
+  for(const seed of [73,34920]){
+    art.seed(seed)
+    art.origin.value.y=1200
+    art.shadeJet(180,0,1,key)
+    expect(key.toArray()).toEqual([...light.toArray(),.5])
+    art.origin.value.y=cylinderReliefCeiling
+    art.shadeJet(180,0,1,key)
+    expect(key.toArray()).toEqual([...light.toArray(),1])
+  }
+  art.shadeJet(Infinity,0,1,key)
+  expect(key).toEqual(studio)
+  paint.dispose();mesh.material.dispose();art.dispose();map.dispose()
 })

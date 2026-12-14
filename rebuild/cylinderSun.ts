@@ -1,10 +1,11 @@
-import { DataTexture, LinearFilter, RedFormat, type Vector3 } from 'three'
+import { DataTexture, LinearFilter, MathUtils, RedFormat, type Vector3 } from 'three'
 import { cylinderBandRadius, type CylinderGrid } from './cylinderClipmap'
 import { cylinderReliefCeiling } from './cylinderTerrain'
 
 // The fine rings end at twelve wall cells. Leave room for their moving
 // origin and linear filtering at either edge of the light field.
 const reach=cylinderBandRadius/2+3,side=2*reach+1
+export const penumbraStart=90,penumbraEnd=1450
 
 /** Soft ridge shadows from the existing outer terrain, not a second
  * render or a second set of elevation queries. The key light always
@@ -45,5 +46,16 @@ export function createCylinderSun(wall:CylinderGrid){
     }
     texture.needsUpdate=true
   }
-  return {texture,scale:1/(wall.spacing*side),update,bytes:data.byteLength,dispose:()=>texture.dispose()}
+  // The aircraft is at chart offset zero. The wall snaps down to
+  // whole cells, so the four neighbours are always around its centre.
+  // Match the terrain shader's bilinear filtering before the penumbra.
+  function pilotVisibility(altitude:number){
+    const u=-wall.offset.x/wall.spacing,v=-wall.offset.y/wall.spacing
+    const i=(data.length-1)/2
+    const near=MathUtils.lerp(data[i]!,data[i+1]!,u)
+    const far=MathUtils.lerp(data[i+side]!,data[i+side+1]!,u)
+    const horizon=MathUtils.lerp(near,far,v)*cylinderReliefCeiling/255
+    return 1-.5*MathUtils.smoothstep(horizon-altitude,penumbraStart,penumbraEnd)
+  }
+  return {texture,scale:1/(wall.spacing*side),update,pilotVisibility,bytes:data.byteLength,dispose:()=>texture.dispose()}
 }
