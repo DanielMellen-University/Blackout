@@ -347,8 +347,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
             float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation);
             float snow=smoothstep(-300.,520.,elevation-snowline)*(1.-smoothstep(.19,.57,slope));
-            col=mix(col,vec3(.83,.859,.88),snow);
             float light=dot(normal,sun(up));
+            // Blue shade on the sheltered side keeps far snow from
+            // reading as a flat white sheet when viewed from above.
+            vec3 powder=mix(vec3(.63,.74,.84),vec3(.91,.91,.86),smoothstep(-.38,.76,light));
+            col=mix(col,powder,snow);
             col=col*(.69+.28*smoothstep(-.19,.38,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
             gl_FragColor=vec4(air(col),1.);
           #else
@@ -421,8 +424,15 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee
             +drySnowOffset(aridity+.12*coarse,slope,elevation);
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
-          color=mix(color,mix(vec3(.70,.79,.85),vec3(.94,.92,.87),.38+.38*coarse),snow);
           float shines=dot(face,sun(up));
+          // Separate sunlit powder from cold gullies without replacing
+          // ridge shading or putting a bright outline on the snow line.
+          float lift=smoothstep(-.38,.76,shines+.22*coarse+.18*mottle);
+          vec3 powder=mix(vec3(.62,.736,.83),vec3(.94,.925,.88),lift);
+          float scour=smoothstep(.14,.36,slope)*smoothstep(.01,.31,-.74*veins-.17*mottle);
+          vec3 crust=mix(vec3(.51,.661,.766),vec3(.646,.699,.695),warm);
+          powder=mix(powder,crust,.29*scour);
+          color=mix(color,powder,snow);
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
