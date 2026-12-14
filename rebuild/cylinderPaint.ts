@@ -27,7 +27,7 @@ export function cylinderGrain(){
 
 export function createCylinderPaint(lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
-  const tone={value:new T.Vector2()}
+  const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
   const sky=new T.Mesh(new T.SphereGeometry(105000,24,16),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{zenith,haze},
@@ -52,14 +52,19 @@ export function createCylinderPaint(lowDetail=false){
   const context=`
     uniform vec3 origin, haze, zenith;
     uniform sampler2D grain;
-    uniform vec2 tone;
+    uniform vec3 daylight;
     uniform float clock;
     varying vec3 world;
     varying vec2 mark,gradeAt;
     varying float elevation,aridity,waterLevel;
     const float R=${cylinderRadius.toFixed(1)};
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
-    vec3 sun(){return normalize(vec3(-.48+.28*tone.x,.62,.57+.29*tone.y));}
+    vec3 sun(vec3 up){
+      // The light follows the local shell, not the pilot’s projection
+      // tangent. A distant slope keeps its lighting across camera rebases.
+      vec3 along=vec3(up.y,-up.x,0.);
+      return daylight.x*along+daylight.y*up+vec3(0.,0.,daylight.z);
+    }
     float fleck(vec2 t){return texture2D(grain,t).r-.5;}
     vec3 upland(vec3 soil,float warm,float altitude){
       vec3 high=mix(vec3(.237,.386,.349),vec3(.717,.515,.286),warm);
@@ -87,7 +92,7 @@ export function createCylinderPaint(lowDetail=false){
   `
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
-      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,tone,zenith,haze},
+      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze},
       defines:{...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
@@ -171,7 +176,7 @@ export function createCylinderPaint(lowDetail=false){
           float swell=sin(wave);
           vec3 tangent=vec3(up.y,-up.x,0.);
           vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
-          float g=pow(max(.0,dot(reflect(-sun(),ripple),look)),65.);
+          float g=pow(max(.0,dot(reflect(-sun(up),ripple),look)),65.);
           float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
             *smoothstep(-.18,.11,lap+.22*wash)*clear;
           float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
@@ -198,7 +203,7 @@ export function createCylinderPaint(lowDetail=false){
             col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
             float snow=smoothstep(-300.,520.,elevation-mix(2980.,5280.,warm))*(1.-smoothstep(.19,.57,slope));
             col=mix(col,vec3(.83,.859,.88),snow);
-            float light=dot(normal,sun());
+            float light=dot(normal,sun(up));
             col=col*(.69+.28*smoothstep(-.19,.38,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
             gl_FragColor=vec4(air(col),1.);
           #else
@@ -239,11 +244,12 @@ export function createCylinderPaint(lowDetail=false){
           color=mix(color,vec3(.83,.70,.46)+vec3(.22,.16,.076)*mottle,sand);
           vec3 wet=mix(vec3(.58,.57,.47)+vec3(.12,.11,.08)*mottle,stone*.79,cliffs);
           color=mix(color,wet,tarnEdge()*.68);
-          float lee=clamp(dot(face,normalize(vec3(.63,.02,.77))),-.65,.65);
+          const vec3 wind=normalize(vec3(.63,.02,.77));
+          float lee=clamp(dot(face,wind.x*along+wind.y*up+vec3(0.,0.,wind.z)),-.65,.65);
           float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee;
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
           color=mix(color,mix(vec3(.70,.79,.85),vec3(.94,.92,.87),.38+.38*coarse),snow);
-          float shines=dot(face,sun());
+          float shines=dot(face,sun(up));
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
@@ -259,9 +265,10 @@ export function createCylinderPaint(lowDetail=false){
     return mesh
   }
   function seed(next:number){
-    tone.value.set(.8*Math.sin(next*.003569),.72*Math.cos(next*.004901))
-    zenith.value.setRGB(.28+tone.value.y*.045,.51+tone.value.y*.035,.81+tone.value.x*.04)
-    haze.value.setRGB(.70+tone.value.x*.039,.79+tone.value.y*.046,.91+tone.value.y*.025)
+    const x=.8*Math.sin(next*.003569),z=.72*Math.cos(next*.004901)
+    daylight.value.set(-.48+.28*x,.62,.57+.29*z).normalize()
+    zenith.value.setRGB(.28+z*.045,.51+z*.035,.81+x*.04)
+    haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
   }
   return {surface,sky,seed,clock,origin,dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose()}}
 }
