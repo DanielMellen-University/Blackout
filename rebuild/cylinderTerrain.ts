@@ -5,6 +5,16 @@ import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
 const {abs,cos,floor,max,min,sin}=Math
 export const cylinderSea=0
+// Open-world shores need a shared slope through sea level. The seabed
+// fell away immediately while the land ramp began near-flat; sampling
+// that imbalance bent the visible coast as it moved between cells.
+function outerShore(coast:number,bed:number,distance:number){
+  const edge=abs(coast)
+  if(edge>=.0055||distance<=35500)return bed
+  const soften=(1-ramp(.0024,.0055,edge))*ramp(35500,38000,distance)
+  return bed+(105*coast-bed)*soften
+}
+
 // The current relief profile fits below 30 km. Enforce the envelope
 // at the shared source so high-air collision can rely on it even as
 // new geography is added. This is independent of the flight ceiling.
@@ -67,10 +77,11 @@ export function createCylinderTerrain(seed:number){
     const coast=.185+n(U,V,11,48100,3)+.39*n(U,V,27,21900,7)
       +.111*n(U,V,83,8500,8)
     const s=deltaArc(u,cylinderStartArc)
-    const nearLaunch=abs(s)<35500&&abs(z)<35500
+    const distance=max(abs(s),abs(z))
+    const nearLaunch=distance<35500
     // Offshore cells beyond the launch province use this depth alone.
     // The original seeded basin shaping still happens on the result.
-    if(!nearLaunch&&coast<0)return 211*coast/(.18-coast)
+    if(!nearLaunch&&coast<0)return outerShore(coast,211*coast/(.18-coast),distance)
     const plains=79+165*n(U,V,95,6500,9)+39*n(u,z,269,2300,10)
     let profile=0,mix=0
     // A geological province, not a separate scripted flight surface.
@@ -156,7 +167,6 @@ export function createCylinderTerrain(seed:number){
     const steep=land*(1100+14500*ramp(.10,.87,terrace+.26*bend))*folded
     let y=coast>0?ramp(0,.065,coast)*max(4,plains)+land*(plateau*(.25+.75*gullies)+
       (steep+1600*foothill)*gullies):211*coast/(.18-coast)
-    const distance=max(abs(s),abs(z))
     if(distance>32000&&coast>.14&&y<11500){
       // Inland provinces rise as broad shelves. Keep coasts low and
       // leave the tallest peaks alone; passes remain cut below the shelf.
@@ -165,6 +175,7 @@ export function createCylinderTerrain(seed:number){
       const lowland=1-ramp(3600,11500,y)
       y+=(900+4050*gullies)*province*inland*lowland
     }
+    if(!nearLaunch)return outerShore(coast,y,distance)
     return y+(profile-y)*mix
   }
 
