@@ -45,13 +45,17 @@ export function createCylinderTerrain(seed:number){
     const U=u+4400*bend,V=z+4700*sway
     const coast=.185+n(U,V,11,48100,3)+.39*n(U,V,27,21900,7)
       +.111*n(U,V,83,8500,8)
+    const s=deltaArc(u,cylinderStartArc)
+    const nearLaunch=abs(s)<35500&&abs(z)<35500
+    // Offshore cells beyond the launch province use this depth alone.
+    // The original seeded basin shaping still happens on the result.
+    if(!nearLaunch&&coast<0)return 211*coast/(.18-coast)
     const plains=79+165*n(U,V,95,6500,9)+39*n(u,z,269,2300,10)
     let profile=0,mix=0
     // A geological province, not a separate scripted flight surface.
     // Open coastal valley at launch; let it fade back into the larger
     // world over several ridges. It wraps through the same seam.
-    const s=deltaArc(u,cylinderStartArc)
-    if(abs(s)<35500&&abs(z)<35500){
+    if(nearLaunch){
       const ahead=s*headingX+z*headingZ
       const across=s*headingZ-z*headingX
       const t=phase*.91
@@ -214,6 +218,7 @@ export function createCylinderTerrain(seed:number){
   function aridity(arc:number,z:number){
     const dry=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
     const influence=(1-ramp(14000,39000,abs(deltaArc(arc,cylinderStartArc))))*(1-ramp(14000,39000,abs(z)))
+    if(influence===0)return min(1,max(0,dry))
     return min(1,max(0,dry+(valleyTone+.30*n(arc,z,67,11400,43)-dry)*influence))
   }
   const launchArc=wrapArc(cylinderStartArc)

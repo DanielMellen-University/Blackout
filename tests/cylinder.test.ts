@@ -411,3 +411,12 @@ it('flights entirely above the shared terrain envelope match exact hull sampling
   }
   expect(fast.state).toBe('flying')
 })
+it('retains the exact broad climate outside the launch palette influence',()=>{
+  for(const seed of seeds){
+    const field=createCylinderTerrain(seed)
+    for(const [u,z] of [[181731,133000],[-97568,-5730048],[512,95000],[circumference-320,-95000]] as const){
+      const dry=.49+.52*wrappedNoise(u,z,13,57200,seed+41)+.21*wrappedNoise(u,z,49,19800,seed+42)
+      expect(field.aridity(u,z)).toBe(Math.min(1,Math.max(0,dry)))
+    }
+  }
+})
