@@ -121,8 +121,8 @@ export function createCylinderPaint(lowDetail=false){
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
           float depth=max(0.,waterLevel-elevation);
-          float wash=fleck(mark*vec2(166.,1.)+clock*vec2(.014,-.011));
-          float lap=fleck(mark*vec2(890.,7.)+clock*vec2(-.023,.04));
+          float wash=fleck(mark*vec2(166.,.28125)+clock*vec2(.014,-.011));
+          float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));
           float distanceToEye=length(world-cameraPosition);
           float clear=1.-smoothstep(3200.,22000.,distanceToEye);
           float coast=1.-smoothstep(1.,58.+34.*wash,depth);
@@ -165,9 +165,12 @@ export function createCylinderPaint(lowDetail=false){
           float facet=mix(.31,.055,smoothstep(1150.,11000.,dist));
           face=normalize(mix(normal,face,facet));
           float slope=1.-dot(face,up);
-          float coarse=fleck(mark*vec2(21.,1.));
-          float mottle=fleck(mark*vec2(102.,2.)+vec2(.21,.79));
-          float grit=fleck(mark*vec2(2180.,11.));
+          // The chart is 603 km around but Z repeats in 1,024 m
+          // units. Use equal physical wavelengths, and integer repeats
+          // within each 65,536 m Z rebase. This avoids stretched bands.
+          float coarse=fleck(mark*vec2(21.,.03125));
+          float mottle=fleck(mark*vec2(102.,.171875)+vec2(.21,.79));
+          float grit=fleck(mark*vec2(2180.,3.703125));
           float warm=smoothstep(.37,.78,aridity+coarse*.16);
           vec3 soil=mix(vec3(.33,.49,.304),vec3(.66,.48,.269),warm);
           soil=mix(soil,mix(vec3(.16,.36,.28),vec3(.76,.68,.32),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
@@ -175,7 +178,7 @@ export function createCylinderPaint(lowDetail=false){
           // Project weathered stone into the face as well as along the
           // floor. A vertical bluff should not stretch the grass grain.
           float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
-          float cliffZ=fleck(vec2(mark.x*480.,elevation/261.))+.34*fleck(vec2(mark.x*3240.,elevation/91.));
+          float cliffZ=fleck(vec2(mark.x*2272.,elevation/261.))+.34*fleck(vec2(mark.x*6710.,elevation/91.));
           float exposure=abs(dot(face,along));
           float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
           float layers=.5+.5*sin(elevation*.027+9.*coarse+5.*veins);
@@ -193,7 +196,7 @@ export function createCylinderPaint(lowDetail=false){
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
-            color*=1.+grit*.12+mottle*.20;
+            color*=1.+grit*.15+mottle*.19;
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
