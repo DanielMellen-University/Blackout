@@ -1,8 +1,8 @@
-# Blackout · Random World
+# Blackout · Cylinder preview
 
-Open the game and press Enter to explore Random World. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
+Open this branch and press Enter to fly the inside of the cylinder. The published flat rebuild is unchanged. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
-One world unit is one metre. The speedometer and pause screen show metres per second (m/s). Altitude (AGL) measures vertically from the jet’s centre to the surface immediately below, including the top of the water rather than the lake bed.
+One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre toward the nearest point on the inner wall, including the surface of the sea rather than the seabed.
 
 Every launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
@@ -20,6 +20,16 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 
 The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
 
+## The cylinder
+
+The shell radius is 96 km, with an approximately 603 km circumference. Fly around it to return to the same ground, or follow the unlimited, seeded axial landscape. Up is toward the middle, and controls follow that local up as you fly. A climb tap still makes a small adjustment; sustained climb softens near 71 km above the shell so the camera never has to cross the cylinder axis. There is no separate orbital or gravity simulation.
+
+The closest mesh and the flight query share a roughly 9.2 m contact lattice and the same triangles. Only the render frame follows the jet; its wrapped circumference and unbounded axial position are in double-precision metres. A separate coarse far-wall draw preserves the curve without extending the detail camera across the habitat. This preview uses bounded synchronous terrain grids, with a solid coarse wall at all times. No worker streaming, flowing rivers or elevated lakes are claimed here yet.
+
+- `/?terrain=flat` or `/?terrain=v2`: the previous 42 world.
+- `/?terrain=classic`: the original inlet.
+- The existing terrain capture and biome-map developer views still inspect the flat worlds.
+
 ## Last published version
 
 Current release: **v0.13.0** (`Systems expansion`)
@@ -29,7 +39,7 @@ Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap]
 
 ## Archipelago terrain
 
-Launch flight from the normal menu on the dev server or in a production build. No URL parameter is needed. Older `/?terrain=v2` links still work. To fly the original inlet instead, open `/?terrain=classic`.
+The preserved 42 terrain is available at `/?terrain=flat`; older `/?terrain=v2` links still load it. For the original inlet, open `/?terrain=classic`.
 
 A seed can start you on a beach, above the foothills or beside a high pass. The first six kilometres straight ahead are clear at launch height. Start climbing or turn to follow the valley before reaching the steep faces. The route is picked from the generated landscape, not cut into it. The AGL gauge shows clearance, not the height of the surrounding peaks. Water stays at sea level.
 

@@ -8,7 +8,11 @@ import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
 import { inletAtmosphere, rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
-const place='Random World'
+const params=new URLSearchParams(location.search)
+const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
+const choice=params.get('terrain')
+const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
+const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 el('stage').textContent='Preparing '+place
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
@@ -17,26 +21,28 @@ const renderer = new T.WebGLRenderer({canvas, antialias:true})
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
-const params=new URLSearchParams(location.search)
-// The normal menu and old ?terrain=v2 links share one world path.
-const v2=params.get('terrain')!=='classic'
+// Keep the original inlet and both historical archipelago links playable.
+const v2=!isCylinder&&choice!=='classic'
 // The horizontal clipmap footprint is unchanged, but the vertical
 // separation of a summit and a valley can exceed the old 85 km plane.
-views.camera.far=v2 ? 260000 : 85000
+views.camera.far=isCylinder ? 128000 : v2 ? 260000 : 85000
 views.camera.updateProjectionMatrix()
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const world=createFlightWorld(scene,shot?.seed,{
+const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene):null
+const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
 })
+const world=cylinder?.world??oldWorld!
 const daylight=archipelago?.daylight(world.seed)
-const {terrain,updateSites}=world
+const {terrain}=world
+const updateSites=oldWorld?.updateSites
 const burst=makeImpact(scene)
-if(v2)burst.camera.far=views.camera.far
+if(v2||isCylinder){burst.camera.far=views.camera.far;burst.camera.updateProjectionMatrix()}
 const jet = createRacer()
 const hangar=customize(jet.finish)
 scene.add(jet.mesh)
@@ -44,7 +50,7 @@ scene.add(new T.HemisphereLight(0xffeade,0xdf9b88,1.95))
 const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
 scene.add(sun)
-scene.fog = new T.FogExp2(0xffc79b,0.00056)
+if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
 let resized=true
 function resize(){
   resized=true
@@ -123,19 +129,18 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
   scene.add(mesh)
   return mesh
 }
-const sky=surface(new T.SphereGeometry(3400,48,24),archipelago?.skyShader ?? `
+const sky=isCylinder?undefined:surface(new T.SphereGeometry(3400,48,24),archipelago?.skyShader ?? `
   vec3 col=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
   col+=vec3(.6,.36,.13)*pow(glow,155.);
   col=mix(col,vec3(1.,.996,.85),smoothstep(.9991,.9993,glow));
   gl_FragColor=vec4(col,1.);
 `)
-sky.material.depthWrite=false
-sky.renderOrder=-2
+if(sky){sky.material.depthWrite=false;sky.renderOrder=-2}
 const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
   ? (await import('./terrainStats')).createTerrainStats(atlas?.bytes,stream?.stats) : null
 const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
   ? (await import('./biomeMap')).createBiomeMap() : null
-const levels=world.grids.map(grid=>{
+const levels=(oldWorld?.grids??[]).map(grid=>{
   const step=grid.step
   stats?.watch(grid.geo)
   const rock=surface(grid.geo,archipelago?.rockShader ?? rockShader,{GRID:1},step)
@@ -150,6 +155,7 @@ const levels=world.grids.map(grid=>{
 const keys=new Set<string>()
 type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
 function launch(){
+  if(cylinder)return cylinder.launch()
   const pilot=start()
   pilot.y=world.launchY
   return pilot
@@ -163,6 +169,7 @@ const hud=el('hud'), dial=el('dial')
 const speedReading=()=>Math.round(p.speed)
 const altitudeReading=()=>Math.round(Math.max(0,terrain.agl(p.x,p.y,p.z)))
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
+if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
 function showPanel(title:string,detail:string){
   const ready=phase==='ready'
@@ -244,7 +251,8 @@ window.addEventListener('keydown',e=>{
   }
 })
 function pose(){
-  jet.position.set(p.x,p.y,p.z)
+  if(cylinder)jet.position.set(0,0,0)
+  else jet.position.set(p.x,p.y,p.z)
   jet.orientation.copy(p.hullPose)
   jet.velocity.copy(p.direction).multiplyScalar(p.speed)
   if(phase!=='ready')jet.animate(p.time,p.burning,cruise)
@@ -260,7 +268,7 @@ function titleView(now:number){
   const angle=-.13+.038*drift
   const compact=innerWidth<1020
   const distance=narrow?24*innerHeight/innerWidth:Math.max(18,(compact?48:43)*innerHeight/innerWidth)
-  jet.position.y=world.launchY+70
+  jet.position.y=cylinder?70:world.launchY+70
   jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
   portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
   portrait.lookAt(jet.position)
@@ -281,6 +289,7 @@ function titleView(now:number){
   return portrait
 }
 function updateTerrain(x:number,z:number,dt=0){
+  if(cylinder){cylinder.move(x,p.y,z,p.time);return}
   const begin=stats ? performance.now() : 0
   if(phase==='flying')stream?.tick(x,z,p.direction.x*p.speed,p.direction.z*p.speed)
   else stream?.pause()
@@ -303,14 +312,17 @@ function frame(now:number){
   }
   resized=false
   if(phase==='flying'){
-    advance(p,keys,dt,terrain)
+    advance(p,keys,dt,terrain,cylinder?.flight)
     phase=p.state
     if(p.impact){
       phase='burst'
       keys.clear()
       hud.hidden=true
       jet.mesh.visible=false
-      burst.begin(p.impact,p.direction,terrain.surface)
+      if(cylinder){
+        cylinder.move(p.x,p.y,p.z,p.time)
+        burst.begin(cylinder.crashAt(p.impact),p.direction,cylinder.floor)
+      }else burst.begin(p.impact,p.direction,terrain.surface)
     }
   }
   pose()
@@ -322,7 +334,7 @@ function frame(now:number){
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   atlas?.camera(camera.position)
-  sky.position.copy(camera.position)
+  sky?.position.copy(camera.position)
   // Keep simulation time available to the external flight profiler without a visible clock.
   hud.dataset.flightSeconds=p.time.toFixed(2)
   el('agl').textContent=String(altitudeReading())
@@ -332,7 +344,8 @@ function frame(now:number){
   el('status').textContent=p.burning?'Nitro':'Nitro ready'
   dial.style.setProperty('--thrust',String(Math.min(1,p.speed/cruise)))
   dial.classList.toggle('burn',p.burning)
-  renderer.render(scene,camera)
+  if(cylinder)cylinder.draw(renderer,camera)
+  else renderer.render(scene,camera)
   if(!el('loading').hidden){
     el('loading').hidden=true
     home()
@@ -346,7 +359,7 @@ if(import.meta.env.DEV && shot){
   jet.mesh.visible=false
   updateTerrain(shot.x,shot.z)
   atlas?.camera(camera.position)
-  sky.position.copy(camera.position)
+  sky?.position.copy(camera.position)
   renderer.render(scene,camera)
   el('loading').hidden=true
   canvas.dataset.terrainShot=String(shot.id)

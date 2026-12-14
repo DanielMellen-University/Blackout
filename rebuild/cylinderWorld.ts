@@ -1,0 +1,99 @@
+import * as T from 'three'
+import { setGroundHeightSampler } from '../src/world/ground'
+import { createCylinderClipmap } from './cylinderClipmap'
+import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
+import { createCylinderPaint } from './cylinderPaint'
+import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
+import { start } from './race'
+
+const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
+const up=new T.Vector3(0,1,0)
+
+export function cylinderPilot(field:CylinderTerrain){
+  const pilot=start()
+  pilot.x=field.launchArc;pilot.y=field.launchY
+  pilot.yaw=cylinderLaunchYaw
+  pilot.attitude.setFromAxisAngle(up,pilot.yaw)
+  pilot.hullPose.copy(pilot.attitude)
+  pilot.direction.set(0,0,1).applyQuaternion(pilot.attitude)
+  return pilot
+}
+
+export function createCylinderWorld(scene:T.Scene,seed=randomSeed()){
+  const scenery=new T.Group(), backdrop=new T.Scene()
+  scene.add(scenery)
+  const clipmap=createCylinderClipmap(),art=createCylinderPaint()
+  const farLens=new T.PerspectiveCamera()
+  backdrop.add(art.sky)
+  const pairs=[...clipmap.rings,clipmap.wall].map(ring=>{
+    const far=ring===clipmap.wall
+    const rock=art.surface(ring,false,far),water=art.surface(ring,true,far)
+    ;(far?backdrop:scenery).add(rock,water)
+    return {ring,rock,water}
+  })
+  let field=createCylinderTerrain(seed),changed=true
+  let x=field.launchArc,y=field.launchY,z=0
+  const ground=(sx:number,sz:number)=>cylinderCameraFloor(x,z,sx,sz,field.terrain.surface)
+  const floor=(sx:number,sz:number)=>ground(sx,sz)-y
+  setGroundHeightSampler(floor)
+  art.seed(seed)
+  const terrain={
+    height:(u:number,v:number)=>field.terrain.height(u,v),
+    surface:(u:number,v:number)=>field.terrain.surface(u,v),
+    agl:(u:number,h:number,v:number)=>field.terrain.agl(u,h,v),
+    isWater:(u:number,v:number)=>field.terrain.isWater(u,v),
+    sampleMany:(pairs:Float64Array,results:Float64Array)=>field.terrain.sampleMany(pairs,results)
+  }
+  function restart(next=randomSeed()){
+    seed=next===seed?(next+1)>>>0:next
+    field=createCylinderTerrain(seed)
+    changed=true
+    art.seed(seed)
+    setGroundHeightSampler(floor)
+  }
+  function move(u:number,h:number,v:number,t:number){
+    x=u;y=h;z=v
+    // The complete graphics scene is tangent to the jet. Only the
+    // sampler keeps unbounded double-precision axial coordinates.
+    art.origin.value.set(x,y,z%65536)
+    art.clock.value=t
+    clipmap.move(field,x,z,changed)
+    changed=false
+    for(const {ring,rock,water} of pairs){
+      rock.visible=ring.geometry.userData.dry===true
+      water.visible=ring.geometry.userData.wet===true
+    }
+  }
+  function crashAt(impact:NonNullable<ReturnType<typeof start>['impact']>){
+    const {point,water}=impact
+    const out=projectCylinder(new T.Vector3(),point.x,point.y,point.z,x,z)
+    out.y-=y
+    return {point:out,water}
+  }
+  function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
+    // A separate depth range for the far side. Distant relief must not
+    // reduce the lens and runway precision of the near flight scene.
+    farLens.copy(view,false)
+    farLens.near=170
+    farLens.far=360000
+    farLens.updateProjectionMatrix()
+    art.sky.position.copy(view.position)
+    renderer.autoClear=false
+    renderer.clear()
+    renderer.render(backdrop,farLens)
+    renderer.clearDepth()
+    renderer.render(scene,view)
+    renderer.autoClear=true
+  }
+  const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
+  return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
+    floor,stats:clipmap.stats,
+    dispose(){
+      setGroundHeightSampler(null)
+      for(const {rock,water} of pairs){rock.material.dispose();water.material.dispose()}
+      scenery.removeFromParent()
+      backdrop.clear()
+      clipmap.dispose()
+      art.dispose()
+    }}
+}
