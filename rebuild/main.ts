@@ -15,6 +15,7 @@ const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
 const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 el('stage').textContent='Preparing '+place
+el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
 const renderer = new T.WebGLRenderer({canvas, antialias:true})

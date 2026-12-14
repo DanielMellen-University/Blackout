@@ -24,7 +24,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 The shell radius is 96 km, with an approximately 603 km circumference. Fly around it to return to the same ground, or follow the unlimited, seeded axial landscape. Up is toward the middle, and controls follow that local up as you fly. A climb tap still makes a small adjustment; sustained climb softens near 71 km above the shell so the camera never has to cross the cylinder axis. There is no separate orbital or gravity simulation.
 
-The closest mesh and the flight query share a roughly 9.2 m contact lattice and the same triangles. Only the render frame follows the jet; its wrapped circumference and unbounded axial position are in double-precision metres. A separate coarse far-wall draw preserves the curve without extending the detail camera across the habitat. This preview uses bounded synchronous terrain grids, with a solid coarse wall at all times. No worker streaming, flowing rivers or elevated lakes are claimed here yet.
+The closest mesh and the flight query share a roughly 9.2 m contact lattice and the same triangles. Only the render frame follows the jet; its wrapped circumference and unbounded axial position are in double-precision metres. A separate coarse far-wall draw preserves the curve without extending the detail camera across the habitat. This preview uses bounded synchronous terrain grids, with a solid coarse wall at all times. Seeded inlets can open on either side of the jet. Sloping rocky shoulders, lower green or dry country, and cooler snow blend into the far wall. No worker streaming, flowing rivers or elevated lakes are claimed here yet.
 
 - `/?terrain=flat` or `/?terrain=v2`: the previous 42 world.
 - `/?terrain=classic`: the original inlet.

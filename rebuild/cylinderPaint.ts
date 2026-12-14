@@ -1,13 +1,20 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
+import { hash } from './terrainNoise'
 import type { CylinderGrid } from './cylinderClipmap'
 
 export function cylinderGrain(){
   const n=128,data=new Uint8Array(n*n)
-  let s=0x5d811aaf
-  for(let i=0;i<data.length;i++){
-    s=(Math.imul(s,1664525)+1013904223)>>>0
-    data[i]=s>>>24
+  const blend=(x:number)=>x*x*(3-2*x)
+  function band(x:number,y:number,count:number,seed:number){
+    const px=x*count/n,py=y*count/n
+    const a=Math.floor(px),b=Math.floor(py),u=blend(px-a),v=blend(py-b)
+    const point=(u:number,v:number)=>(hash(u%count,v%count,seed)>>>24)/255
+    const sw=point(a,b),se=point(a+1,b),nw=point(a,b+1),ne=point(a+1,b+1)
+    return sw*(1-u)*(1-v)+se*u*(1-v)+nw*(1-u)*v+ne*u*v
+  }
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i++){
+    data[i]=Math.round(255*(.63*band(x,y,8,57)+.26*band(x,y,23,61)+.11*band(x,y,56,92)))
   }
   const map=new T.DataTexture(data,n,n,T.RedFormat)
   map.wrapS=map.wrapT=T.RepeatWrapping
@@ -48,7 +55,7 @@ export function createCylinderPaint(){
     uniform vec2 tone;
     uniform float clock;
     varying vec3 world;
-    varying vec2 mark;
+    varying vec2 mark,gradeAt;
     varying float elevation,aridity;
     const float R=${cylinderRadius.toFixed(1)};
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
@@ -57,11 +64,11 @@ export function createCylinderPaint(){
     vec3 air(vec3 rgb){
       vec3 ray=world-cameraPosition;
       float d=length(ray);
-      float aerial=1.-exp(-d*0.000011);
-      float mist=smoothstep(3500.,42000.,d)*(1.-smoothstep(450.,5700.,elevation))*.22;
+      float aerial=1.-exp(-d*0.000017);
+      float mist=smoothstep(3800.,34500.,d)*(1.-smoothstep(590.,5100.,elevation))*.17;
       float high=smoothstep(-.04,.74,normalize(ray).y);
-      vec3 tint=mix(haze,mix(zenith,haze,.54),.48*high);
-      rgb=mix(rgb,tint,min(.91,aerial*.82+mist));
+      vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*high);
+      rgb=mix(rgb,tint,min(.89,aerial*.80+mist));
       float outer=smoothstep(124000.,204000.,abs(world.z));
       vec3 sky=mix(haze,zenith,mix(.15,1.,smoothstep(-.48,.79,normalize(ray).y)));
       return mix(rgb,sky,outer);
@@ -74,18 +81,19 @@ export function createCylinderPaint(){
       side:T.DoubleSide,
       vertexShader:`
         attribute vec4 bed;
+        attribute vec2 grade;
         uniform vec2 offset;
         uniform vec3 origin;
         uniform float spacing;
         varying vec3 world;
-        varying vec2 mark;
+        varying vec2 mark,gradeAt;
         varying float elevation,aridity;
         const float R=${cylinderRadius.toFixed(1)}, C=${circumference.toFixed(6)};
         void main(){
           vec2 uv=offset+position.xz*spacing;
           // Keep detail fixed to the surface, including at the wrap.
           mark=vec2((uv.x+origin.x)/C,(uv.y+origin.z)/1024.);
-          elevation=bed.x; aridity=bed.y;
+          elevation=bed.x; aridity=bed.y; gradeAt=grade;
           #ifdef WATER
             float r=R-bed.w;
           #else
@@ -104,16 +112,18 @@ export function createCylinderPaint(){
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
           float depth=max(0.,-elevation);
-          float wash=fleck(mark*vec2(540.,3.)+clock*vec2(.018,-.011));
-          float lap=fleck(mark*vec2(2760.,15.)+clock*vec2(-.023,.04));
-          float coast=1.-smoothstep(1.,62.+30.*wash,depth);
-          vec3 sea=mix(vec3(.043,.149,.294),vec3(.071,.76,.75),coast);
+          float wash=fleck(mark*vec2(166.,1.)+clock*vec2(.014,-.011));
+          float lap=fleck(mark*vec2(890.,7.)+clock*vec2(-.023,.04));
+          float distanceToEye=length(world-cameraPosition);
+          float clear=1.-smoothstep(3200.,22000.,distanceToEye);
+          float coast=1.-smoothstep(1.,58.+34.*wash,depth);
+          vec3 sea=mix(vec3(.060,.227,.346),mix(vec3(.19,.43,.52),vec3(.056,.70,.68),clear),coast);
           vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
           float g=pow(max(.0,dot(reflect(-sun(),up),look)),94.);
-          float reef=(1.-smoothstep(1.6,4.9,abs(depth-5.8+5.3*wash)))
-            *smoothstep(-.29,.2,lap);
-          float foam=(1.-smoothstep(.45,2.6,depth))*smoothstep(-.34,.17,wash+.4*lap);
-          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.11,.18,.19)*wash;
+          float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
+            *smoothstep(-.18,.11,lap+.22*wash)*clear;
+          float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
+          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.065,.12,.14)*(wash+.22*lap)*clear;
           color=mix(color,vec3(.78,.94,.88),max(.64*reef,foam)*(.9-.27*view));
           gl_FragColor=vec4(air(color),1.);
         }
@@ -123,28 +133,34 @@ export function createCylinderPaint(){
           vec3 up=radial();
           vec3 face=normalize(cross(dFdx(world),dFdy(world)));
           if(dot(face,up)<0.)face=-face;
+          vec3 along=vec3(up.y,-up.x,0.);
+          vec3 normal=normalize(up-along*gradeAt.x*R/(R-elevation)-vec3(0.,0.,gradeAt.y));
+          float dist=length(world-cameraPosition);
+          float facet=mix(.31,.055,smoothstep(1150.,11000.,dist));
+          face=normalize(mix(normal,face,facet));
           float slope=1.-dot(face,up);
-          float coarse=fleck(mark*vec2(144.,1.));
-          float mottle=fleck(mark*vec2(880.,3.)+vec2(.21,.79));
-          float grain=fleck(mark*vec2(4576.,11.));
-          float warm=smoothstep(.48,.84,aridity+coarse*.16);
-          vec3 soil=mix(vec3(.31,.50,.335),vec3(.72,.51,.28),warm);
-          soil=mix(soil,mix(vec3(.185,.382,.294),vec3(.68,.68,.35),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
+          float coarse=fleck(mark*vec2(21.,1.));
+          float mottle=fleck(mark*vec2(102.,2.)+vec2(.21,.79));
+          float grit=fleck(mark*vec2(2180.,11.));
+          float warm=smoothstep(.37,.78,aridity+coarse*.16);
+          vec3 soil=mix(vec3(.33,.49,.304),vec3(.66,.48,.269),warm);
+          soil=mix(soil,mix(vec3(.16,.36,.28),vec3(.76,.68,.32),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
           vec3 stone=mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm);
-          float layers=.5+.5*sin(elevation*.065+9.*coarse+4.*mottle);
-          stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.61);
+          float layers=.5+.5*sin(elevation*.029+12.*coarse+5.*mottle);
+          stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.46);
           float cliffs=smoothstep(.09,.43,slope+.085*mottle);
           vec3 color=mix(soil,stone,cliffs);
           float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
           color=mix(color,vec3(.83,.70,.46)+vec3(.22,.16,.076)*mottle,sand);
-          float snowline=mix(2670.,4910.,warm)+540.*coarse+290.*mottle;
-          float snow=smoothstep(-130.,430.,elevation-snowline)*(1.-smoothstep(.22,.71,slope+.095*mottle));
+          float lee=clamp(dot(face,normalize(vec3(.63,.02,.77))),-.65,.65);
+          float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee;
+          float snow=smoothstep(-330.,520.,elevation-snowline)*(1.-smoothstep(.21,.57,slope+.145*mottle));
           color=mix(color,mix(vec3(.70,.79,.85),vec3(.94,.92,.87),.38+.38*coarse),snow);
           float shines=dot(face,sun());
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
-            color*=1.+grain*.11+mottle*.13;
+            color*=1.+grit*.12+mottle*.20;
           #endif
           gl_FragColor=vec4(air(color),1.);
         }

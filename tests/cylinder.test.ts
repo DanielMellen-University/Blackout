@@ -93,7 +93,7 @@ it('flies through the wrap without altitude or attitude jumps and reaches a new 
   }
   expect(passed.has(false)).toBe(true)
   const coast=createCylinderTerrain(73)
-  const u=coast.launchArc+1320*Math.cos(cylinderLaunchYaw),z=-1320*Math.sin(cylinderLaunchYaw)
+  const u=coast.launchArc-1370*Math.cos(cylinderLaunchYaw),z=1370*Math.sin(cylinderLaunchYaw)
   expect(coast.terrain.isWater(u,z)).toBe(true)
   expect(coast.terrain.agl(u,235,z)).toBe(235)
 })
@@ -148,4 +148,14 @@ it('keeps the radial ceiling outside the singularity and permits pitch down imme
   fall.y=at
   cylinderFlight.move(fall,1,-21,0)
   expect(fall.y).toBe(at-21)
+})
+
+it('provides two-sided coastal approaches and distinct wet and warm lowlands',()=>{
+  const a=createCylinderTerrain(73),b=createCylinderTerrain(43819)
+  const x=1370*Math.cos(cylinderLaunchYaw),z=-1370*Math.sin(cylinderLaunchYaw)
+  expect(a.terrain.isWater(a.launchArc-x,-z)).toBe(true)
+  expect(b.terrain.isWater(b.launchArc+x,z)).toBe(true)
+  expect(a.terrain.isWater(a.launchArc+x,z)).toBe(false)
+  expect(b.terrain.isWater(b.launchArc-x,-z)).toBe(false)
+  expect(b.aridity(b.launchArc,0)-a.aridity(a.launchArc,0)).toBeGreaterThan(.20)
 })

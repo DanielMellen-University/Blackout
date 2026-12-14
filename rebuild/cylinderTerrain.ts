@@ -25,6 +25,11 @@ export function wrappedNoise(arc:number,z:number,period:number,axialSpan:number,
 
 export function createCylinderTerrain(seed:number){
   const phase=(hash(seed,7,521)%1048576)*spatialPeriod/1048576
+  const valleyStyle=hash(seed,18,613)
+  const side=valleyStyle&1?1:-1
+  const breadth=.86+.41*((valleyStyle>>>8)&255)/255
+  const warmth=((valleyStyle>>>16)&255)/255
+  const valleyTone=.24+.50*warmth
   const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
   function raw(u:number,z:number){
     const bend=n(u,z,17,29500,1),sway=n(u,z,31,27100,2)
@@ -32,6 +37,41 @@ export function createCylinderTerrain(seed:number){
     const coast=.185+n(U,V,11,48100,3)+.39*n(U,V,27,21900,7)
       +.111*n(U,V,83,8500,8)
     const plains=79+165*n(U,V,95,6500,9)+39*n(u,z,269,2300,10)
+    let profile=0,mix=0
+    // A geological province, not a separate scripted flight surface.
+    // Open coastal valley at launch; let it fade back into the larger
+    // world over several ridges. It wraps through the same seam.
+    const s=deltaArc(u,cylinderStartArc)
+    if(abs(s)<35500&&abs(z)<35500){
+      const ahead=s*headingX+z*headingZ
+      const across=s*headingZ-z*headingX
+      const t=phase*.91
+      const channel=side*(1370+breadth*(1920*(sin(ahead/9980+t)-sin(t))+490*sin(ahead/2720)))
+      const shore=abs(across-channel)-breadth*(690+280*sin(ahead/6260+phase))
+      const flood=24+21*ramp(-.10,.06,coast)
+      const apron=shore>0?ramp(0,1600,shore)*(100+plains*.27)+flood*ramp(0,390,shore):
+          -85*ramp(0,940,-shore)
+      const shoulder=max(0,abs(across-channel)-(2400+850*sin(ahead/13600+t)))
+      const asym=side*(across-channel)<0?.76+warmth*.20:1.15
+      const serration=n(U,V,52,16400,32)+.29*n(U,V,109,8350,33)
+      const ridgeline=.62+.38*ramp(-.58,.63,serration+.35*sin(ahead/10900))
+      const crag=n(U,V,134,7700,18)+.20*n(U,V,289,3650,19)
+      const fold=n(u,z,185,8100,47)+.18*n(u,z,420,2900,48)
+      const foot=ramp(1350,4490,abs(across-channel))
+      const ledges=ramp(-.37,.095,crag)*(.47+.53*ramp(-.14,.26,fold))
+      const fissure=ramp(.018,.22,abs(fold-.16*serration))
+      const spur=foot*(570+1020*ramp(-.39,.49,serration))*ledges*(.31+.69*fissure)
+      const ledge=ramp(2200,10800,shoulder)
+      const high=ramp(3800,19800,shoulder)
+      const back=1-ramp(14300,34100,shoulder)
+      // Allow the inlet to wander inside its broad coastal plain.
+      // Shoulders rise out of both banks, not across the low valley floor.
+      const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
+      profile=apron+bank*(asym*max(0,back)*ridgeline*(1620*ledge+7550*high+spur)
+        +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
+      mix=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
+    }
+    if(mix===1)return profile
     const terrace=n(U,V,15,46000,11)+.31*bend
     const land=ramp(.044,.23,coast)
     const fault=n(U,V,37,36800,13)+.3*n(U,V,60,15700,16)
@@ -42,34 +82,10 @@ export function createCylinderTerrain(seed:number){
     const plateau=4100*ramp(.13,.74,terrace)+3500*ramp(.47,1.04,terrace)
     const gullies=ramp(.022,.40,cut)
     const steep=land*(1100+14500*ramp(.10,.87,terrace+.26*bend))*folded
-    let y=coast>0?ramp(0,.065,coast)*max(4,plains)+land*(plateau*(.25+.75*gullies)+
+    const y=coast>0?ramp(0,.065,coast)*max(4,plains)+land*(plateau*(.25+.75*gullies)+
       (steep+1600*foothill)*gullies):211*coast/(.18-coast)
 
-    // A geological province, not a separate scripted flight surface.
-    // Open coastal valley at launch; let it fade back into the larger
-    // world over several ridges. It wraps through the same seam.
-    const s=deltaArc(u,cylinderStartArc)
-    if(abs(s)<35500&&abs(z)<35500){
-      const ahead=s*headingX+z*headingZ
-      const across=s*headingZ-z*headingX
-      const t=phase*.91
-      const channel=1320+1780*(sin(ahead/7900+t)-sin(t))+760*sin(ahead/2720)
-      const shore=abs(across-channel)-650-290*sin(ahead/4950+phase)
-      const flood=coast<-.05?26:52
-      const apron=shore>0?ramp(0,1600,shore)*(100+plains*.27)+flood*ramp(0,390,shore):
-          -85*ramp(0,940,-shore)
-      const shoulder=max(0,abs(across-channel)-(2400+850*sin(ahead/13600+t)))
-      const asym=across<channel?.78:1.18
-      const ridgeline=.55+.45*ramp(-.53,.50,n(U,V,39,23000,32)+.24*sin(ahead/11300))
-      const ledge=ramp(2200,10800,shoulder)
-      const high=ramp(3800,19800,shoulder)
-      const back=1-ramp(14300,34100,shoulder)
-      const profile=apron+asym*max(0,back)*ridgeline*(1360*ledge+7350*high)
-        +ramp(1050,5100,shoulder)*max(0,plains)*1.2
-      const mix=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
-      y+=(profile-y)*mix
-    }
-    return y
+    return y+(profile-y)*mix
   }
 
   // Bounded, allocation-free contact cache. Entries use canonical
@@ -107,8 +123,9 @@ export function createCylinderTerrain(seed:number){
   }
   const terrain=createTerrainQuery(height, height, ()=>cylinderSea)
   function aridity(arc:number,z:number){
-    const v=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
-    return min(1,max(0,v))
+    const dry=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
+    const influence=(1-ramp(14000,39000,abs(deltaArc(arc,cylinderStartArc))))*(1-ramp(14000,39000,abs(z)))
+    return min(1,max(0,dry+(valleyTone+.30*n(arc,z,67,11400,43)-dry)*influence))
   }
   const launchArc=wrapArc(cylinderStartArc)
   const launchY=235+max(cylinderSea,height(launchArc,0))

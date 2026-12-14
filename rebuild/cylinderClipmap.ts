@@ -34,6 +34,8 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   const geometry=new BufferGeometry(),offset=new Vector2()
   const lattice=new Float32Array(3*count),surface=new Float32BufferAttribute(new Float32Array(4*count),4)
   const target=surface.array as Float32Array
+  const gradients=new Float32BufferAttribute(new Float32Array(2*count),2)
+  const slope=gradients.array as Float32Array
   const packed=[new Float32Array(2*count),new Float32Array(2*count)]
   let table=0
   let data=packed[0]!
@@ -45,6 +47,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   }
   geometry.setAttribute('position',new Float32BufferAttribute(lattice,3))
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
+  geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
   return {geometry,offset,spacing,update(field,u,z,reset){
     const x=wrapArc(u)/spacing, v=z/spacing
@@ -100,8 +103,12 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
       target[4*k+1]=hue
       target[4*k+2]=tangential
       target[4*k+3]=water
+      const west=i>0?k-1:k,east=i<row-1?k+1:k,south=j>0?k-row:k,north=j<rows-1?k+row:k
+      slope[2*k]=(delta[2*east]!-delta[2*west]!)/(spacing*(east-west))
+      slope[2*k+1]=(delta[2*north]!-delta[2*south]!)/(spacing*(north-south)/row)
     }
     surface.needsUpdate=true
+    gradients.needsUpdate=true
     geometry.userData.wet=wet
     geometry.userData.dry=dry
     return changed||1
@@ -120,7 +127,7 @@ export function createCylinderClipmap(){
     ms=performance.now()-begin
   }
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
-  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes:vertices*44}),
+  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes:vertices*52}),
     dispose(){for(const r of [...rings,wall])r.geometry.dispose()}}
 }
 

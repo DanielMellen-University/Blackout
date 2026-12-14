@@ -58,7 +58,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   expect(bed.array).not.toEqual(original)
   grid.move(a,circumference-.03,16019,true)
   expect(bed.array).toEqual(original)
-  expect(grid.stats().bytes).toBeLessThan(1600000)
+  expect(grid.stats().bytes).toBeLessThan(1800000)
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
 })
