@@ -133,11 +133,13 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float snow=smoothstep(2560.+1840.*warm,4440.+2200.*warm,altitude);
         land=mix(land,vec3(.78,.83,.88),snow)*(.61+.39*cellPaint.a);
         vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
-        vec3 surface=mix(land,water,smoothstep(.46,.57,cellPaint.b));
+        float wetted=smoothstep(.46,.57,cellPaint.b);
+        vec3 surface=mix(land,water,wetted);
         float across=(1.-smoothstep(.53,.92,abs(d.z)))*smoothstep(26000.,96000.,travel);
         float aerial=(1.-exp(-travel*mix(.000017,.0000128,high)))*(.80-.29*across);
         vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*smoothstep(-.04,.74,d.y));
         surface=mix(surface,tint,aerial);
+        surface+=vec3(-.026,.019,-.058)*across*smoothstep(62000.,128000.,travel)*wetted;
         return mix(surface,sky,smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(axial)));
       }
       void main(){
@@ -208,6 +210,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       // Use one air model on both sides of the near/far mesh join.
       float across=(1.-smoothstep(.53,.92,abs(direction.z)))*smoothstep(26000.,96000.,d);
       rgb=mix(rgb,tint,min(.89,aerial*(.80-.29*across)+mist*(1.-.59*across)));
+      #ifdef WATER
+        // Keep a cool teal cast on distant water across the habitat so it
+        // reads apart from blue sky. Fade both into the open axis as before.
+        rgb+=vec3(-.026,.019,-.058)*across*smoothstep(62000.,128000.,d);
+      #endif
       float outer=smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(world.z));
       return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
     }
