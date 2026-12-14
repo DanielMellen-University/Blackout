@@ -27,6 +27,18 @@ Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
 
 Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
 
+## Terrain review
+
+With Node 22.17+ on the 22.x line, run `npm ci` once. Then run:
+
+```sh
+npm run terrain:shots
+```
+
+The command starts its own loopback Vite server, captures 24 fixed views across four seeds, and shuts down. Open `artifacts/terrain/contact-sheet.png` to compare them. The same folder contains the individual 960 × 540 PNGs and `poses.json` with world coordinates, angles and seeds. Generated files are ignored by Git. To revisit one frame manually on the dev server, use `/?terrainShot=3` (1–24). Shots use the ordinary terrain, water and landmark renderer, without the jet or menus, at time zero. Camera positions are absolute, not adjusted to follow terrain changes.
+
+Linux x64 uses the pinned headless Chromium dependency. Other systems use an installed Chrome; set `CHROMIUM_PATH` to a local Chromium-compatible browser to override either choice. Software-rendered views are visual evidence, not a hardware FPS benchmark.
+
 ## Terrain diagnostics
 
 In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The current clipmap updates synchronously, so there is no tile queue to measure. GPU memory is unavailable. The overlay is absent by default and from production builds.

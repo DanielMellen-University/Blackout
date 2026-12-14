@@ -26,3 +26,6 @@ AGENTS.md
 *.njsproj
 *.sln
 *.sw?
+
+# Generated terrain review sheets and source captures
+/artifacts/terrain/

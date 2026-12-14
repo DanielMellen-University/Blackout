@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "terrain:shots": "node scripts/cap.mjs",
     "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
@@ -16,7 +17,9 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
     "@types/three": "^0.185.4",
+    "playwright-core": "1.66.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.0",
     "vitest": "^5.0.0"
