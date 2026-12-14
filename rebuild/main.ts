@@ -7,7 +7,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { cylinderRadius } from './cylinderCoordinates'
+import { cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
 import { inletAtmosphere, rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
@@ -17,6 +17,7 @@ const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
 const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
+let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
@@ -216,18 +217,20 @@ function showPanel(title:string,detail:string){
   el('home').hidden=ready
   el('title').textContent=title
   el('tag').textContent=place+'  /  Free flight'
-  el('detail').textContent=detail
+  el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
   playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
   playButton.focus({preventScroll:true})
   deck.scrollTop=0
 }
-function fly(resume=false){
+function fly(resume=false,fromLaunch=false){
   if(graphicsLost)return
   burst.clear()
   keys.clear()
   phase='flying'
   if(!resume){
-    world.restart()
+    if(cylinder&&fromLaunch&&requestedWorld!==undefined)cylinder.world.restart(requestedWorld)
+    else world.restart()
+    requestedWorld=undefined
     p=launch()
     daylight?.reset(world.seed)
     atlas?.adapt(0,0,1)
@@ -243,7 +246,8 @@ function fly(resume=false){
   last=performance.now()
   queueFrame()
 }
-function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'}
+const worldReadout=()=>cylinder?`   ·   World ${world.seed}`:''
+function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'+worldReadout()}
 function pause(){
   if(phase!=='flying')return
   stream?.pause()
@@ -261,7 +265,7 @@ function home(){
   showPanel('',objective)
   queueFrame()
 }
-playButton.onclick=()=>fly(phase==='pause')
+playButton.onclick=()=>fly(phase==='pause',phase==='ready')
 el('restart').onclick=()=>fly()
 el('home').onclick=home
 function help(){
@@ -403,7 +407,7 @@ function frame(now:number){
   }
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'
-    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world')
+    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world'+worldReadout())
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   atlas?.camera(camera.position)

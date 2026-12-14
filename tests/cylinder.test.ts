@@ -2,7 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Double
 import { expect, it } from 'vitest'
 import {
   circumference, cylinderCameraFloor, cylinderCeiling, cylinderColumns, cylinderFlight,
-  cylinderLaunchYaw, cylinderRadius, cylinderStep, deltaArc, projectCylinder, wrapArc
+  cylinderLaunchYaw, cylinderRadius, cylinderStep, deltaArc, parseCylinderSeed, projectCylinder, wrapArc
 } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain, wrappedNoise } from '../rebuild/cylinderTerrain'
 import { advance, start } from '../rebuild/race'
@@ -19,6 +19,15 @@ function plane(seed:number){
   p.direction.copy(forward).applyQuaternion(p.attitude)
   return {p,f}
 }
+
+it('accepts only unsigned decimal world codes, including zero',()=>{
+  expect(parseCylinderSeed('0')).toBe(0)
+  expect(parseCylinderSeed('00043819')).toBe(43819)
+  expect(parseCylinderSeed('4294967295')).toBe(0xffffffff)
+  for(const invalid of [null,'','-1','4294967296','1e4','1.5','0x10',' 32','5 ']){
+    expect(parseCylinderSeed(invalid)).toBeUndefined()
+  }
+})
 
 it('uses the real radius and left-handed convention of the stock chase frame',()=>{
   const p=new Vector3()

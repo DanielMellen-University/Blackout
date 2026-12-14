@@ -48,8 +48,12 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     clearsHull:(u:number,h:number,v:number,r:number)=>field.terrain.clearsHull!(u,h,v,r),
     sampleMany:(pairs:Float64Array,results:Float64Array)=>field.terrain.sampleMany(pairs,results)
   }
-  function restart(next=randomSeed()){
-    seed=next===seed?(next+1)>>>0:next
+  function restart(requested?:number){
+    if(requested!==undefined)seed=requested
+    else{
+      const next=randomSeed()
+      seed=next===seed?(next+1)>>>0:next
+    }
     field=createCylinderTerrain(seed)
     stream?.restart(seed)
     changed=true

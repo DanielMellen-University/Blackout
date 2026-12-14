@@ -10,6 +10,12 @@ export const cylinderCeiling=cylinderRadius-25000
 export const cylinderLaunchYaw=.96
 export const cylinderStartArc=-350
 
+export function parseCylinderSeed(value:string|null){
+  if(!value||!/^\d{1,10}$/.test(value))return undefined
+  const n=Number(value)
+  return n<=0xffffffff?n:undefined
+}
+
 export function wrapArc(arc:number){
   if(arc>=0&&arc<circumference)return arc
   const wrapped=arc%circumference
