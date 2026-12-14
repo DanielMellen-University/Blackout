@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { flightTone } from '../rebuild/flightSound'
+import { afterEach, expect, it, vi } from 'vitest'
+import { flightSound, flightTone } from '../rebuild/flightSound'
 
 it('keeps synthesis inputs finite, bounded and stable after repeated pause/resume',()=>{
   expect(flightTone(-1,false,false)).toEqual(flightTone(0,false,false))
@@ -24,4 +24,70 @@ it('blends boost into the engine and damps the rush in the cockpit without chang
   expect(cockpit.motor).toBe(fast.motor)
   expect(cockpit.airGain).toBeLessThan(fast.airGain)
   expect(cockpit.filter).toBeLessThan(fast.filter)
+})
+
+class DeferredAudio {
+  state: AudioContextState='suspended'
+  readonly sampleRate=32
+  readonly currentTime=0
+  readonly destination={}
+  private pending: Array<()=>void>=[]
+  private readonly node=()=>({connect:vi.fn()})
+  private readonly param=()=>({value:0,setTargetAtTime:vi.fn()})
+  createGain=()=>({...this.node(),gain:this.param()})
+  createBiquadFilter=()=>({...this.node(),type:'',Q:this.param(),frequency:this.param()})
+  createOscillator=()=>({...this.node(),type:'',frequency:this.param(),start:vi.fn()})
+  createBuffer=(_channels:number,length:number)=>({getChannelData:()=>new Float32Array(length)})
+  createBufferSource=()=>({...this.node(),start:vi.fn(),buffer:null,loop:false})
+  resume=vi.fn(()=>new Promise<void>(resolve=>this.pending.push(()=>resolve())))
+  suspend=vi.fn(async()=>{this.state='suspended'})
+  opened(){
+    this.state='running'
+    for(const resolve of this.pending.splice(0))resolve()
+  }
+}
+
+function flightAudioFixture(saved:boolean){
+  vi.useFakeTimers()
+  const audio=new DeferredAudio()
+  const create=vi.fn(function(){return audio})
+  vi.stubGlobal('AudioContext',create)
+  vi.stubGlobal('window',{setTimeout,clearTimeout})
+  vi.stubGlobal('localStorage',{getItem:()=>saved?'on':null,setItem:vi.fn()})
+  const button={setAttribute:vi.fn(),addEventListener:vi.fn(),textContent:''} as unknown as HTMLButtonElement
+  return {audio,create,sound:flightSound(button)}
+}
+afterEach(()=>{
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+it.each(['pausing','muting'] as const)('suspends audio that opens after %s',async(action)=>{
+  const {audio,create,sound}=flightAudioFixture(true)
+  sound.enter()
+  expect(create).toHaveBeenCalledOnce()
+  if(action==='pausing')sound.leave()
+  else sound.toggle()
+  expect(audio.state).toBe('suspended')
+  audio.opened()
+  await Promise.resolve()
+  await vi.advanceTimersByTimeAsync(239)
+  expect(audio.suspend).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(audio.suspend).toHaveBeenCalledOnce()
+  expect(audio.state).toBe('suspended')
+})
+
+it('allocates nothing by default, and keeps one context for active flight after a quick pause',async()=>{
+  const {audio,create,sound}=flightAudioFixture(false)
+  sound.enter()
+  expect(create).not.toHaveBeenCalled()
+  sound.toggle()
+  sound.leave()
+  sound.enter()
+  audio.opened()
+  await vi.advanceTimersByTimeAsync(240)
+  expect(create).toHaveBeenCalledOnce()
+  expect(audio.suspend).not.toHaveBeenCalled()
+  expect(audio.state).toBe('running')
 })

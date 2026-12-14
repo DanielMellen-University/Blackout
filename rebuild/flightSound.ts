@@ -107,7 +107,12 @@ export function flightSound(button:HTMLButtonElement){
       context??=new AudioContext()
       mixer??=createFlightMixer(context)
       nextTone=0
-      void context.resume().then(()=>{if(enabled&&flying)mixer?.audible(true)}).catch(()=>{})
+      void context.resume().then(()=>{
+        // A pause or mute can happen before the browser has opened the
+        // audio graph. Shut it back down then, not while it is still pending.
+        if(enabled&&flying)mixer?.audible(true)
+        else mute()
+      }).catch(()=>{})
     }catch{
       enabled=false
       caption()
