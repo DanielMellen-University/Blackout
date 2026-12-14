@@ -27,6 +27,13 @@ export const cylinderWallAxialCells=68
 const farWidth=cylinderColumns/cylinderWallStride/2
 const {floor,cos,sin,round}=Math
 
+// One rule for the display wall and the clipmap that grows into it.
+// Keep wet/dry crossings and lowland edges where a channel could fit.
+export function cylinderBankSide(ground:number,water:number){
+  const delta=ground-water
+  return delta>75?1:delta< -75?2:0
+}
+
 interface Grid {
   geometry:BufferGeometry
   waterGeometry?:BufferGeometry
@@ -85,7 +92,7 @@ export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,
 
 // Stable lattice with a sliding window of cached samples. Uniforms
 // rebase geometry to the pilot even when no data upload is needed.
-function grid(stride:number,width:number,length:number,hole:number,far?:'render'|'samples'):Grid{
+function grid(stride:number,width:number,length:number,hole:number,far?:'render'|'samples',banks=false):Grid{
   const row=width*2+1,rows=length*2+1,count=row*rows,spacing=cylinderStep*stride
   const geometry=new BufferGeometry(),offset=new Vector2()
   const relief={min:0,max:0}
@@ -238,11 +245,17 @@ function grid(stride:number,width:number,length:number,hole:number,far?:'render'
         if((oddX||oddZ)&&Math.max(Math.abs(i-width),Math.abs(j-length))>=floor(cylinderBlendStart)-2){
           const half=oddX?1-(oddZ?row:0):row
           const a=(k-half)*3,b=(k+half)*3
-          const c=oddX?cs:1,s=oddX?sn:0
-          cr=cylinderRadius*(1-c)+(delta[a]!+delta[b]!)*.5*c
-          ct=(delta[a]!-delta[b]!)*s*.5
-          wr=cylinderRadius*(1-c)+(delta[a+2]!+delta[b+2]!)*.5*c
-          wt=(delta[a+2]!-delta[b+2]!)*s*.5
+          if(banks&&!(cylinderBankSide(delta[a]!,delta[a+2]!)&cylinderBankSide(delta[b]!,delta[b+2]!))){
+            // The refined wall has this real midpoint, not an averaged
+            // parent chord. Retain its height, water level and colour.
+            target[3*k+1]=delta[3*k+1]!
+          }else{
+            const c=oddX?cs:1,s=oddX?sn:0
+            cr=cylinderRadius*(1-c)+(delta[a]!+delta[b]!)*.5*c
+            ct=(delta[a]!-delta[b]!)*s*.5
+            wr=cylinderRadius*(1-c)+(delta[a+2]!+delta[b+2]!)*.5*c
+            wt=(delta[a+2]!-delta[b+2]!)*s*.5
+          }
         }
         chord[4*k]=cr
         chord[4*k+1]=ct
@@ -272,7 +285,8 @@ function grid(stride:number,width:number,length:number,hole:number,far?:'render'
 }
 
 export function createCylinderClipmap(wallMode:'render'|'samples'='render'){
-  const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0))
+  const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0,
+    undefined,wallMode==='samples'&&stride*2===cylinderWallStride))
   const wall=grid(cylinderWallStride,farWidth,cylinderWallAxialCells,nearRadius/2,wallMode)
   let sampleCount=0, ms=0, dropped=0
   function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,first=0,prepare=-1){

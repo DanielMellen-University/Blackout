@@ -1,5 +1,5 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Uint16BufferAttribute } from 'three'
-import { cylinderBandRadius,cylinderWallStride,splitCylinderWallIndices,type CylinderGrid } from './cylinderClipmap'
+import { cylinderBandRadius,cylinderBankSide,cylinderWallStride,splitCylinderWallIndices,type CylinderGrid } from './cylinderClipmap'
 import { wrapArc } from './cylinderCoordinates'
 import type { CylinderTerrain } from './cylinderTerrain'
 
@@ -38,14 +38,15 @@ export function createCylinderBanks(wall:CylinderGrid){
   const samples=new Float32Array(twice*rows*3)
   const rowKeys=new Float64Array(rows)
   let version=-1,firstX=0,firstZ=0,count=0,used=0,changed=0,overflow=false
+  let rimOnly=false
   let previous:CylinderTerrain|undefined
 
   function midpoint(a:number,b:number){
     if(side[a]!&side[b]!)return -1
     const x=points.getX(a)+points.getX(b),z=points.getZ(a)+points.getZ(b)
-    // Do not subdivide edges shared with the axial extension or the
-    // near ring. They keep their exact chord all the way around.
-    if(Math.abs(z)===length||Math.max(Math.abs(x),Math.abs(z))===margin)return -1
+    // The axial extension keeps its regular chord; the final near ring
+    // now follows the same coastal midpoints as the complete wall.
+    if(Math.abs(z)===length||rimOnly&&Math.max(Math.abs(x),Math.abs(z))!==margin)return -1
     const key=(z+length)*(twice+1)+x+width
     if(ids[key])return ids[key]!
     if(count===capacity){overflow=true;return -1}
@@ -109,21 +110,22 @@ export function createCylinderBanks(wall:CylinderGrid){
     // At the bank's .048 grade, 75 m means about 1.56 km along
     // either side. Check those edges even when both ends are dry:
     // a narrow channel can fit entirely between two land samples.
-    for(let i=0;i<original;i++){
-      const delta=data[3*i]!-data[3*i+2]!
-      side[i]=delta>75?1:delta< -75?2:0
-    }
+    for(let i=0;i<original;i++)side[i]=cylinderBankSide(data[3*i]!,data[3*i+2]!)
     relief.min=wall.relief!.min;relief.max=wall.relief!.max
     count=original
     used=0
     overflow=false
+    rimOnly=false
     for(let i=0;i<faces.length&&!overflow;i+=3)split(faces[i]!,faces[i+1]!,faces[i+2]!)
     // Never leave a lone refined edge when a pathological world exhausts
-    // the budget halfway across the wrap. Keep the complete base mesh.
+    // the budget halfway across the wrap. Fall back to the base mesh
+    // except for at most 96 edges required by the near ring.
     if(overflow){
       count=original
-      used=faces.length
-      triangles.set(faces)
+      used=0
+      rimOnly=true
+      ids.fill(0)
+      for(let i=0;i<faces.length;i+=3)split(faces[i]!,faces[i+1]!,faces[i+2]!)
     }
     const sorted=splitCylinderWallIndices(triangles.subarray(0,used),data,land.array as Uint16Array,sea.array as Uint16Array)
     geometry.setDrawRange(0,sorted.landCount)
