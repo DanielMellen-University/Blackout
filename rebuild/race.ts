@@ -118,6 +118,8 @@ const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 export interface FlightSpace {
   pace?:FlightPace
+  /** World translation per simulated metre at the indicated airspeed. */
+  travelScale?:1|4
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }
@@ -162,6 +164,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const sweepSpeed = min(speedCap, max(cruiseSpeed,p.speed) + maxAcceleration*seconds)
   const count = Math.ceil(seconds * sweepSpeed/2)
   const dt = seconds / count
+  const travelScale=space?.travelScale??1
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   if (count && p.state === 'flying') {
     if (keys.has('KeyQ') || keys.has('KeyE') || keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = assistDelay
@@ -190,9 +193,24 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       p.speed=damp(p.speed,target,braking?3:p.speed>cruiseSpeed?1.05:1.65)
     }
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
-    if(space)space.move(p,vx*dt,vy*dt,vz*dt)
-    else {p.x+=vx*dt;p.y+=vy*dt;p.z+=vz*dt}
-    p.time += dt
-    contact(p,terrain,space)
+    if(space&&travelScale>1){
+      const x=vx*dt,y=vy*dt,z=vz*dt
+      // Keep each 2 m contact interval and the original controller
+      // timestep. Do not advance fuel, pitch or banking an extra time.
+      // The L1 path length also covers the tiny local radial transport.
+      const reach=hullReach+travelScale*(Math.abs(x)+Math.abs(y)+Math.abs(z))+.04
+      const clear=terrain.clearsHull?.(p.x,p.y,p.z,reach)
+      for(let slice=1;slice<=travelScale;slice++){
+        space.move(p,x,y,z)
+        if(!clear)contact(p,terrain,space)
+        if(p.impact){p.time+=dt*slice/travelScale;return}
+      }
+      p.time+=dt
+    }else{
+      if(space)space.move(p,vx*dt,vy*dt,vz*dt)
+      else {p.x+=vx*dt;p.y+=vy*dt;p.z+=vz*dt}
+      p.time+=dt
+      contact(p,terrain,space)
+    }
   }
 }

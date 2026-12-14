@@ -39,7 +39,9 @@ try{
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight,cylinderCeiling,cylinderPace,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {findTraversalStart}=await reference.ssrLoadModule('/rebuild/cylinderTraversalStart.ts')
+  const launch=field=>cylinderPilot(field,findTraversalStart(field))
+  const {cylinderTraversalFlight:cylinderFlight,cylinderCeiling,cylinderPace,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   const terrainBand=descent?(await reference.ssrLoadModule('/rebuild/cylinderClipmap.ts')).cylinderRenderBand:null
   await mkdir(output,{recursive:true})
@@ -95,7 +97,7 @@ try{
     console.log('Graphics preset:',lowQuality?'low':'standard',buffer.join('×'))
     await page.keyboard.press('Enter')
     state=await tick(0)
-    const field=createCylinderTerrain(seed),p=cylinderPilot(field)
+    const field=createCylinderTerrain(seed),p=launch(field)
     const capture=async(label,pilot=p,world=seed)=>{
       const file=pad(frames.length+1)+'.png'
       const bytes=await page.screenshot({path:join(output,file)})
@@ -118,11 +120,8 @@ try{
     }
     if(impacts){
       const kind=scenario===0?'Terrain':'Water'
-      const turn=scenario===0?'a':'d',code=scenario===0?'KeyA':'KeyD'
-      const turnFrames=scenario===0?8:4
-      const dive=scenario===0?22:12
-      for(let i=0;i<90&&!p.impact;i++){
-        if(i===0||i===turnFrames)await swap(turn,code,i===0)
+      const dive=scenario===0?12:0
+      for(let i=0;i<105&&!p.impact;i++){
         if(i===dive)await swap('s','KeyS',true)
         advance(p,controls,1/16,field.terrain,cylinderFlight)
         state=await tick(62.5)
@@ -141,7 +140,7 @@ try{
       await page.locator('#play').click()
       state=await tick(0)
       const restart=async(expected,label)=>{
-        const next=createCylinderTerrain(expected),pilot=cylinderPilot(next)
+        const next=createCylinderTerrain(expected),pilot=launch(next)
         assert(state.hud&&state.time===0)
         assert.equal(state.agl,Math.round(next.terrain.agl(pilot.x,pilot.y,pilot.z)))
         assert.equal(state.speed,Math.round(pilot.speed))
@@ -282,7 +281,7 @@ try{
         advance(p,controls,.08,field.terrain,cylinderFlight)
         state=await tick(80)
         verify()
-        if(i===24)await capture('Low approach')
+        if(i===24)await capture('Approach before boost')
         if(i===86)await capture('Boosted climb')
       }
     }

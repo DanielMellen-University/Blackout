@@ -1,10 +1,10 @@
-# Blackout · Half-scale cylinder preview
+# Blackout · 4× cylinder traversal preview
 
 Open this branch and press Enter to fly the inside of the cylinder. The published flat rebuild is unchanged. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
-One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
+One world unit is one metre. Altitude (AGL) measures outward from the jet’s centre to the real surface immediately below it, including water. In this separate arcade comparison, the indicated speed remains 3,000 m/s at cruise and 5,000 m/s at full boost, while translation through the cylinder is four times the indicated speed. Level travel is 12 km/s at cruise and 20 km/s at full boost. Steering response, the clock, the one-second boost and release ramps, and the aircraft model do not speed up. The previous flat worlds keep their original speeds.
 
-Level cruise is 3,000 m/s. Holding Shift reaches the 5,000 m/s cap in about a second; release eases back to cruise over roughly the same time. Climbing or pulling hard can trim a little cruise speed. The previous flat worlds keep their original speeds.
+The takeoff pose is higher and its heading can vary by seed; that leaves time to react at this pace without cutting a new corridor or changing the watersheds. This is a comparison build, not a guarantee that unattended flight stays safe beyond the initial departure. The landscape and visibility are the same as the separate Watersheds preview.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 

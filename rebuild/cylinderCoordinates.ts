@@ -60,6 +60,10 @@ export const cylinderFlight:FlightSpace={
   }
 }
 
+/** Arcade scale used only by the separate cylinder traversal preview. */
+export const cylinderTraversalScale=4 as const
+export const cylinderTraversalFlight:FlightSpace={...cylinderFlight,travelScale:cylinderTraversalScale}
+
 /** Convert a chart point to the render frame tangent to the shell at origin. */
 export function projectCylinder(out:Vector3,arc:number,height:number,axial:number,originArc:number,originZ:number){
   const angle=deltaArc(arc,originArc)/cylinderRadius,r=cylinderRadius-height

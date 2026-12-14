@@ -381,10 +381,11 @@ try{
     await page.getByRole('button',{name:'Launch flight'}).click()
     state=await tick()
     assert(state.live)
-    await page.keyboard.down('a')
-    for(let i=0;i<90&&state.live;i++){
-      if(i===8)await page.keyboard.up('a')
-      if(i===22)await page.keyboard.down('s')
+    // The 4× preview begins from an elevated, seed-selected pose.
+    // A sustained dive after a short wait still produces a dry impact
+    // on this same world and exercises the real graphics-recovery flow.
+    for(let i=0;i<105&&state.live;i++){
+      if(i===12)await page.keyboard.down('s')
       state=await tick(62.5)
     }
     await page.keyboard.up('s')
