@@ -60,11 +60,12 @@ export function createArchipelago(seed:number){
     if(vertex)vertex.zone=regionMix(y,dry,rise,sea,odd,cone?.hot)
     return y
   }
-  const [ox,oz]=valleyStart(seed,relief)
+  const [ox,oz,launchY]=launch(seed,relief)
   function climate(x:number,z:number){
     return {dry:dryness(x,z),high:uplift(x,z)}
   }
   return {
+    launchY,
     height(x:number,z:number){return relief(ox+x,oz+z)},
     climate(x:number,z:number){return climate(ox+x,oz+z)},
     sample(x:number,z:number,out:TerrainSample){
@@ -82,43 +83,88 @@ export function createArchipelago(seed:number){
   }
 }
 
-// Choose an actual valley rather than carving a runway. Compare the
-// relief either side as seen by a player looking ahead, then check the
-// floor all the way from the launch point to the end of a 6 km approach.
 type Field=(x:number,z:number)=>number
-function valleyStart(seed:number,height:Field):[number,number]{
-  let ox=0,oz=0,best=-Infinity
-  const gorge=hash(2,5,seed)%5===0
-  const flank=(m:number)=>ramp(75,420,m)*(1-ramp(gorge?920:490,gorge?1650:950,m))
-  // In the unlikely event that this region has no suitable valley,
-  // search a wider area and allow a low shore instead. Bound both scans.
-  for(let i=0;i<8192&&(i<4096||best===-Infinity);i++){
-    const span=i<4096?32000:128000
-    const x=(hash(i,1,seed)%span-span/2)*10
-    const z=(hash(i,2,seed)%span-span/2)*10
-    if(plate(x,z,seed)>.245)continue
+
+// Menu, player and terrain worker may each request this pure field more
+// than once. Cache only the three coordinates, never a heightfield.
+const starts=new Map<number,[number,number,number]>()
+function launch(seed:number,height:Field){
+  const hit=starts.get(seed)
+  if(hit)return hit
+  const site=pass(seed,height)
+  if(starts.size===16)starts.delete(starts.keys().next().value!)
+  starts.set(seed,site)
+  return site
+}
+
+// Rank broad approaches first, then resolve the skyline of a short list.
+// The score picks a view, never a collision shortcut: check every point
+// of the 10 m centre line before accepting a route. X=0 is a mesh edge.
+function pass(seed:number,height:Field):[number,number,number]{
+  let ox=0,oz=0,oy=138,best=-Infinity
+  const style=hash(seed,101,329)%5
+  const high=style>=3,low=style===0
+  const choices:{x:number,z:number,y:number,score:number}[]=[]
+  for(let i=0;i<3072;i++){
+    const x=(hash(i,1,seed)%32000-16000)*10
+    const z=(hash(i,2,seed)%32000-16000)*10
     const home=height(x,z)
-    if((i<4096&&home<9)||home>86||height(x,z+3000)>94||height(x,z+6000)>94)continue
-    const low=height(x,z+1500),high=height(x,z+4500)
-    if(low>94||high>94)continue
-    const left=height(x+1100,z+1850),right=height(x-1100,z+1850)
-    const west=height(x+2210,z+4250),east=height(x-2210,z+4250)
-    const peaks=max(height(x+3960,z+9400),height(x-3960,z+9400))
-    const sideA=max(flank(left),flank(.44*west))
-    const sideB=max(flank(right),flank(.44*east))
-    const ahead=height(x,z+8700)
-    const light=max(height(x+1250,z+850),height(x-1250,z+850))
-    const score=1.55*(sideA+sideB)+flank(max(left,right))
-      +1.74*ramp(1350,5700,peaks)+flank(.142*height(x,z+12100))
-      +.73*ramp(0,14,low)+.54*ramp(0,14,high)
-      -2.25*ramp(720,2800,ahead)-1.38*ramp(460,1150,light)
-      -1.4*ramp(gorge?1680:820,gorge?3100:1800,max(left,right))
-    if(score<=best)continue
-    let clear=true
-    for(let s=70;s<=6000;s+=70)if(height(x,z+s)>94){clear=false;break}
-    if(!clear)continue
-    for(let s=0;s<=6000;s+=10)if(height(x,z+s)>98){clear=false;break}
-    if(clear){ox=x;oz=z;best=score}
+    if(home<14||home>(low?86:high?25000:2500))continue
+    if(high&&home<1200)continue
+    const y=low?138:Math.round(home+(high?3950:1580))
+    const h=height(x,z+3000),far=height(x,z+6000)
+    if(h>y-50||far>y-50)continue
+    const a=height(x,z+1500),b=height(x,z+4500)
+    if(a>y-50||b>y-50)continue
+    let local=0,open=0,walls=0,visible=0,centre=0,sky=0
+    for(let j=-2;j<=2;j++){
+      let grade=-1,top=0
+      for(const d of [1700,3400,6200,9300,12800,18100,24300,30900]){
+        const rise=height(x+j*d*.334,z+d)-y
+        grade=max(grade,rise/d)
+        if(d<=9300)local=max(local,rise)
+        top=max(top,rise)
+      }
+      if(!j)centre=grade
+      if(grade<.36)open++
+      if(grade>1)walls++
+      visible=max(visible,top)
+      sky+=ramp(.072,.268,grade)*(1-ramp(.325,.598,grade))
+    }
+    const corridor=ramp(.043,.202,centre)*(1-ramp(.285,.46,centre))
+    const relief=ramp(4500,11000,visible)*(1-ramp(18100,38000,visible))
+    const foothill=ramp(1120,3750,local)*(1-ramp(6300,11300,local))
+    const grade=max(height(x+1650,z+1350),height(x-1650,z+1350))-y
+    const sun=1-ramp(1090,2450,grade)
+    const score=1.5*sky+1.05*open-1.16*walls+2.56*corridor+2.63*relief+2.1*foothill+1.36*sun
+      +ramp(0,24,Math.min(h,a,b,far))-.75*ramp(0,1550,y-4500-far)
+    choices.push({x,z,y,score})
   }
-  return [ox,oz]
+  choices.sort((a,b)=>b.score-a.score)
+  for(const {x,z,y,score} of choices.slice(0,32)){
+    let space=0,edge=0
+    for(let j=-5;j<=5;j++){
+      let grade=-1
+      for(let d=580;d<=29100;d+=315+.152*d){
+        grade=max(grade,(height(x+j*d*.129,z+d)-y)/d)
+        if(grade>.83)break
+      }
+      const open=1-ramp(.244,.62,grade)
+      space+=open*(j===0?1.8:1)
+      edge+=ramp(.032,.25,grade)*open
+    }
+    const rank=score*.46+space*1.75+edge
+    if(rank<=best)continue
+    let clear=true
+    for(let s=70;s<=6000;s+=70)if(height(x,z+s)>y-43){clear=false;break}
+    if(!clear)continue
+    for(let s=0;s<=6000;s+=10)if(height(x,z+s)>y-40){clear=false;break}
+    if(clear){ox=x;oz=z;oy=y;best=rank}
+  }
+  // No eligible approach in this province: fly over the highest actual
+  // triangle on the centre line. Do not silently start inside a ridge.
+  if(!Number.isFinite(best)){
+    for(let d=0;d<=6000;d+=10)oy=max(oy,Math.ceil(height(0,d))+280)
+  }
+  return [ox,oz,oy]
 }

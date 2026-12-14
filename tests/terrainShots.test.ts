@@ -34,11 +34,11 @@ it('visits 24 clear archipelago views without moving the old cameras',()=>{
     expect(terrainShot(String(i+1),true)).toMatchObject(pose)
   }
   // The former low inlet cameras are now inside the raised land.
-  for(const id of [2,5,12]){
+  for(const id of [2,5,7,11,13,14,16,17,18]){
     const {seed,x,y,z}=shots[id-1]!
     expect(worlds.get(seed)!.height(x,z)).toBeGreaterThan(y)
   }
-  for(const id of [1,9,10,16,17,22]){
+  for(const id of [1,4,8,10,15,20,21,22,23]){
     const {x,y,z,seed,yaw,pitch}=shots[id-1]!
     expect(archipelagoShots[id-1]).toMatchObject({x,y,z,seed,yaw,pitch})
   }

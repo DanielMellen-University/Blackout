@@ -32,7 +32,7 @@ function harness(){
 }
 
 it('reads the exact field across negative tile boundaries, including coast and hot rock',()=>{
-  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[987654,10,-12,26],[3721,2560,-1,-1]]){
+  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[987654,10,50,3],[3721,2560,-1,-1]]){
     const field=createArchipelago(seed)
     const key={step,x:i,z:j}
     const data=fillTile(field,key)
@@ -100,6 +100,7 @@ it('starts only in flight, covers the forward edge first, and never issues the s
 it('never changes the 10 metre triangle query when real worker tiles arrive mid-flight',()=>{
   const {stream,pool}=harness()
   const cached=stream.createWorld(73),direct=createArchipelago(73)
+  expect(cached.launchY).toBe(direct.launchY)
   const expected=createGround(73,direct)
   const point={height:0,zone:0,water:0},actual={height:0,zone:0,water:0}
   stream.tick(-180,-300,550,-800)

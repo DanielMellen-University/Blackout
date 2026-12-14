@@ -34,5 +34,8 @@ export function createFlightWorld(scene:Scene, seed=randomSeed(), options:WorldO
     // Bump the camera sampler revision to discard cached probes at the same x,z.
     setGroundHeightSampler(terrain.surface)
   }
-  return {terrain,grids,updateSites:sites?.update,restart,get seed(){return seed}}
+  return {terrain,grids,updateSites:sites?.update,restart,
+    get seed(){return seed},
+    get launchY(){return field.launchY??138}
+  }
 }

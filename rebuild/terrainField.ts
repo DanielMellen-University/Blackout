@@ -7,6 +7,8 @@ export interface TerrainSample {
 }
 
 export interface TerrainField {
+  /** Absolute launch height of a clear approach, in metres. */
+  readonly launchY?:number
   height(x:number,z:number):number
   climate(x:number,z:number):{dry:number,high:number}
   /** Optional fused path. It must use the same height as the flight query. */

@@ -53,7 +53,7 @@ it('a cold drainage centre leaves a quieter ice floor between high ridges',()=>{
 it('forms a collapsed summit with a hot basalt floor below the rim, not a water pool',()=>{
   const field=createArchipelago(987654)
   // Same physical vent after moving the origin to the new launch valley.
-  const x=-15100,z=33294
+  const x=64890,z=4324
   const floor=field.inspect(x,z)
   expect(floor.height).toBeGreaterThan(1500)
   expect(primaryRegion(floor.mix)).toBe(region.volcanic)

@@ -140,7 +140,7 @@ export const atlasVertex=`
   #ifdef GRID
     uniform highp sampler2D heightMap;
     uniform vec4 offset;
-    uniform vec2 origin, focus, morphBand;
+    uniform vec2 origin, focus, morphBand, drift;
     uniform vec3 eye;
     uniform int atlasRow;
     uniform float spacing;
@@ -221,6 +221,7 @@ export const atlasVertex=`
       sunlit=daylightAt(local,y);
       relative=vec3(local.x,y,local.y)-eye;
       world=vec3(local.x+origin.x,y,local.y+origin.y);
+      world.xz+=(drift-128.)*26.74;
     #else
       relative=position;
       world=position+cameraPosition;

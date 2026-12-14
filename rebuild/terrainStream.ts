@@ -140,7 +140,7 @@ export function createTerrainStream(spawn=spawnWorker){
       out.water=0
       field.sample(x,z,out)
     }
-    return {height,sample,climate:field.climate}
+    return {height,sample,climate:field.climate,launchY:field.launchY}
   }
   function stats(){
     const sorted=recent.slice().sort((a,b)=>a-b)

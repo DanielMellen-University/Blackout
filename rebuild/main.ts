@@ -16,12 +16,14 @@ const canvas = document.querySelector('canvas')!
 const renderer = new T.WebGLRenderer({canvas, antialias:true})
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
-views.camera.far=85000
-views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
 const params=new URLSearchParams(location.search)
 // The normal menu and old ?terrain=v2 links share one world path.
 const v2=params.get('terrain')!=='classic'
+// The horizontal clipmap footprint is unchanged, but the vertical
+// separation of a summit and a valley can exceed the old 85 km plane.
+views.camera.far=v2 ? 260000 : 85000
+views.camera.updateProjectionMatrix()
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
 const archipelago=v2 ? await import('./archipelagoArt') : null
@@ -34,6 +36,7 @@ const world=createFlightWorld(scene,shot?.seed,{
 const daylight=archipelago?.daylight(world.seed)
 const {terrain,updateSites}=world
 const burst=makeImpact(scene)
+if(v2)burst.camera.far=views.camera.far
 const jet = createRacer()
 const hangar=customize(jet.finish)
 scene.add(jet.mesh)
@@ -146,7 +149,12 @@ const levels=world.grids.map(grid=>{
 })
 const keys=new Set<string>()
 type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
-let p=start(), phase:Phase='ready', last=performance.now()
+function launch(){
+  const pilot=start()
+  pilot.y=world.launchY
+  return pilot
+}
+let p=launch(), phase:Phase='ready', last=performance.now()
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
@@ -178,8 +186,8 @@ function fly(resume=false){
   keys.clear()
   phase='flying'
   if(!resume){
-    p=start()
     world.restart()
+    p=launch()
     daylight?.reset(world.seed)
     atlas?.adapt(0,0,1)
     updateTerrain(p.x,p.z)
@@ -202,7 +210,7 @@ function home(){
   burst.clear()
   stream?.pause()
   phase='ready'
-  p=start()
+  p=launch()
   jet.mesh.visible=true
   showPanel('',objective)
 }
@@ -252,7 +260,7 @@ function titleView(now:number){
   const angle=-.13+.038*drift
   const compact=innerWidth<1020
   const distance=narrow?24*innerHeight/innerWidth:Math.max(18,(compact?48:43)*innerHeight/innerWidth)
-  jet.position.y=208
+  jet.position.y=world.launchY+70
   jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
   portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
   portrait.lookAt(jet.position)

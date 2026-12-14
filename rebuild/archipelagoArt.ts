@@ -16,7 +16,7 @@ export function daylight(seed:number){
     const h=Math.imul(next^(next>>>16),0x9e3779b1)>>>0
     const warm=(h>>>28)/15
     drift.value.set((h>>>8)&255,(h>>>16)&255)
-    lightDir.value.set((h&1?-1:1)*(.65+.18*warm),.61-.23*warm,.51).normalize()
+    lightDir.value.set((h&1?-1:1)*(.65+.18*warm),1.08-.345*warm,.51).normalize()
     zenith.value.set(.123+.09*warm,.407+.046*warm,.839-.077*warm)
     skyline.value.set(.763+.155*warm,.896-.054*warm,.987-.15*warm)
     sunlight.value.set(1.15,1.055-.069*warm,.928-.135*warm)
@@ -27,7 +27,7 @@ export function daylight(seed:number){
 
 // Keep the far silhouette long. Blue air settles between lower ridges;
 // summits remain legible above it. The final fade meets the sky before
-// the last clipmap edge or the 85 km camera plane.
+// the last clipmap edge or the extended vertical clip plane.
 export const atmosphere=`
   uniform vec2 drift;
   uniform vec3 lightDir, zenith, skyline, sunlight;
@@ -57,11 +57,15 @@ export const atmosphere=`
     skyColor+=vec3(.17,.145,.095)*pow(glow,15.);
     #ifdef GRID
       float dist=length(relative);
-      float valley=1.-smoothstep(90.,1850.,world.y);
-      float pool=smoothstep(400.,6200.,dist)*(1.-smoothstep(9500.,25500.,dist));
-      float veil=.48*(1.-exp(-.000086*dist))+.29*smoothstep(9500.,42000.,dist)
-        +.24*smoothstep(43000.,73500.,dist)+.133*valley*pool;
-      veil=min(1.,veil);
+      // The page edge is horizontal. Use the thinner vertical column
+      // for high views instead of losing an entire mountain to its height.
+      float horizontal=length(relative.xz);
+      float path=length(vec2(horizontal,min(26400.,.215*abs(relative.y))));
+      float valley=1.-smoothstep(880.,9800.,world.y);
+      float pool=smoothstep(160.,6400.,path)*(1.-smoothstep(12600.,29800.,path));
+      float veil=.426*(1.-exp(-.000069*path))+.198*smoothstep(8300.,51000.,path)
+        +.122*valley*pool;
+      veil=mix(veil,1.,max(smoothstep(39700.,73500.,horizontal),smoothstep(210000.,248000.,dist)));
       vec3 mist=mix(vec3(.354,.542,.729),horizon,.13+.48*pow(glow,5.));
       vec3 air=mix(mist,skyColor,smoothstep(3800.,37500.,dist));
     #endif
@@ -155,14 +159,15 @@ export const rockShader=`
   vec3 base=mix(shale,plants,soil*(1.-highRock));
   float beach=(1.-smoothstep(.5,10.,elevation+4.*wash+2.*fleck))*smoothstep(.61,.95,bed.y);
   base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
-  tone*=sunlit;
-  vec3 shade=base*vec3(.288,.407,.557)+vec3(.025,.043,.083);
+  // Broad skylight still models the faces in a deep mountain shadow.
+  tone*=mix(.27,1.,sunlit);
+  vec3 shade=base*vec3(.365,.447,.59)+vec3(.036,.055,.092);
   vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
   // Ice catches blue skylight on broken shelves, even in deep shade.
   float snowHeight=world.y+389.*wash+108.*fleck-168.*bed.x+417.*(bed.y-.73)+320.*brush+148.*grit;
   float snow=smoothstep(-42.,127.,snowHeight-ecoMix.w)
     *smoothstep(.56-.17*ice,.82-.11*ice,bed.y+.22*wash+.42*brush+.23*grit+.16*bump.y);
-  vec3 frost=mix(vec3(.334,.483,.697),vec3(1.,.993,.979),tone);
+  vec3 frost=mix(vec3(.396,.53,.741),vec3(1.,.993,.979),tone);
   vec3 blueIce=mix(vec3(.309,.511,.714),vec3(.878,.967,.998),.69*tone+.31*stone);
   // A blue fracture and a paler lip across the low, snow-covered ice.
   // Suppress lines thinner than the sampling footprint at long range.

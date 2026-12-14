@@ -157,7 +157,7 @@ export function highlands(x:number,z:number,seed:number,c:number,rise:number,
   const river=noise((x+z*.12)/15700,z/20800,seed+83)
   const cut=noise(z/6400,x/4690,seed+84)
   const slope=Math.abs(river+.167*cut)
-  const floor=ramp(.043,.407,slope)
+  const floor=ramp(.029,.426,slope)
   const platform=(1570*lower+3060*upper)*(1+.16*cut+.14*terrace)
   const foothill=rise*630+430*(noise(a/3350,b/2700,seed+90)+.46)*lower
   const relief=(y-plain)*1.18+Math.max(0,platform+foothill)
@@ -165,7 +165,9 @@ export function highlands(x:number,z:number,seed:number,c:number,rise:number,
   // Lift the entire basin above low passes under the rarest ranges.
   // The low-frequency field, not tiny variations in the shoreline or
   // channels, controls the tallest peaks and their shoulders.
-  if(mass<=.15)return bottom
+  const bank=river+.167*cut
+  const shelter=ramp(.131,.463,noise(x/70900,z/53800,seed+96)+.148*noise(z/31600,x/19600,seed+97))
+  if(mass<=.15)return terraceHeight(bottom,bank,0,shelter)
   const h=ramp(.15,1,mass)
   const bend=noise(a/24300,b/29300,seed+87)
   const axis=noise((a+5750*bend)/26300,b/71400,seed+88)
@@ -174,5 +176,25 @@ export function highlands(x:number,z:number,seed:number,c:number,rise:number,
   const ridge=1-ramp(.012,.81,Math.abs(fold+.22*axis))
   const spine=1-Math.abs(noise(a/8000,b/15700,seed+91))
   const peak=10500+9850*crown+4430*ridge*crown+2110*spine*spine
-  return bottom+h*(680+h*peak)
+  const cap=h*(680+h*peak)
+  return terraceHeight(bottom,bank,cap*(1+3.67*ramp(130,25800,cap)),shelter)
+}
+
+// Several rivers cross the same plateau. The sloping toe reaches a
+// pronounced shelf on one side of a valley, a longer ramp on the other.
+// Keep the low plains, and break up the upper country above the shelf.
+function terraceHeight(y:number,bank:number,cap:number,shelter:number){
+  if(y<=100)return y+cap
+  const m=y-100
+  const slope=Math.abs(bank)
+  const steep=ramp(-.16,.20,bank)
+  const toe=ramp(.05,.225,slope)
+  const flank=ramp(.10-.05*steep,.44-.09*steep,slope)
+  const upper=ramp(.24,.58,slope)
+  const t=ramp(100,1440,y)
+  const gain=1.37+1.45*toe+4.62*flank+1.63*upper
+  const back=.63+.56*toe+1.12*upper
+  const strength=gain+(back-gain)*shelter
+  const platform=m*(1+t*(strength-1))
+  return 100+platform/(1+.000003*platform)+cap
 }
