@@ -23,6 +23,13 @@ export function parseCylinderSeed(value:string|null){
   return n<=0xffffffff?n:undefined
 }
 
+// Start variants are explicitly versioned, separate from the world seed.
+// A normal saved world or an unknown selector must keep its coastal start.
+export type CylinderStart='upland-v1'
+export function parseCylinderStart(params:URLSearchParams):CylinderStart|undefined{
+  if(params.get('start')==='upland'&&(params.get('startVersion')??'1')==='1')return 'upland-v1'
+}
+
 export function wrapArc(arc:number){
   if(arc>=0&&arc<circumference)return arc
   const wrapped=arc%circumference

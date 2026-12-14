@@ -6,7 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
+import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed, parseCylinderStart } from './cylinderCoordinates'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
@@ -18,6 +18,7 @@ const lowQuality=isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
 const maxBoost=isCylinder?cylinderPace.nitroMax:nitroMax
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
+const startMode=isCylinder?parseCylinderStart(params):undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
@@ -77,7 +78,7 @@ const fallback=isCylinder?null:await worldChunk(Promise.all([
 const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
+const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality,startMode):null
 const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -240,6 +241,10 @@ el('copy-world-link').onclick=async()=>{
   link.search=''
   link.hash=''
   link.searchParams.set('seed',String(world.seed))
+  if(cylinder?.world.startMode==='upland-v1'){
+    link.searchParams.set('start','upland')
+    link.searchParams.set('startVersion','1')
+  }
   try{
     if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable')
     await navigator.clipboard.writeText(link.href)
@@ -322,7 +327,9 @@ function showPanel(title:string,detail:string){
   linkBox.hidden=true
   linkBox.value=''
   el('title').textContent=title
-  el('tag').textContent=place+'  /  Free flight'
+  const selected=startMode&&(!ready||requestedWorld!==undefined)
+  const variant=selected?(cylinder?.world.startMode?'Upland':'Coast'):'Free flight'
+  el('tag').textContent=place+'  /  '+variant
   el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
   playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
   if(graphicsLost){

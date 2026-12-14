@@ -14,6 +14,18 @@ Open a seed link on this build and press **Launch**. The seed selects the first 
 
 The same number can produce different terrain on older builds. The separate `/?terrain=flat` and `/?terrain=v2` options load the previous archipelago; `/?terrain=classic` loads the original inlet. These worlds do not use the cylinder generator or its seed-link handling.
 
+## Try an inland start
+
+Open one of these links and press **Launch**:
+
+- `/?seed=2020180402&start=upland&startVersion=1` starts above a golden valley with a lake and snowy ridges ahead.
+- `/?seed=379243342&start=upland&startVersion=1` starts on a shelf looking across a broad blue channel toward green grassland.
+- `/?seed=359703551&start=upland&startVersion=1` starts in a green pass below a snow-covered range.
+
+The jet starts 810 m above the surface at a different place on the same map. The terrain and controls are unchanged. The route finder checks 36 km straight ahead (12 seconds at cruise, less under boost) and looks for dry ground under the flight path for the first 12 km. You can still see water nearby. Watch for rising ground and steer or climb before the route ends.
+
+Use `/?start=upland` for a random inland flight. Restart, R and Fly again try another world with the same preference. If a safe inland route isn't found, the flight starts at the coast instead. **Copy world link** preserves the actual start: inland links include the version and coastal links use only the seed. A plain seed link, unknown version or ordinary launch always keeps its original coastal route.
+
 ## What changes as you fly
 
 - **Land and water.** A seeded network of basins and tributaries cuts across folded highlands. Some channels join, some open into bays, and others start as high dry passes. Gently graded banks keep the waterline close to the same place at different viewing distances. High lakes sit inside their own rims. The water levels are fixed, not a flow simulation.
