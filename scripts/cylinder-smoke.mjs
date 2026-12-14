@@ -292,13 +292,45 @@ try{
     assert(!state.live&&state.detail.endsWith('World 616'))
     assert.deepEqual(state.canvas,[787,442])
     await page.keyboard.press('Escape');assert((await tick()).live)
+
+    await page.goto(server.resolvedUrls.local[0]+'?seed=616',{waitUntil:'domcontentloaded'})
+    for(let i=0;i<190;i++){
+      state=await tick(16)
+      if(state.ready)break
+      await page.waitForTimeout(10)
+    }
+    assert(state.ready)
+    await page.getByRole('button',{name:'Launch flight'}).click()
+    state=await tick()
+    assert(state.live)
+    await page.keyboard.down('a')
+    for(let i=0;i<90&&state.live;i++){
+      if(i===8)await page.keyboard.up('a')
+      if(i===22)await page.keyboard.down('s')
+      state=await tick(62.5)
+    }
+    await page.keyboard.up('s')
+    assert(!state.live&&await page.locator('#panel').isHidden(),'Did not reach the terrain impact animation')
+    const contactTime=state.time
+    assert(await loseGraphics())
+    await page.getByText('Waiting for 3D graphics',{exact:true}).waitFor()
+    assert(await page.locator('#loading-retry').evaluate(e=>e===document.activeElement))
+    assert.equal((await tick(1000)).time,contactTime)
+    await restoreGraphics()
+    assert(await page.locator('#loading').isHidden())
+    for(let i=0;i<42&&await page.locator('#panel').isHidden();i++)state=await tick(62.5)
+    assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail.endsWith('World 616'),
+      'Graphics recovery replaced the impact report or changed the world')
+    await page.getByRole('button',{name:'Fly again'}).click()
+    state=await tick()
+    assert(state.live&&state.time==='0.00')
   }else{
     console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
   }
   assert.deepEqual(errors,[])
   await page.close()
   await checkEarlyGraphicsLoss(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar graphics recovery and screen detail.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery and screen detail.')
 }finally{
   await browser?.close()
   await server.close()

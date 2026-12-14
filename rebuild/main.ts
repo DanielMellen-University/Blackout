@@ -393,8 +393,10 @@ function holdGraphics(){
   keys.clear()
   pause()
   const loading=el('loading')
-  if(!loading.hidden&&!loading.hasAttribute('data-load-error')){
-    loading.dataset.waitingForGraphics=''
+  const duringImpact=phase==='burst'
+  if((!loading.hidden||duringImpact)&&!loading.hasAttribute('data-load-error')){
+    loading.dataset.waitingForGraphics=duringImpact?'impact':'startup'
+    loading.hidden=false
     el('stage').textContent='Waiting for 3D graphics'
     const help=el('loading-help')
     help.textContent='Reload Blackout if graphics don’t return.'
@@ -419,10 +421,17 @@ canvas.addEventListener('webglcontextrestored',()=>{
   graphicsLost=false
   const loading=el('loading')
   if(loading.hasAttribute('data-waiting-for-graphics')&&!loading.hasAttribute('data-load-error')){
+    const resumeImpact=loading.dataset.waitingForGraphics==='impact'
     delete loading.dataset.waitingForGraphics
     el('stage').textContent='Preparing '+place
     el('loading-help').hidden=true
     el('loading-retry').hidden=true
+    if(resumeImpact){
+      // Resume the interrupted scene, not the startup path that opens Home
+      // after the next frame. The contact and its world have already landed.
+      loading.hidden=true
+      canvas.focus({preventScroll:true})
+    }
   }
   const returnToPlay=document.activeElement===graphicsRetry
   graphicsNotice.hidden=true
