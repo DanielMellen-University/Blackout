@@ -4,7 +4,7 @@ Open the game and press Enter to explore Random World. A and D turn the jet. Tur
 
 One world unit is one metre. The speedometer and pause screen show metres per second (m/s). Altitude (AGL) measures vertically from the jet’s centre to the surface immediately below, including the top of the water rather than the lake bed.
 
-Every launch and restart, including R and Fly again after impact, generates a fresh world beyond the familiar starting inlet. Resuming a paused flight or switching cameras keeps the current world. Follow the water through the mountains, or cross the ridges to find plains, lakes, dunes and sandstone country. The ground continues generating as you fly.
+Every launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
@@ -27,15 +27,15 @@ Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
 
 Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
 
-## Archipelago terrain preview
+## Archipelago terrain
 
-Open `/?terrain=v2` on the dev server or in a production build. The menu and flight controls are the same. Start Free Flight to fly a new coast; R, Restart and Fly again roll a new world and lighting. Pause, resume and camera changes keep the current one. Remove the query string and reload for the original world.
+Launch flight from the normal menu on the dev server or in a production build. No URL parameter is needed. Older `/?terrain=v2` links still work. To fly the original inlet instead, open `/?terrain=classic`.
 
 This is a separate seeded field, not new paint over the inlet. It selects a coastal start from the generated world. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
 
 Near 1,500 m/s or 1,200 m above the ground, the two fine squares collapse into their parent rings in sequence. Only compact central patches remain. The inner 100 m keeps the 10 m triangles for contact and AGL, even at full boost; replacing them outright with 40 m terrain can move a steep slope by tens of metres. Both camera and flight queries always use the same fine surface.
 
-The preview reuses a fixed grid at nine scales. Heights and climate codes wrap in two shared texture pages, one for the two fast inner levels and one for the other seven. Geometry and camera coordinates rebase every 16 km; simulation coordinates stay in world metres.
+The renderer reuses a fixed grid at nine scales. Heights and climate codes wrap in two shared texture pages, one for the two fast inner levels and one for the other seven. Geometry and camera coordinates rebase every 16 km; simulation coordinates stay in world metres.
 
 ## Terrain review
 
@@ -45,9 +45,9 @@ With Node 22.17+ on the 22.x line, run `npm ci` once. Then run:
 npm run terrain:shots
 ```
 
-The command starts its own loopback Vite server, captures 24 fixed views across four seeds, and shuts down. Open `artifacts/terrain/contact-sheet.png` to compare them. The same folder contains the individual 960 × 540 PNGs and `poses.json` with world coordinates, angles and seeds. Generated files are ignored by Git. To revisit one frame manually on the dev server, use `/?terrainShot=3` (1–24). Shots use the ordinary terrain and water renderer, without the jet or menus, at time zero. Camera positions are absolute, not adjusted to follow terrain changes.
+The command starts its own loopback Vite server, captures 24 fixed views across four seeds, and shuts down. Open `artifacts/terrain/v2/contact-sheet.png` to compare them. The same folder contains the individual 960 × 540 PNGs and `poses.json` with world coordinates, angles and seeds. Generated files are ignored by Git. To revisit one frame manually on the dev server, use `/?terrainShot=3` (1–24). Shots use the ordinary terrain and water renderer, without the jet or menus, at time zero. Camera positions are absolute, not adjusted to follow terrain changes.
 
-For the new field run `npm run terrain:shots -- --v2`. The 24 new-world poses use a separate `artifacts/terrain/v2/` folder; they do not overwrite the inlet captures. Compare views 1, 2, 5, 9, 10, 12, 16, 17 and 22 at the exact same positions in both worlds. The other poses survey the new coastline and interior. Open `/?terrain=v2&terrainShot=9` to revisit the new alpine view in development.
+For the old inlet run `npm run terrain:shots -- --classic`. Its 24 captures remain in `artifacts/terrain/` and do not overwrite the new field. The older `--v2` option still captures the default field. Compare views 1, 2, 5, 9, 10, 12, 16, 17 and 22 at the exact same positions in both worlds. The other poses survey the new coastline and interior. Open `/?terrainShot=9` to revisit the new alpine view in development.
 
 Buildings and their rooftop collisions are off by default. To inspect the old sites, open `/?landmarks=1` in free flight or add `&landmarks=1` to a dev capture URL. This restores the mesh and the same rooftop heights for collision, camera clearance and AGL. Remove the flag and reload to return to bare terrain and water.
 
@@ -55,11 +55,11 @@ Linux x64 uses the pinned headless Chromium dependency. Other systems use an ins
 
 ## Terrain diagnostics
 
-Run `npm run terrain:shots -- --regions` for 15 additional fixed views, one per climate region, saved to `artifacts/terrain/regions/`. Open `/?terrain=v2&survey=regions&terrainShot=14` in development to revisit the volcanic crater. The regular 24 views and gameplay stay separate.
+Run `npm run terrain:shots -- --regions` for 15 additional fixed views, one per climate region, saved to `artifacts/terrain/regions/`. Open `/?survey=regions&terrainShot=14` in development to revisit the volcanic crater. The regular 24 views and gameplay stay separate.
 
-Open `/?terrain=v2&biomeMap=1` on the **development server** for a 200 × 200 km climate survey and a marker at the jet. Each pixel samples the dominant region in one kilometre; thin beaches may fall between samples. +Z is up, +X is left. The map recentres near the edge and regenerates on every new world. It reads the climate field, not the colour of the screen. It samples 40,000 points on redraw, so leave it off for timing runs.
+Open `/?biomeMap=1` on the **development server** for a 200 × 200 km climate survey and a marker at the jet. Each pixel samples the dominant region in one kilometre; thin beaches may fall between samples. +Z is up, +X is left. The map recentres near the edge and regenerates on every new world. It reads the climate field, not the colour of the screen. It samples 40,000 points on redraw, so leave it off for timing runs.
 
-In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and any enabled sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The preview also reports the raw height-map payload per copy (CPU and GPU), not full driver memory. In the archipelago preview, add `&terrainStats=1` to see the three generation workers, pending work, recent worker p95 (up to 128 accepted tiles), vertex hits versus direct samples and tile payload (resident plus in flight). Nine 5 × 5 caches of 128 × 128 vertices use at most 57 MiB including three in-flight tiles. The fallback world and fixed captures are synchronous; blocked workers also fall back to the exact same field. Full GPU memory is unavailable. The overlay is absent by default and from production builds.
+In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and any enabled sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The overlay also reports the raw height-map payload per copy (CPU and GPU), not full driver memory. On the default field this includes the three generation workers, pending work, recent worker p95 (up to 128 accepted tiles), vertex hits versus direct samples and tile payload (resident plus in flight). Nine 5 × 5 caches of 128 × 128 vertices use at most 57 MiB including three in-flight tiles. The fallback world and fixed captures are synchronous; blocked workers also fall back to the exact same field. Full GPU memory is unavailable. The overlay is absent by default and from production builds.
 
 ## Random World frame diagnostic
 

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const regions=process.argv.includes('--regions')
-const v2=regions||process.argv.includes('--v2')
+const v2=regions||!process.argv.includes('--classic')
 const output=regions?'artifacts/terrain/regions':v2?'artifacts/terrain/v2':'artifacts/terrain'
 const viewport={width:960,height:540}
 const pad=n=>String(n).padStart(2,'0')
@@ -77,7 +77,7 @@ try{
   const frames=[]
   for(const [i,shot] of shots.entries()){
     const id=i+1, file=pad(id)+'.png'
-    await page.goto(url+'?terrainShot='+id+(v2?'&terrain=v2':'')+(regions?'&survey=regions':''))
+    await page.goto(url+'?terrainShot='+id+(v2?'':'&terrain=classic')+(regions?'&survey=regions':''))
     await page.waitForSelector('canvas[data-terrain-shot="'+id+'"]')
     const bytes=await page.screenshot({path:join(output,file)})
     if(errors.length)throw new Error(file+': '+errors.join('\n'))

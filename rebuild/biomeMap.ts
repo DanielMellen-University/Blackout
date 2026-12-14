@@ -1,4 +1,4 @@
-// This module is imported only with ?terrain=v2&biomeMap=1 in development.
+// This module is imported only with ?biomeMap=1 in development.
 // The chart is an overhead field survey, not a map of rendered pixels.
 import { createArchipelago } from './archipelago'
 import { regionNames, regionTints } from './regions'

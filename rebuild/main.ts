@@ -20,10 +20,10 @@ views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
 const params=new URLSearchParams(location.search)
-const v2=params.get('terrain')==='v2'
+// The normal menu and old ?terrain=v2 links share one world path.
+const v2=params.get('terrain')!=='classic'
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
-// The previous world remains playable unchanged when terrain=v2 is absent.
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
