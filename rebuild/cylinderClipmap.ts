@@ -186,7 +186,13 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
         chord[4*k+3]=wt
       }
       const west=i>0?k-1:k,east=i<row-1?k+1:k,south=j>0?k-row:k,north=j<rows-1?k+row:k
-      slope[2*k]=(delta[3*east]!-delta[3*west]!)/(spacing*(east-west))
+      if(far&&(i===0||i===row-1)){
+        // These two columns are one point on the same complete shell.
+        // Sample across the duplicate edge rather than light it as two
+        // unrelated one-sided slopes when the pilot looks overhead.
+        const start=k-i
+        slope[2*k]=(delta[3*(start+1)]!-delta[3*(start+row-2)]!)/(2*spacing)
+      }else slope[2*k]=(delta[3*east]!-delta[3*west]!)/(spacing*(east-west))
       slope[2*k+1]=(delta[3*north]!-delta[3*south]!)/(spacing*(north-south)/row)
     }
     surface.needsUpdate=true

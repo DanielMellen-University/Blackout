@@ -184,3 +184,22 @@ it('keeps the wall water outside the near-ripple and foam range at every flight 
   expect(Math.sqrt(closest)).toBeGreaterThan(42000)
   map.dispose()
 })
+it('keeps the two copies of the far overhead seam identically shaded across seeds and rebases',()=>{
+  const map=createCylinderClipmap()
+  const atlas=map.wall.geometry,point=atlas.getAttribute('position')
+  const width=2*-point.getX(0)+1,rows=point.count/width
+  for(const [seed,x,z] of [[73,circumference-.13,192.45],[73,.13,192.45],[43819,182033.8,-113877328.229]] as const){
+    map.move(createCylinderTerrain(seed),x,z,false)
+    const bed=atlas.getAttribute('bed'),grade=atlas.getAttribute('grade')
+    for(let j=0;j<rows;j++){
+      const first=j*width,last=first+width-1
+      expect(bed.getX(first)).toBe(bed.getX(last))
+      expect(bed.getZ(first)).toBe(bed.getZ(last))
+      expect(grade.getY(first)).toBe(grade.getY(last))
+      expect(grade.getX(first)).toBe(grade.getX(last))
+      const wrapped=Math.fround((bed.getX(first+1)-bed.getX(last-1))/(2*map.wall.spacing))
+      expect(grade.getX(first)).toBe(wrapped)
+    }
+  }
+  map.dispose()
+})
