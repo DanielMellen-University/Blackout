@@ -181,6 +181,7 @@ function fly(resume=false){
     p=start()
     world.restart()
     daylight?.reset(world.seed)
+    atlas?.adapt(0,0,1)
     updateTerrain(p.x,p.z)
     jet.mesh.visible=true
     pose()
@@ -271,12 +272,15 @@ function titleView(now:number){
   jet.animate(reduceMotion.matches?0:now*.001)
   return portrait
 }
-function updateTerrain(x:number,z:number){
+function updateTerrain(x:number,z:number,dt=0){
   const begin=stats ? performance.now() : 0
   if(phase==='flying')stream?.tick(x,z,p.direction.x*p.speed,p.direction.z*p.speed)
   else stream?.pause()
-  if(atlas)atlas.move(x,z,focus.value)
-  else focus.value.set(x,z)
+  if(atlas){
+    if(phase==='flying')atlas.adapt(p.speed,terrain.agl(x,p.y,z),dt)
+    else if(phase==='ready')atlas.adapt(0,0,1)
+    atlas.move(x,z,focus.value)
+  }else focus.value.set(x,z)
   updateSites?.(x,z)
   for(const update of levels)update(x,z)
   stats?.record(begin)
@@ -302,7 +306,7 @@ function frame(now:number){
     }
   }
   pose()
-  updateTerrain(p.x,p.z)
+  updateTerrain(p.x,p.z,dt)
   if(phase==='flying')views.update(jet,dt)
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'

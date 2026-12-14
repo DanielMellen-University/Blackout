@@ -126,16 +126,17 @@ export const steps=[10,20,40,80,160,320,640,1280,2560]
 export const radius=32
 const width=radius*2+1
 // The finer square can sit one coarse cell ahead on either axis.
-function topology(dx:number,dz:number,solid=false){
+export function ringIndex(outer:number,hole:number,dx:number,dz:number){
   const ids:number[]=[]
-  for(let z=-radius;z<radius;z++)for(let x=-radius;x<radius;x++){
-    if(!solid && x>=dx-16 && x<dx+16 && z>=dz-16 && z<dz+16)continue
+  for(let z=-outer;z<outer;z++)for(let x=-outer;x<outer;x++){
+    if(x>=dx-hole && x<dx+hole && z>=dz-hole && z<dz+hole)continue
     const a=(z+radius)*width+x+radius
     ids.push(a,a+width,a+width+1,a,a+width+1,a+1)
   }
   return new T.Uint16BufferAttribute(ids,1)
 }
-const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(0,0,true)]
+const indices=[0,1,2,3].map(i=>ringIndex(radius,radius/2,i&1,i>>1))
+indices.push(ringIndex(radius,0,0,0))
 
 export function clipIndex(step:number,dx:number,dz:number){
   return indices[step===steps[0]?4:dx+2*dz]!

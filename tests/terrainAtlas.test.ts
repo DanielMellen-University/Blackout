@@ -22,7 +22,8 @@ it('wraps every ring without resampling retained texels or changing mesh data',(
   const grids=steps.map(step=>atlas.createGrid(step,field))
   const pages=new Set([...atlas.layers.values()].map(l=>l.heightMap.value))
   expect(pages.size).toBe(2)
-  expect([...pages].reduce((n,t)=>n+t.image.data.byteLength,0)).toBe(atlas.bytes)
+  const focusBytes=2*37*37*2*Float32Array.BYTES_PER_ELEMENT
+  expect([...pages].reduce((n,t)=>n+t.image.data.byteLength,0)+focusBytes).toBe(atlas.bytes)
   const pos=grids[0]!.geo.getAttribute('position')
   const margin=(side-1)/2
   expect(margin).toBeGreaterThanOrEqual(radius+2)

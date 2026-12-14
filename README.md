@@ -33,6 +33,8 @@ Open `/?terrain=v2` on the dev server or in a production build. The menu and fli
 
 This is a separate seeded field, not new paint over the inlet. It selects a coastal start from the generated world. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
 
+Near 1,500 m/s or 1,200 m above the ground, the two fine squares collapse into their parent rings in sequence. Only compact central patches remain. The inner 100 m keeps the 10 m triangles for contact and AGL, even at full boost; replacing them outright with 40 m terrain can move a steep slope by tens of metres. Both camera and flight queries always use the same fine surface.
+
 The preview reuses a fixed grid at nine scales. Heights and climate codes wrap in two shared texture pages, one for the two fast inner levels and one for the other seven. Geometry and camera coordinates rebase every 16 km; simulation coordinates stay in world metres.
 
 ## Terrain review
