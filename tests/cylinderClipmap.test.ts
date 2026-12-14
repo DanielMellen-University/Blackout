@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createCylinderClipmap, type CylinderGrid } from '../rebuild/cylinderClipmap'
+import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, type CylinderGrid } from '../rebuild/cylinderClipmap'
 import { circumference, cylinderRadius, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
@@ -9,9 +9,19 @@ function sample(g:CylinderGrid,u:number,z:number,water:boolean){
   const pos=g.geometry.getAttribute('position'),bed=g.geometry.getAttribute('bed')
   const halfX=-pos.getX(0),halfZ=-pos.getZ(0)
   const i=(z+halfZ)*(2*halfX+1)+u+halfX
-  const angle=(g.offset.x+u*g.spacing+(water?g.geometry.getAttribute('waterShift').getX(i):bed.getZ(i)))/cylinderRadius
-  const radius=cylinderRadius-(water?bed.getW(i):bed.getX(i))
-  return new Vector3(radius*Math.sin(angle),cylinderRadius-radius*Math.cos(angle),g.offset.y+z*g.spacing)
+  const x=g.offset.x+u*g.spacing,y=g.offset.y+z*g.spacing
+  const angle=x/cylinderRadius
+  const coarse=g.geometry.getAttribute('coarseBed')
+  let radius=cylinderRadius-(water?bed.getZ(i):bed.getX(i)),tangent=0
+  if(coarse){
+    const distance=Math.max(Math.abs(x),Math.abs(y))/g.spacing
+    const t=Math.min(1,Math.max(0,(distance-cylinderBlendStart)/(cylinderBlendEnd-cylinderBlendStart)))
+    const weight=Math.max(Number(Math.max(Math.abs(u),Math.abs(z))===cylinderBandRadius),t*t*(3-2*t))
+    radius+=(cylinderRadius-(water?coarse.getZ(i):coarse.getX(i))-radius)*weight
+    tangent=(water?coarse.getW(i):coarse.getY(i))*weight
+  }
+  const a=Math.sin(angle),b=Math.cos(angle)
+  return new Vector3(radius*a+tangent*b,cylinderRadius-radius*b+tangent*a,y)
 }
 
 it('joins every fine rock and water edge to its parent chord, even at the wrap and a distant axial origin',()=>{
@@ -58,8 +68,28 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   expect(bed.array).not.toEqual(original)
   grid.move(a,circumference-.03,16019,true)
   expect(bed.array).toEqual(original)
-  expect(grid.stats().bytes).toBeLessThan(2200000)
+  // Keep the added transition data under four percent more than the
+  // previous 2,150,784-byte fixed geometry budget.
+  expect(grid.stats().bytes).toBeLessThan(2236816)
   expect(grid.stats().indices).toBe(825600)
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
+  grid.dispose()
+})
+
+it('keeps the collision-scale triangles immediately below the jet unmorphed',()=>{
+  const ground=createCylinderTerrain(73),grid=createCylinderClipmap()
+  for(const [u,z] of [[circumference-2.7,311.8],[3.3,-401.2],[1820.94,99417.5]] as const){
+    grid.move(ground,u,z,false)
+    const mesh=grid.rings[0]!
+    const i=Math.round((u+mesh.offset.x)/cylinderStep)
+    const j=Math.round((z+mesh.offset.y)/cylinderStep)
+    for(let di=-9;di<=9;di++)for(let dj=-9;dj<=9;dj++){
+      for(const water of [true,false]){
+        const position=sample(mesh,di,dj,water)
+        const relief=Math.fround((water?ground.waterVertex:ground.vertex)(i+di,j+dj))
+        expect(Math.abs(cylinderRadius-Math.hypot(position.x,cylinderRadius-position.y)-relief)).toBeLessThan(.000001)
+      }
+    }
+  }
   grid.dispose()
 })

@@ -106,7 +106,7 @@ it('produces identical clipmap buffers whether worker tiles arrive or the main t
       expect(a.index?.array).toEqual(b.index?.array)
       expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
       expect(a.getAttribute('grade').array).toEqual(b.getAttribute('grade').array)
-      expect(a.getAttribute('waterShift').array).toEqual(b.getAttribute('waterShift').array)
+      expect(a.getAttribute('coarseBed')?.array).toEqual(b.getAttribute('coarseBed')?.array)
     }
   }
   expect(stream.stats().hits).toBeGreaterThan(1000)

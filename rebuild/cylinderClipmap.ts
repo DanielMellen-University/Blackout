@@ -3,12 +3,14 @@ import { cylinderColumns, cylinderRadius, cylinderStep, deltaArc, wrapArc } from
 import type { CylinderStream } from './cylinderStream'
 import type { CylinderTerrain } from './cylinderTerrain'
 
-const nearRadius=24
+export const cylinderBandRadius=24
+export const cylinderBlendStart=14.5,cylinderBlendEnd=21.8
+const nearRadius=cylinderBandRadius
 export const cylinderBands=[1,2,4,8,16,32,64,128,256] as const
 const farStride=512
 const farWidth=cylinderColumns/farStride/2
 const farLength=46
-const {floor,cos,sin,hypot,atan2,round}=Math
+const {floor,cos,sin,round}=Math
 
 interface Grid {
   geometry:BufferGeometry
@@ -34,10 +36,10 @@ function indices(width:number,length:number,hole:number,dx:number,dz:number){
 function grid(stride:number,width:number,length:number,hole:number,far=false):Grid{
   const row=width*2+1,rows=length*2+1,count=row*rows,spacing=cylinderStep*stride
   const geometry=new BufferGeometry(),offset=new Vector2()
-  const lattice=new Float32Array(3*count),surface=new Float32BufferAttribute(new Float32Array(4*count),4)
+  const lattice=new Float32Array(3*count),surface=new Float32BufferAttribute(new Float32Array(3*count),3)
   const target=surface.array as Float32Array
-  const waterOffset=new Float32BufferAttribute(new Float32Array(count),1)
-  const waterArc=waterOffset.array as Float32Array
+  const coarse=new Float32BufferAttribute(new Float32Array(far?0:4*count),4)
+  const chord=coarse.array as Float32Array
   const gradients=new Float32BufferAttribute(new Float32Array(2*count),2)
   const slope=gradients.array as Float32Array
   const packed=[new Float32Array(3*count),new Float32Array(3*count)]
@@ -52,7 +54,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('position',new Float32BufferAttribute(lattice,3))
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
-  geometry.setAttribute('waterShift',waterOffset.setUsage(DynamicDrawUsage))
+  if(!far)geometry.setAttribute('coarseBed',coarse.setUsage(DynamicDrawUsage))
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
   const indexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
   return {geometry,offset,spacing,indexBytes,update(field,u,z,reset,stream){
@@ -93,38 +95,47 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     data=delta
     table^=1
     lastX=cx;lastZ=cz
-    // Odd samples along a near ring's outside edge lie on the
-    // *chord* between its parent vertices. This joins both the rock
-    // and the water shells even when the parent step is kilometres.
+    // Precompute each parent chord so the shader can blend before
+    // the ring topology changes, with an exact join at the outer edge.
     for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k++){
-      let h=delta[3*k]!, hue=delta[3*k+1]!, tangential=0, water=delta[3*k+2]!, flow=0
+      const h=delta[3*k]!,water=delta[3*k+2]!
+      let hue=delta[3*k+1]!
       if(!far&&(j===0||j===rows-1)&&(i&1)){
-        const ra=cylinderRadius-delta[3*(k-1)]!,rb=cylinderRadius-delta[3*(k+1)]!
-        const a=(ra+rb)*cs*.5,b=(rb-ra)*sn*.5
-        h=cylinderRadius-hypot(a,b)
-        tangential=atan2(b,a)*cylinderRadius
-        const wa=cylinderRadius-delta[3*(k-1)+2]!,wb=cylinderRadius-delta[3*(k+1)+2]!
-        const wc=(wa+wb)*cs*.5,wd=(wb-wa)*sn*.5
-        water=cylinderRadius-hypot(wc,wd)
-        flow=atan2(wd,wc)*cylinderRadius
         hue=(delta[3*k-2]!+delta[3*k+4]!)*.5
       }else if(!far&&(i===0||i===row-1)&&(j&1)){
-        h=(delta[3*(k-row)]!+delta[3*(k+row)]!)*.5
         hue=(delta[3*(k-row)+1]!+delta[3*(k+row)+1]!)*.5
-        water=(delta[3*(k-row)+2]!+delta[3*(k+row)+2]!)*.5
       }
-      target[4*k]=h
-      target[4*k+1]=hue
-      target[4*k+2]=tangential
-      target[4*k+3]=water
-      waterArc[k]=flow
+      target[3*k]=h
+      target[3*k+1]=hue
+      target[3*k+2]=water
+      if(!far){
+        // Parent mesh uses the B–C diagonal too. Store each parent
+        // chord in the tangent of this vertex, independent of origin.
+        // Heights relative to the nominal shell keep sub-millimetre
+        // buffer precision at the coast instead of rounding a 96 km radius.
+        let cr=h,ct=0,wr=water,wt=0
+        const oddX=i&1,oddZ=j&1
+        if((oddX||oddZ)&&Math.max(Math.abs(i-width),Math.abs(j-length))>=floor(cylinderBlendStart)-2){
+          const half=oddX?1-(oddZ?row:0):row
+          const a=(k-half)*3,b=(k+half)*3
+          const c=oddX?cs:1,s=oddX?sn:0
+          cr=cylinderRadius*(1-c)+(delta[a]!+delta[b]!)*.5*c
+          ct=(delta[a]!-delta[b]!)*s*.5
+          wr=cylinderRadius*(1-c)+(delta[a+2]!+delta[b+2]!)*.5*c
+          wt=(delta[a+2]!-delta[b+2]!)*s*.5
+        }
+        chord[4*k]=cr
+        chord[4*k+1]=ct
+        chord[4*k+2]=wr
+        chord[4*k+3]=wt
+      }
       const west=i>0?k-1:k,east=i<row-1?k+1:k,south=j>0?k-row:k,north=j<rows-1?k+row:k
       slope[2*k]=(delta[3*east]!-delta[3*west]!)/(spacing*(east-west))
       slope[2*k+1]=(delta[3*north]!-delta[3*south]!)/(spacing*(north-south)/row)
     }
     surface.needsUpdate=true
     gradients.needsUpdate=true
-    waterOffset.needsUpdate=true
+    if(!far)coarse.needsUpdate=true
     geometry.userData.wet=wet
     geometry.userData.dry=dry
     return changed
@@ -144,7 +155,8 @@ export function createCylinderClipmap(){
   }
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
   const indices=wall.indexBytes+rings.reduce((bytes,ring)=>bytes+ring.indexBytes,0)
-  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes:vertices*64,indices}),
+  const bytes=vertices*56+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
+  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,indices}),
     dispose(){for(const r of [...rings,wall])r.geometry.dispose()}}
 }
 

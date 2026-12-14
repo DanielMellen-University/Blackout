@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
-import type { CylinderGrid } from './cylinderClipmap'
+import { cylinderBandRadius, cylinderBlendStart, cylinderBlendEnd, type CylinderGrid } from './cylinderClipmap'
 
 export function cylinderGrain(){
   const n=128,data=new Uint8Array(n*n)
@@ -80,8 +80,10 @@ export function createCylinderPaint(lowDetail=false){
       defines:{...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
-        attribute vec4 bed;
-        attribute float waterShift;
+        attribute vec3 bed;
+        #ifndef WALL
+          attribute vec4 coarseBed;
+        #endif
         attribute vec2 grade;
         uniform vec2 offset;
         uniform vec3 origin;
@@ -94,16 +96,35 @@ export function createCylinderPaint(lowDetail=false){
           vec2 uv=offset+position.xz*spacing;
           // Keep detail fixed to the surface, including at the wrap.
           mark=vec2((uv.x+origin.x)/C,(uv.y+origin.z)/1024.);
-          elevation=bed.x; aridity=bed.y; gradeAt=grade; waterLevel=bed.w;
-          #ifdef WATER
-            uv.x+=waterShift;
-            float r=R-waterLevel;
+          elevation=bed.x; aridity=bed.y; gradeAt=grade; waterLevel=bed.z;
+          #ifdef WALL
+            #ifdef WATER
+              float r=R-waterLevel;
+            #else
+              float r=R-elevation;
+            #endif
+            float angle=uv.x/R;
+            world=vec3(r*sin(angle),R-origin.y-r*cos(angle),uv.y);
           #else
-            uv.x+=bed.z;
-            float r=R-elevation;
+            // End the blend before every possible edge, and leave the
+            // exact contact patch (as well as the next ring's inner
+            // opening) unchanged.
+            float width=max(abs(uv.x),abs(uv.y))/spacing;
+            float rim=step(${(cylinderBandRadius-.1).toFixed(1)},max(abs(position.x),abs(position.z)));
+            float morph=max(rim,smoothstep(${cylinderBlendStart.toFixed(1)},${cylinderBlendEnd.toFixed(1)},width));
+            vec4 parent=vec4(R-coarseBed.x,coarseBed.y,R-coarseBed.z,coarseBed.w);
+            vec4 model=mix(vec4(R-elevation,0.,R-waterLevel,0.),parent,morph);
+            elevation=mix(elevation,R-length(parent.xy),morph);
+            waterLevel=mix(waterLevel,R-length(parent.zw),morph);
+            #ifdef WATER
+              vec2 radius=model.zw;
+            #else
+              vec2 radius=model.xy;
+            #endif
+            float angle=uv.x/R;
+            float a=sin(angle),b=cos(angle);
+            world=vec3(radius.x*a+radius.y*b,R-origin.y-radius.x*b+radius.y*a,uv.y);
           #endif
-          float angle=uv.x/R;
-          world=vec3(r*sin(angle),R-origin.y-r*cos(angle),uv.y);
           gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
         }
       `,
