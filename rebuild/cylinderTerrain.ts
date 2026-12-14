@@ -92,7 +92,9 @@ export function createCylinderTerrain(seed:number){
       // Use the same shallow slope across the wet line. Starting both
       // banks with different quadratic ramps made a smooth shoreline
       // pick up regular teeth when the contact lattice interpolated it.
-      const wetBank=1-ramp(16,38,abs(shore))
+      // Keep that slope through the 37 m detail band so the next
+      // coarser mesh does not grow teeth as it approaches the jet.
+      const wetBank=1-ramp(43,73,abs(shore))
       const apron=broadApron+(shore*.009-broadApron)*wetBank
       const shoulder=max(0,abs(across-channel-side*.4*bay)-(2400+850*sin(ahead/13600+t)+.78*bay))
       const asym=side*(across-channel)<0?.76+warmth*.20:1.15
