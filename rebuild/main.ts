@@ -22,7 +22,10 @@ const views = new CameraSystem(canvas)
 views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
-const worldSeed=crypto.getRandomValues(new Uint32Array(1))[0]!
+const devParams=import.meta.env.DEV ? new URLSearchParams(location.search) : null
+const shot=import.meta.env.DEV && devParams?.has('terrainShot')
+  ? (await import('./terrainShots')).terrainShot(devParams.get('terrainShot')) : null
+const worldSeed=shot?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!
 const height=createGround(worldSeed)
 const {ground,update:updateSites}=landmarks(scene,worldSeed,height)
 const terrain=createTerrainQuery(height,ground)
@@ -137,7 +140,7 @@ const sky=surface(new T.SphereGeometry(3400,48,24),`
 `)
 sky.material.depthWrite=false
 sky.renderOrder=-2
-const stats=import.meta.env.DEV && new URLSearchParams(location.search).get('terrainStats')==='1'
+const stats=import.meta.env.DEV && devParams?.get('terrainStats')==='1'
   ? (await import('./terrainStats')).createTerrainStats() : null
 const levels=steps.map(step=>{
   const grid=level(step,worldSeed)
@@ -324,4 +327,16 @@ function frame(now:number){
   }
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+if(import.meta.env.DEV && shot){
+  // Freeze the ordinary renderer at time zero with its real terrain and sites.
+  // This separate lens never changes the three flight cameras.
+  const camera=shot.camera(innerWidth/innerHeight,views.camera.far)
+  jet.mesh.visible=false
+  updateTerrain(shot.x,shot.z)
+  sky.position.copy(camera.position)
+  renderer.render(scene,camera)
+  el('loading').hidden=true
+  canvas.dataset.terrainShot=String(shot.id)
+}else{
+  requestAnimationFrame(frame)
+}

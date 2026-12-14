@@ -1,0 +1,47 @@
+import { PerspectiveCamera } from 'three'
+
+// Absolute positions in metres, never terrain-relative: the same view must
+// show a changed ridge after a rebuild. Yaw 0 faces +Z; negative pitch looks down.
+export const shots=[
+  {seed:73,name:'Fjord launch',x:0,y:138,z:0,yaw:0,pitch:-6},
+  {seed:73,name:'Low tide',x:120,y:38,z:1200,yaw:14,pitch:-2},
+  {seed:73,name:'Cliff fold',x:800,y:210,z:2050,yaw:34,pitch:-4},
+  {seed:73,name:'Inland lake',x:-12000,y:550,z:5000,yaw:170,pitch:-24},
+  {seed:73,name:'Dry plain',x:5000,y:175,z:11000,yaw:35,pitch:-5},
+  {seed:73,name:'Summit shelf',x:7500,y:6080,z:-9900,yaw:-130,pitch:-29},
+  {seed:987654,name:'Mesa rim',x:-12000,y:1260,z:5000,yaw:185,pitch:-12},
+  {seed:987654,name:'River bend',x:74000,y:570,z:-41000,yaw:34,pitch:-23},
+  {seed:987654,name:'Alpine basin',x:-34000,y:3540,z:34000,yaw:50,pitch:-18},
+  {seed:987654,name:'High overview',x:0,y:4000,z:0,yaw:-18,pitch:-48},
+  {seed:987654,name:'Sand country',x:24000,y:350,z:-26000,yaw:-48,pitch:-12},
+  {seed:987654,name:'Low orange',x:5000,y:240,z:11000,yaw:-110,pitch:-6},
+  {seed:43819,name:'Lake crossing',x:-12000,y:95,z:5000,yaw:-5,pitch:-5},
+  {seed:43819,name:'Wet lowland',x:-12000,y:380,z:3000,yaw:-10,pitch:-18},
+  {seed:43819,name:'Foothills',x:32000,y:2480,z:-13000,yaw:94,pitch:-14},
+  {seed:43819,name:'River valley',x:24000,y:970,z:-26000,yaw:166,pitch:-16},
+  {seed:43819,name:'Rolling hills',x:5000,y:830,z:11000,yaw:-65,pitch:-14},
+  {seed:43819,name:'Eastern channel',x:74000,y:2700,z:-41000,yaw:-90,pitch:-43},
+  {seed:3721,name:'Dry upland',x:32000,y:1130,z:-13000,yaw:48,pitch:-18},
+  {seed:3721,name:'Lake rim',x:-12000,y:920,z:3000,yaw:1,pitch:-8},
+  {seed:3721,name:'Snow country',x:-12000,y:3650,z:5000,yaw:-134,pitch:-18},
+  {seed:3721,name:'Coastal range',x:-34000,y:2630,z:34000,yaw:-32,pitch:-22},
+  {seed:3721,name:'Far horizon',x:74000,y:730,z:-41000,yaw:120,pitch:-6},
+  {seed:3721,name:'High desert',x:24000,y:4220,z:-26000,yaw:48,pitch:-58},
+]
+
+export function terrainShot(id:string|null){
+  const n=Number(id)
+  if(!Number.isInteger(n)||n<1||n>shots.length)return null
+  const shot=shots[n-1]!
+  return {
+    ...shot, id:n,
+    camera(aspect:number,far:number){
+      const camera=new PerspectiveCamera(60,aspect,1,far)
+      const {x,y,z}=shot
+      const yaw=shot.yaw*Math.PI/180, pitch=shot.pitch*Math.PI/180
+      camera.position.set(x,y,z)
+      camera.lookAt(x+Math.sin(yaw)*Math.cos(pitch),y+Math.sin(pitch),z+Math.cos(yaw)*Math.cos(pitch))
+      return camera
+    }
+  }
+}
