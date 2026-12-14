@@ -7,6 +7,18 @@ export const cylinderBandRadius=24
 export const cylinderBlendStart=14.5,cylinderBlendEnd=21.8
 const nearRadius=cylinderBandRadius
 export const cylinderBands=[1,2,4,8,16,32,64,128,256] as const
+const bandCeilings=[6200,13200,24600] as const
+const bandHysteresis=900
+const bandPrepare=720
+export const cylinderDetailFloor=bandCeilings[0]-bandHysteresis
+export function cylinderRenderBand(agl:number,first:number){
+  while(first<bandCeilings.length&&agl>=bandCeilings[first]!)first++
+  while(first>0&&agl<bandCeilings[first-1]!-bandHysteresis)first--
+  return first
+}
+export function cylinderPrepBand(agl:number,first:number){
+  return first>0&&agl<bandCeilings[first-1]!-bandHysteresis+bandPrepare?first-1:-1
+}
 const farStride=512
 const farWidth=cylinderColumns/farStride/2
 const farLength=46
@@ -17,7 +29,7 @@ interface Grid {
   offset:Vector2
   spacing:number
   indexBytes:number
-  update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream):number
+  update(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,fill?:boolean):number
 }
 
 function indices(width:number,length:number,hole:number,dx:number,dz:number){
@@ -47,6 +59,8 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   let data=packed[0]!
   const meshes=Array.from({length:far||!hole?1:4},(_,i)=>indices(width,length,hole,i&1,(i>>>1)&1))
   let lastX=Infinity,lastZ=Infinity, mask=-1
+  let source:CylinderTerrain|undefined
+  let filled:Uint16BufferAttribute|undefined
   let wet=true,dry=true
   for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k+=3){
     lattice[k]=i-width;lattice[k+2]=j-length
@@ -56,14 +70,22 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   if(!far)geometry.setAttribute('coarseBed',coarse.setUsage(DynamicDrawUsage))
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
-  const indexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
-  return {geometry,offset,spacing,indexBytes,update(field,u,z,reset,stream){
+  const normalIndexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
+  return {geometry,offset,spacing,
+    get indexBytes(){return normalIndexBytes+(filled?.array.byteLength??0)},
+    update(field,u,z,reset,stream,fill){
+    reset ||= source!==field
+    source=field
     const x=wrapArc(u)/spacing, v=z/spacing
     // Near blocks align to doubled cells. The outer shell's smaller
     // opening aligns to the last block at exactly the same lattice.
     const cx=far?floor(x):2*floor(x/2),cz=far?floor(v):2*floor(v/2)
-    const d=far?0:(floor(x)-cx)+2*(floor(v)-cz)
-    if(d!==mask){geometry.setIndex(meshes[meshes.length===1?0:d]!);mask=d}
+    const d=fill&&hole?4:far?0:(floor(x)-cx)+2*(floor(v)-cz)
+    if(d!==mask){
+      if(d===4)geometry.setIndex(filled??=indices(width,length,0,0,0))
+      else geometry.setIndex(meshes[meshes.length===1?0:d]!)
+      mask=d
+    }
     offset.set(deltaArc(cx*spacing,u),cz*spacing-z)
     if(!reset&&cx===lastX&&cz===lastZ)return 0
     let sx=cx-lastX
@@ -145,18 +167,20 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
 export function createCylinderClipmap(){
   const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0))
   const wall=grid(farStride,farWidth,farLength,nearRadius/2,true)
-  let sampleCount=0, ms=0
-  function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream){
+  let sampleCount=0, ms=0, dropped=0
+  function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,first=0,prepare=-1){
     const begin=performance.now()
     sampleCount=0
-    for(const r of rings)sampleCount+=r.update(field,u,z,reset,stream)
+    dropped=first
+    if(prepare>=0&&prepare<first)sampleCount+=rings[prepare]!.update(field,u,z,reset,stream)
+    for(let i=first;i<rings.length;i++)sampleCount+=rings[i]!.update(field,u,z,reset,stream,i===first)
     sampleCount+=wall.update(field,u,z,reset)
     ms=performance.now()-begin
   }
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
-  const indices=wall.indexBytes+rings.reduce((bytes,ring)=>bytes+ring.indexBytes,0)
   const bytes=vertices*56+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
-  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,indices}),
+  return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,dropped,
+    indices:wall.indexBytes+rings.reduce((n,r)=>n+r.indexBytes,0)}),
     dispose(){for(const r of [...rings,wall])r.geometry.dispose()}}
 }
 

@@ -73,7 +73,8 @@ export function createCylinderStats(read:()=>CylinderReading){
         'Terrain CPU    '+(total/frames).toFixed(2)+' ms avg / '+worst.toFixed(2)+' ms max',
         'Frame interval '+ (frames>1?(totalFrame/frames).toFixed(1)+' ms avg':'warming'),
         'Mesh and cache '+mib(state.bytes+state.indices)+' CPU / GPU n/a',
-        'Mesh vertices  '+state.vertices+' / '+state.sampled+' sampled this frame',
+        'Mesh vertices  '+state.vertices+' allocated / '+state.sampled+' sampled this frame',
+        ...(state.dropped>0?['High clearance '+state.dropped+' finest rings skipped']:[]),
         ...(!tiles?['Tiles          direct sampling; workers off']:tiles.disabled?['Tiles          direct sampling; workers failed']:[
           'Tiles          '+tiles.jobs+'/'+tiles.workers+' active / '+tiles.queued+' queued',
           'Tile cache     '+tiles.resident+' resident / '+mib(tiles.bytes),

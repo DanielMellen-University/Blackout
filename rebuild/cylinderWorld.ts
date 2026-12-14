@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { createCylinderClipmap } from './cylinderClipmap'
+import { createCylinderClipmap, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
 import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
@@ -34,7 +34,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     ;(far?backdrop:scenery).add(rock,water)
     return {ring,rock,water}
   })
-  let field=createCylinderTerrain(seed),changed=true
+  let field=createCylinderTerrain(seed),changed=true,band=0
   let x=field.launchArc,y=field.launchY,z=0
   const ground=(sx:number,sz:number)=>cylinderCameraFloor(x,z,sx,sz,field.terrain.surface)
   const floor=(sx:number,sz:number)=>ground(sx,sz)-y
@@ -64,11 +64,15 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     art.clock.value=t
     if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz)
     else stream?.pause()
-    clipmap.move(field,x,z,changed,stream??undefined)
+    // A complete coarser ring covers the center only when finer
+    // triangles are far below the aircraft. Contact always stays exact.
+    const agl=h<=cylinderDetailFloor?h:field.terrain.agl(x,h,z)
+    band=cylinderRenderBand(agl,changed?0:band)
+    clipmap.move(field,x,z,changed,stream??undefined,band,cylinderPrepBand(agl,band))
     changed=false
-    for(const {ring,rock,water} of pairs){
-      rock.visible=ring.geometry.userData.dry===true
-      water.visible=ring.geometry.userData.wet===true
+    for(const [i,{ring,rock,water}] of pairs.entries()){
+      rock.visible=i>=band&&ring.geometry.userData.dry===true
+      water.visible=i>=band&&ring.geometry.userData.wet===true
     }
   }
   function crashAt(impact:NonNullable<ReturnType<typeof start>['impact']>){

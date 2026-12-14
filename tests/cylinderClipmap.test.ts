@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, type CylinderGrid } from '../rebuild/cylinderClipmap'
+import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, cylinderPrepBand, cylinderRenderBand, type CylinderGrid } from '../rebuild/cylinderClipmap'
 import { circumference, cylinderRadius, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
@@ -92,4 +92,39 @@ it('keeps the collision-scale triangles immediately below the jet unmorphed',()=
     }
   }
   grid.dispose()
+})
+
+it('drops only invisible close detail at high altitude, with hysteresis and a warm descent band',()=>{
+  expect(cylinderRenderBand(6199,0)).toBe(0)
+  expect(cylinderRenderBand(6200,0)).toBe(1)
+  expect(cylinderRenderBand(6010,1)).toBe(1)
+  expect(cylinderPrepBand(6010,1)).toBe(0)
+  expect(cylinderRenderBand(5299,1)).toBe(0)
+  expect(cylinderRenderBand(31800,0)).toBe(3)
+  expect(cylinderRenderBand(23900,3)).toBe(3)
+  expect(cylinderRenderBand(23699,3)).toBe(2)
+  expect(cylinderRenderBand(1100,3)).toBe(0)
+})
+
+it('fills the coarser center and refreshes any sleeping grids when they return in a new world',()=>{
+  const old=createCylinderTerrain(73),next=createCylinderTerrain(616)
+  const map=createCylinderClipmap(),fresh=createCylinderClipmap()
+  const x=circumference-278.2,z=831.7
+  map.move(old,x,z,true)
+  const count=map.stats().vertices,baseIndices=map.stats().indices
+  map.move(next,x,z,true,undefined,3)
+  expect(map.stats().dropped).toBe(3)
+  const dormant=map.rings[0]!.geometry.getAttribute('position').count
+  expect(map.stats().sampled).toBe(count-3*dormant)
+  expect(map.rings[3]!.geometry.getIndex()!.count).toBe(48*48*6)
+  expect(map.stats().indices-baseIndices).toBe(48*48*12)
+  map.move(next,x,z,false)
+  fresh.move(next,x,z,true)
+  expect(map.stats().dropped).toBe(0)
+  for(let i=0;i<map.rings.length;i++){
+    const a=map.rings[i]!.geometry,b=fresh.rings[i]!.geometry
+    expect(a.getIndex()!.array).toEqual(b.getIndex()!.array)
+    expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
+  }
+  map.dispose();fresh.dispose()
 })
