@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { createArchipelago } from '../rebuild/archipelago'
 import { primaryRegion, region, unpackRegion } from '../rebuild/regions'
-import { dryRelief, humidRelief } from '../rebuild/landforms'
+import { divide, dryRelief, humidRelief, outcrop } from '../rebuild/landforms'
 
 it('changes the land itself across dry climates without snapping at weight boundaries',()=>{
   const height=(dry:number,rise:number,sea:number)=>dryRelief(1325,8210,1864,8562,73,825,165,.37,rise,dry,sea)
@@ -32,7 +32,7 @@ it('raises wind-blown ridges on flat sand and deeper ravines in high, dry countr
   expect(Math.min(...canyon)).toBeGreaterThan(0)
 })
 
-it('tapers tropical outcrops to their surroundings between neighbouring cells',()=>{
+it('cuts tropical limestone into shelves without height jumps',()=>{
   const route=(x:number)=>humidRelief(x,11600,x,11600,3721,280,141,.38,.41,.18,30)
   const samples=Array.from({length:20001},(_,i)=>route(i-10000))
   let maxSlope=0
@@ -66,5 +66,38 @@ it('forms a collapsed summit with a hot basalt floor below the rim, not a water 
     expect(rim.height).toBeGreaterThan(floor.height+400)
     expect(rim.mix).toBeGreaterThan(0)
     expect(field.height(x+dx*3300,z+dz*3300)).toBeLessThan(rim.height)
+  }
+})
+
+it('folds a continuous divide with valleys and shoulders while leaving the launch apron alone',()=>{
+  const bed=(x:number,base=1850)=>divide(x,450,x,815,73,base,150,.9,.49,1)
+  let low=Infinity,high=-Infinity,maxSlope=0,previous=bed(-12001)
+  for(let x=-12000;x<=12000;x++){
+    const y=bed(x)
+    low=Math.min(low,y)
+    high=Math.max(high,y)
+    maxSlope=Math.max(maxSlope,Math.abs(previous-y))
+    previous=y
+  }
+  expect(high-low).toBeGreaterThan(1100)
+  expect(maxSlope).toBeLessThan(8)
+  expect(bed(5360,80)).toBe(80)
+  expect(outcrop(150,350,210,290,73,80)).toBe(80)
+})
+
+it('does not step where an exposed bed wraps into the next rock layer',()=>{
+  for(const x of [-13820,0,7860]){
+    let low=Infinity,high=-Infinity
+    let last=outcrop(x,-120,x,200,73,1000)
+    for(let j=1;j<=4000;j++){
+      const y=1000+j*.1
+      const displaced=outcrop(x,-120,x,200,73,y)
+      const step=displaced-last
+      low=Math.min(low,step)
+      high=Math.max(high,step)
+      last=displaced
+    }
+    expect(low).toBeGreaterThan(0)
+    expect(high).toBeLessThan(.25)
   }
 })

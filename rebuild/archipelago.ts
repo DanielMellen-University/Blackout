@@ -1,6 +1,6 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
-import { caldera, dryRelief, humidRelief } from './landforms'
+import { caldera, divide, dryRelief, humidRelief, outcrop } from './landforms'
 import type { TerrainSample } from './terrainField'
 import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
 import { hash, noise, ramp, ridges, warp } from './terrainNoise'
@@ -38,16 +38,18 @@ export function createArchipelago(seed:number){
     const plain=ramp(0,.08,c)*max(5,rolling)+135*ramp(.05,.85,c)
     const spine=ridges((.8*u+.6*v)/8100,(.8*v-.6*u)/5250,seed+22)
     const range=rise*(320+rise*3700*spine)
-    const base=plain+ramp(.005,.195,c)*range
+    const inland=ramp(.005,.195,c)
+    const base=plain+inland*range
     if(foundation)return base
     const dry=dryness(x,z),sea=seaTemperature(x,z,seed),odd=anomaly(x,z,seed)
     // Retain open beaches and the approach corridor on every coast.
     const land=ramp(.035,.13,c)*ramp(86,163,base)
     let y=base
     if(land>0){
-      const arid=dryRelief(x,z,u,v,seed,base,plain,spine,rise,dry,sea)
+      const folded=divide(x,z,u,v,seed,base,plain,rise,spine,inland)
+      const arid=dryRelief(x,z,u,v,seed,folded,plain,spine,rise,dry,sea)
       const sculpted=humidRelief(x,z,u,v,seed,arid,plain,spine,rise,dry,sea)
-      y+=(sculpted-y)*land
+      y+=(outcrop(x,z,u,v,seed,sculpted)-y)*land
     }
     const cone=caldera(x,z,seed,y,spine,rise,odd,land)
     if(cone)y=cone.height
