@@ -6,15 +6,18 @@ import { build,createServer,preview } from 'vite'
 import { chromium } from 'playwright-core'
 
 const viewport={width:960,height:540}
-const args=process.argv.slice(2)
+const request=process.argv.slice(2)
+const lowQuality=request.includes('--low')
+const args=request.filter(arg=>arg!=='--low')
+assert(request.length-args.length<=1,'Supply --low at most once')
 const ceiling=args.length===1&&args[0]==='--ceiling'
 const descent=args.length===1&&args[0]==='--descent'
 const orbit=args.length===1&&args[0]==='--orbit'
 const impacts=args.length===1&&args[0]==='--impacts'
 assert(ceiling||descent||orbit||impacts||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
-  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --descent, --orbit or --impacts')
+  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --descent, --orbit or --impacts, with optional --low')
 const seeds=ceiling?[73]:(orbit||descent)?[73,43819]:impacts?[73,73]:args.length?args.map(Number):[987654,3721,43819]
-const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':descent?'descent':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
+const output=join(lowQuality?'artifacts/terrain/cylinder-low':'artifacts/terrain/cylinder',ceiling?'ceiling':descent?'descent':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -74,7 +77,10 @@ try{
           speed:Number(document.getElementById('velocity').textContent)}
       }
     },{seed,impacts})
-    await page.goto(server.resolvedUrls.local[0]+(impacts?'?seed='+seed:''),{waitUntil:'domcontentloaded'})
+    const url=new URL(server.resolvedUrls.local[0])
+    if(impacts)url.searchParams.set('seed',String(seed))
+    if(lowQuality)url.searchParams.set('quality','low')
+    await page.goto(url.href,{waitUntil:'domcontentloaded'})
     const tick=dt=>page.evaluate(value=>window.captureCylinder(value),dt)
     let state
     for(let i=0;i<160;i++){
@@ -83,6 +89,10 @@ try{
       await page.waitForTimeout(10)
     }
     assert.ok(state.ready,'Flight deck did not load')
+    const buffer=await page.locator('canvas').evaluate(canvas=>[canvas.width,canvas.height])
+    const ratio=lowQuality?.82:1
+    assert.deepEqual(buffer,[Math.floor(viewport.width*ratio),Math.floor(viewport.height*ratio)])
+    console.log('Graphics preset:',lowQuality?'low':'standard',buffer.join('×'))
     await page.keyboard.press('Enter')
     state=await tick(0)
     const field=createCylinderTerrain(seed),p=cylinderPilot(field)
@@ -185,6 +195,12 @@ try{
         await capture('Look up · Orbit '+(turn+1)+'/8')
       }
       assert(p.time>12&&p.time<20)
+      for(const view of ['Cockpit','Return to chase']){
+        await page.keyboard.press('c')
+        state=await tick(0)
+        verify()
+        await capture(view+' after overhead Orbit')
+      }
     }else if(ceiling||descent){
       let peak=p.y
       for(let i=0;i<752;i++){
@@ -278,7 +294,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
