@@ -22,7 +22,7 @@ views.attachToScene(scene)
 const params=new URLSearchParams(location.search)
 const v2=params.get('terrain')==='v2'
 const shot=import.meta.env.DEV && params.has('terrainShot')
-  ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2) : null
+  ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
 // The previous world remains playable unchanged when terrain=v2 is absent.
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const world=createFlightWorld(scene,shot?.seed,{

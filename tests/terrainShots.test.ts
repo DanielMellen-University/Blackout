@@ -1,7 +1,8 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { createArchipelago } from '../rebuild/archipelago'
-import { archipelagoShots, shots, terrainShot } from '../rebuild/terrainShots'
+import { regionNames } from '../rebuild/regions'
+import { archipelagoShots, regionShots, shots, terrainShot } from '../rebuild/terrainShots'
 
 it('provides 24 distinct, named, fixed viewpoints across four worlds',()=>{
   expect(shots).toHaveLength(24)
@@ -35,5 +36,28 @@ it('visits 24 clear archipelago views without moving the old cameras',()=>{
   for(const id of [1,2,5,9,10,12,16,17,22]){
     const {x,y,z,seed,yaw,pitch}=shots[id-1]!
     expect(archipelagoShots[id-1]).toMatchObject({x,y,z,seed,yaw,pitch})
+  }
+})
+
+it('aims the centre of every region view at the stated climate instead of trusting its label',()=>{
+  expect(regionShots.map(s=>s.name)).toEqual(regionNames)
+  expect(terrainShot('16',true,true)).toBeNull()
+  for(const [i,pose] of regionShots.entries()){
+    const shot=terrainShot(String(i+1),true,true)!
+    expect(shot).toMatchObject(pose)
+    const field=createArchipelago(pose.seed)
+    const {x,y,z}=pose
+    expect(y-Math.max(0,field.height(x,z))).toBeGreaterThan(15)
+    const ray=shot.camera(16/9,85000).getWorldDirection(new Vector3())
+    let region=-1
+    for(let distance=25;distance<=11000;distance+=25){
+      const t=distance/Math.hypot(ray.x,ray.z)
+      const sample=field.inspect(x+ray.x*t,z+ray.z*t)
+      if(y+ray.y*t<=Math.max(0,sample.height)){
+        region=sample.region
+        break
+      }
+    }
+    expect(regionNames[region],pose.name).toBe(pose.name)
   }
 })

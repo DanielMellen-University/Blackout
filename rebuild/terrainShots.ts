@@ -59,8 +59,28 @@ export const archipelagoShots=[
   {seed:3721,name:'Warm promontory',x:24000,y:4220,z:-26000,yaw:125,pitch:-19},
 ]
 
-export function terrainShot(id:string|null,archipelago=false){
-  const catalog=archipelago ? archipelagoShots : shots
+// Supplement the 24 fixed regression views; never move those cameras to
+// chase a new feature. These poses look at the fifteen climate regions.
+export const regionShots=[
+  {seed:987654,name:'Deep ocean',x:-70480,y:480,z:93600,yaw:-90,pitch:-20},
+  {seed:43819,name:'Shallows',x:-96060,y:580,z:-72197,yaw:30,pitch:-22},
+  {seed:73,name:'Beach',x:39060,y:290,z:19597,yaw:-150,pitch:-18},
+  {seed:3721,name:'Meadow',x:-52360,y:578,z:-91200,yaw:90,pitch:-18},
+  {seed:3721,name:'Forest',x:-93020,y:1318,z:88542,yaw:-30,pitch:-20},
+  {seed:73,name:'Jungle',x:-68880,y:1622,z:-50342,yaw:310,pitch:-14},
+  {seed:3721,name:'Savanna',x:-88620,y:653,z:18142,yaw:-30,pitch:-20},
+  {seed:987654,name:'Dunes',x:93220,y:427,z:94258,yaw:150,pitch:-17},
+  {seed:73,name:'Badlands',x:29420,y:2193,z:11542,yaw:30,pitch:-29},
+  {seed:73,name:'Tundra',x:-79820,y:461,z:45858,yaw:-150,pitch:-21},
+  {seed:73,name:'Taiga',x:28360,y:682,z:-89000,yaw:-90,pitch:-20},
+  {seed:3721,name:'Alpine',x:-92040,y:3664,z:-8345,yaw:150,pitch:-22},
+  {seed:73,name:'Glacier',x:14240,y:2640,z:-88855,yaw:-30,pitch:-23},
+  {seed:43819,name:'Volcanic',x:55698,y:3800,z:-106531,yaw:17,pitch:-48},
+  {seed:987654,name:'Wetland',x:-27780,y:291,z:-96258,yaw:30,pitch:-18},
+]
+
+export function terrainShot(id:string|null,archipelago=false,regions=false){
+  const catalog=archipelago ? (regions ? regionShots : archipelagoShots) : shots
   const n=Number(id)
   if(!Number.isInteger(n)||n<1||n>catalog.length)return null
   const shot=catalog[n-1]!
