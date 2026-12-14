@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, it } from 'vitest'
 import { circumference, cylinderColumns, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderClipmap } from '../rebuild/cylinderClipmap'
@@ -103,10 +104,17 @@ it('produces identical clipmap buffers whether worker tiles arrive or the main t
     cached.move(field,u,v,false,stream)
     for(let i=0;i<cached.rings.length;i++){
       const a=cached.rings[i]!.geometry,b=direct.rings[i]!.geometry
-      expect(a.index?.array).toEqual(b.index?.array)
-      expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
-      expect(a.getAttribute('grade').array).toEqual(b.getAttribute('grade').array)
-      expect(a.getAttribute('coarseBed')?.array).toEqual(b.getAttribute('coarseBed')?.array)
+      for(const name of ['index','bed','grade','coarseBed']){
+        const left=name==='index'?a.getIndex():a.getAttribute(name)
+        const right=name==='index'?b.getIndex():b.getAttribute(name)
+        const label=name+' at '+u+','+v+' ring '+i
+        if(!left||!right)throw Error('missing '+label)
+        expect(left.itemSize,label).toBe(right.itemSize)
+        expect(left.array.constructor.name,label).toBe(right.array.constructor.name)
+        const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
+        // Compare exact bytes, not boxed JS numbers across each 3D buffer.
+        expect(bytes(left.array).equals(bytes(right.array)),label).toBe(true)
+      }
     }
   }
   expect(stream.stats().hits).toBeGreaterThan(1000)
