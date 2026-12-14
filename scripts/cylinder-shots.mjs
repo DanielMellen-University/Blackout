@@ -100,7 +100,7 @@ try{
     const capture=async(label,pilot=p,world=seed)=>{
       const file=pad(frames.length+1)+'.png'
       // A software renderer may still be draining the long axial climb.
-      const bytes=await page.screenshot({path:join(output,file),timeout:landscape?180000:30000})
+      const bytes=await page.screenshot({path:join(output,file),timeout:landscape||descent?180000:30000})
       frames.push({seed:world,label,file,bytes,time:pilot.time,agl:state.agl,speed:state.speed,x:pilot.x,y:pilot.y,z:pilot.z})
       console.log(file,label,'seed',world,state.agl+' m AGL')
     }
@@ -315,7 +315,10 @@ try{
         assert(gate===gates.length)
         await swap('Shift','ShiftLeft',false)
         await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
-        for(let i=0;i<22;i++){await step();low=Math.min(low,state.agl)}
+        // In the dry valley we level out above a rising shoulder. Cross it
+        // before the recovery shot; keep all six descent gates unchanged.
+        const recoverySteps=seed===43819?60:22
+        for(let i=0;i<recoverySteps;i++){await step();low=Math.min(low,state.agl)}
         // Recover clear of the next ridge as well as leaving space at
         // the lowest point of this faster pass through a steeper world.
         assert(low>1200&&low<5200&&state.agl>3200&&Math.abs(p.pitch)<.05)
