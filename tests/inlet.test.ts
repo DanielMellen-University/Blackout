@@ -166,23 +166,23 @@ it('pulls in the rolled direction and loops through vertical at different frame 
   }
 })
 
-it('accelerates, exhausts once and recharges without pulsing under a held key',()=>{
+it('holds unlimited nitro, coasts on release and boosts again immediately',()=>{
   const p=start(), shift=new Set(['ShiftLeft'])
   expect(p.speed).toBe(1000)
   advance(p,shift,.6,flat)
   expect(p.speed).toBeCloseTo(1090,0)
   advance(p,shift,6.9,flat)
   expect(p.speed).toBeCloseTo(2125,0)
-  expect(p.charge).toBe(0)
+  advance(p,shift,12.5,flat)
+  expect(p.burning).toBe(true)
+  expect(p.speed).toBe(3000)
+  advance(p,new Set(),1,flat)
   expect(p.burning).toBe(false)
-  advance(p,shift,1,flat)
-  expect(p.burning).toBe(false)
-  expect(p.speed).toBeCloseTo(1394,0)
-  advance(p,new Set(),19,flat)
-  expect(p.charge).toBeCloseTo(1)
+  const coast=p.speed
+  expect(coast).toBeCloseTo(1700,0)
   advance(p,shift,1,flat)
   expect(p.burning).toBe(true)
-  expect(p.charge).toBeCloseTo(1-1/7.5)
+  expect(p.speed).toBeCloseTo(coast+150,0)
 })
 
 it('detects a rolled wing touching water and clears the contact on retry',()=>{

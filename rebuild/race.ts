@@ -2,13 +2,13 @@ import { Quaternion, Vector3 } from 'three'
 
 // World +Z is the launch heading. In the rear view +X is the pilot's left.
 const { max, min, hypot, exp } = Math
-export const cruise = 1000, nitroSeconds = 7.5
+export const cruise = 1000, nitroMax = 3000
 const acceleration = 150
 
 export function start() {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, direction: new Vector3(0,0,1),
-    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, state: 'flying' as 'flying' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -84,7 +84,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
-  const sweepSpeed = max(cruise,p.speed) + (acceleration+34)*min(seconds,nitroSeconds)
+  const sweepSpeed = min(nitroMax, max(cruise,p.speed) + (acceleration+34)*seconds)
   const count = Math.ceil(seconds * sweepSpeed/2)
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
@@ -98,23 +98,14 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
     const power = axis('ShiftLeft', 'Space')
     const drag = 9 * p.steer ** 2 + 5 * p.pitchRate * p.pitchRate
     const loss = 34 * p.direction.y + drag
-    // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.
-    if (!keys.has('ShiftLeft')) p.depleted = false
-    p.burning = power > 0 && !p.depleted && p.charge > 0
-    p.charge = min(1, p.charge + (p.burning ? -dt/nitroSeconds : dt/20))
-    if (p.charge < 1e-10) {
-      p.charge = 0
-      p.depleted = true
-    }
+    p.burning = power > 0
     if (p.burning) {
-      // Add thrust throughout the burn, regardless of entry speed.
-      p.speed += (acceleration - loss) * dt
+      p.speed = min(nitroMax, p.speed + (acceleration - loss) * dt)
     } else {
       const braking = power < 0
       const target = braking ? 215 - loss : cruise - max(0,loss)
       p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
     }
-    if (p.depleted) p.burning = false
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
     p.x += vx * dt
     p.y += vy * dt

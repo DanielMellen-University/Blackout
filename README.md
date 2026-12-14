@@ -12,7 +12,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | A / D | Steer left / right |
 | W / S | Climb / dive |
 | Q / E | Roll |
-| Left Shift / Space | Hold to boost / brake |
+| Left Shift / Space | Unlimited boost up to 3,000 m/s / brake |
 | C | Cycle chase, orbit and cockpit |
 | Middle drag / wheel | Look around / zoom in external views |
 

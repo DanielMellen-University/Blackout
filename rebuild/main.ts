@@ -4,7 +4,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, cruise, nitroSeconds } from './race.ts'
+import { advance, start, cruise, nitroMax } from './race.ts'
 
 import { createGround, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
@@ -153,7 +153,7 @@ const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks eas
 el('goal').textContent=objective
 el('location').textContent=place
 const dial=el('dial')
-el('goal').textContent+=' Hold Left Shift for '+nitroSeconds+' s of nitro. Release to recharge in 20 s.'
+el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 
 function showPanel(title:string,detail:string){
   const ready=phase==='ready'
@@ -301,10 +301,8 @@ function frame(now:number){
   clock.value=p.time
   el('velocity').textContent=String(Math.round(p.speed))
   el('knots').textContent=Math.round(p.speed*1.944)+' KT'
-  el('reserve').textContent=Math.round(p.charge*100)+'%'
   el('drive').textContent=p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise'
-  el('status').textContent=p.depleted?'Release Shift':p.burning?'Nitro':p.charge<.999?'Recharging':'Nitro ready'
-  dial.style.setProperty('--fill',String(p.charge))
+  el('status').textContent=p.burning?'Nitro':'Nitro ready'
   dial.style.setProperty('--thrust',String(Math.min(1,p.speed/cruise)))
   dial.classList.toggle('burn',p.burning)
   renderer.render(scene,camera)
