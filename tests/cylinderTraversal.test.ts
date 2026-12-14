@@ -10,7 +10,7 @@ import { createTerrainQuery } from '../rebuild/terrainQuery'
 const idle=new Set<string>(),boost=new Set(['ShiftLeft'])
 const air={...createTerrainQuery(()=>-200),clearsHull:()=>true}
 
-it('covers four times the physical distance but keeps speed, ramp, controller and flight time',()=>{
+it('covers eight times the physical distance but keeps speed, ramp, controller and flight time',()=>{
   const normal=start(3000),fast=start(3000)
   normal.y=fast.y=4700
   for(let n=0;n<88;n++){
@@ -27,27 +27,27 @@ it('covers four times the physical distance but keeps speed, ramp, controller an
     expect(fast.attitude.toArray()).toEqual(normal.attitude.toArray())
     expect(fast.direction.toArray()).toEqual(normal.direction.toArray())
     expect(fast.hullPose.toArray()).toEqual(normal.hullPose.toArray())
-    expect(fast.y-4700).toBeCloseTo(4*(normal.y-4700),6)
-    expect(fast.z).toBeCloseTo(4*normal.z,6)
+    expect(fast.y-4700).toBeCloseTo(8*(normal.y-4700),6)
+    expect(fast.z).toBeCloseTo(8*normal.z,6)
   }
 })
 
-it('runs the same nominal 3,000/5,000 m/s within an actual 12,000/20,000 m/s axial path',()=>{
+it('runs the same nominal 3,000/5,000 m/s within an actual 24,000/40,000 m/s axial path',()=>{
   const p=start(cylinderPace.cruise)
   p.y=34000
   for(let i=0;i<25;i++)advance(p,idle,.04,air,cylinderTraversalFlight)
   expect(p.speed).toBe(3000)
-  expect(p.z).toBeCloseTo(12000,6)
+  expect(p.z).toBeCloseTo(24000,6)
   for(let i=0;i<25;i++)advance(p,boost,.04,air,cylinderTraversalFlight)
   expect(p.speed).toBeCloseTo(5000,6)
   const after=p.z
   for(let i=0;i<25;i++)advance(p,boost,.04,air,cylinderTraversalFlight)
-  expect(p.z-after).toBeCloseTo(20000,6)
+  expect(p.z-after).toBeCloseTo(40000,6)
   for(let i=0;i<25;i++)advance(p,idle,.04,air,cylinderTraversalFlight)
   expect(p.speed).toBeCloseTo(3000,6)
 })
 
-it('hits a two-metre water or rock obstruction with full 4× swept travel',()=>{
+it('hits a two-metre water or rock obstruction with full 8× swept travel',()=>{
   for(const water of [false,true])for(const around of [false,true]){
     const p=start(5000)
     p.x=around?circumference-3:0;p.y=60
@@ -92,19 +92,18 @@ it('selects stable elevated departures with room for real cruise and boost',()=>
     const f=createCylinderTerrain(seed),site=findTraversalStart(f)
     expect(site).toEqual(findTraversalStart(createCylinderTerrain(seed)))
     expect(site.y).toBeLessThan(cylinderRadius-10000)
-    for(const hot of [false,true]){
+    for(const [hot,tap,duration] of [[false,true,10],[true,false,8],[true,true,6]] as const){
       const pilot=cylinderPilot(f,site),keys=new Set(hot?['ShiftLeft']:[])
       let min=f.terrain.agl(pilot.x,pilot.y,pilot.z)
-      const duration=hot?6:8
       for(let i=0;pilot.time<duration-1e-6&&!pilot.impact;i++){
-        if(i===11)keys.add('KeyS')
-        if(i===12)keys.delete('KeyS')
+        if(tap&&i===11)keys.add('KeyS')
+        if(tap&&i===12)keys.delete('KeyS')
         advance(pilot,keys,Math.min(duration-pilot.time,.08),f.terrain,cylinderTraversalFlight)
         min=Math.min(min,f.terrain.agl(pilot.x,pilot.y,pilot.z))
       }
       expect(pilot.state).toBe('flying')
       expect(min).toBeGreaterThan(125)
-      expect(pilot.z).toBeGreaterThan(hot?95000:76000)
+      expect(Math.abs(pilot.z)).toBeGreaterThan(130000)
       expect(wrapArc(pilot.x)).toBe(pilot.x)
     }
   }

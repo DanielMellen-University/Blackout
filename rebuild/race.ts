@@ -119,7 +119,7 @@ export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 export interface FlightSpace {
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
-  travelScale?:1|4
+  travelScale?:1|4|8
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }

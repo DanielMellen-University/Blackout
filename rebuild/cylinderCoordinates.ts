@@ -61,7 +61,7 @@ export const cylinderFlight:FlightSpace={
 }
 
 /** Arcade travel through the cylinder without changing indicated airspeed. */
-export const cylinderTraversalScale=4 as const
+export const cylinderTraversalScale=8 as const
 export const cylinderTraversalFlight:FlightSpace={...cylinderFlight,travelScale:cylinderTraversalScale}
 
 /** Convert a chart point to the render frame tangent to the shell at origin. */

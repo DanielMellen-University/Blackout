@@ -4,7 +4,7 @@ Open this branch and press Enter to fly the inside of the cylinder. The publishe
 
 One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
-The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet moves four times as far over the landscape each second: 12 km/s at cruise and up to 20 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
+The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet moves twice as far as the last cylinder build: 24 km/s at cruise and up to 40 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 

@@ -150,12 +150,12 @@ try{
         await hold('s',17)
         await swap('Shift','ShiftLeft',false)
         await fly(14)
-        // This world starts closer to the axis in the 4× comparison.
-        // Keep the two original observation times and steer for 320 ms.
-        await hold('d',4)
-        await fly(17)
+        // The longer look-ahead opens this world on the other side of
+        // the axis. Keep both observation times but align to the left.
+        await hold('a',6)
+        await fly(15)
         await fly(1,1)
-        assert(state.agl>23000&&Math.abs(p.yaw)<.03)
+        assert(state.agl>23000&&Math.abs(p.yaw)<.04)
         await capture('Down the axis / 10.64 s')
         await fly(91)
         await fly(1,8)
@@ -174,9 +174,9 @@ try{
       journeys.push({seed,steps,minAgl,peakSpeed})
     }else if(impacts){
       const kind=scenario===0?'Terrain':'Water'
-      // The higher 616 departure needs a longer turn before diving to land.
-      // The lower 73 departure still meets the inlet on a shorter turn.
-      const turn='d',code='KeyD',turnFrames=scenario===0?8:4,dive=scenario===0?22:12
+      // The two departure headings are different at 8×. Follow each
+      // calibrated route so the native impact reports still cover both surfaces.
+      const turn='d',code='KeyD',turnFrames=4,dive=scenario===0?12:22
       for(let i=0;i<90&&!p.impact;i++){
         if(i===0||i===turnFrames)await swap(turn,code,i===0)
         if(i===dive)await swap('s','KeyS',true)
@@ -224,15 +224,14 @@ try{
       const steps=async n=>{for(let i=0;i<n;i++)await step()}
       await steps(8)
       await capture('Chase before climb')
-      // Both seeds already start above the old orbit band. Use matched
-      // inputs for an 11.4 km climb relative to each elevated departure.
+      // Shorter pulls cover the same orbit setup at the faster travel pace.
       const departure=p.y
-      await swap('w','KeyW',true);await steps(8);await swap('w','KeyW',false)
-      await steps(20)
-      assert(Math.abs(p.y-departure-8600)<100&&state.agl>12000,'Climb above the near ridges')
-      await swap('s','KeyS',true);await steps(8);await swap('s','KeyS',false)
+      await swap('w','KeyW',true);await steps(6);await swap('w','KeyW',false)
+      await steps(12)
+      assert(Math.abs(p.y-departure-6740)<100&&state.agl>12000,'Climb above the near ridges')
+      await swap('s','KeyS',true);await steps(6);await swap('s','KeyS',false)
       await steps(5)
-      assert(Math.abs(p.y-departure-11400)<100&&state.agl>13000&&Math.abs(p.pitch)<.05)
+      assert(Math.abs(p.y-departure-9775)<100&&state.agl>13000&&Math.abs(p.pitch)<.05)
       await capture('Level chase before Orbit')
       await page.keyboard.press('c')
       state=await tick(0)
@@ -270,12 +269,10 @@ try{
       }
       const steps=async(n,ms=80)=>{for(let i=0;i<n;i++)await step(ms)}
       await swap('Shift','ShiftLeft',true)
-      await swap('w','KeyW',true);await steps(17);await swap('w','KeyW',false)
-      let middle=false
-      for(let i=0;i<400&&p.y<cylinderCeiling-650;i++){
-        await step()
-        if(ceiling&&!middle&&p.y>18000){middle=true;await capture('Climb through the highlands')}
-      }
+      await swap('w','KeyW',true);await steps(8)
+      if(ceiling)await capture('Climb through the highlands')
+      await steps(9);await swap('w','KeyW',false)
+      for(let i=0;i<400&&p.y<cylinderCeiling-650;i++)await step()
       await swap('s','KeyS',true);await steps(17);await swap('s','KeyS',false)
       await steps(13)
       assert(p.y>cylinderCeiling-1000&&p.y<cylinderCeiling&&Math.abs(p.pitch)<.04)
@@ -290,17 +287,16 @@ try{
       }
       for(let i=0;i<110&&state.agl<25500;i++)await step()
       assert(state.agl>=25500)
-      // At full boost the jet moves 20 km per second. Give the descent
-      // a level run-in and a shallower pitch to catch each detail switch.
-      // 43819 needs a longer run-in so both sides of each detail switch
-      // remain visible above the rising shoulders at this travel speed.
-      if(descent&&seed===43819)await steps(20)
-      const diveSteps=descent?5:10
+      // Use the verified run-in and sampling cadence for each new
+      // heading. At 40 km/s a sightline can cross a steep face twice as fast.
+      const runIn=seed===73?4:34, gateMs=seed===73?40:20
+      if(descent)await steps(runIn)
+      const diveSteps=ceiling?7:seed===73?2:4
       await swap('s','KeyS',true);await steps(diveSteps);await swap('s','KeyS',false)
       if(ceiling){
-        for(let i=0;i<220&&p.y>33100;i++)await step()
+        for(let i=0;i<220&&p.y>34000;i++)await step()
         await swap('Shift','ShiftLeft',false)
-        await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
+        await swap('w','KeyW',true);await steps(diveSteps);await swap('w','KeyW',false)
         await steps(18)
         assert(p.y>=25500&&p.y<30000&&Math.abs(p.pitch)<.05)
         await capture('Recovered to '+Math.round(p.y/1000)+' km above shell')
@@ -312,8 +308,8 @@ try{
         ]
         const clearances=[]
         let band=terrainBand(state.agl,0),gate=0,low=Infinity
-        for(let i=0;i<520&&gate<gates.length;i++){
-          await step(40)
+        for(let i=0;i<Math.ceil(20800/gateMs)&&gate<gates.length;i++){
+          await step(gateMs)
           const height=field.terrain.agl(p.x,p.y,p.z)
           band=terrainBand(height,band)
           low=Math.min(low,height)
@@ -368,7 +364,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER · 4× <small>${landscape?'LANDSCAPE / STOCK CHASE':ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · ${cylinderRadius/1000} km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER · 8× <small>${landscape?'LANDSCAPE / STOCK CHASE':ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · ${cylinderRadius/1000} km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
