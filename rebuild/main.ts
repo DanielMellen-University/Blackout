@@ -136,6 +136,8 @@ sky.material.depthWrite=false
 sky.renderOrder=-2
 const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
   ? (await import('./terrainStats')).createTerrainStats() : null
+const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
+  ? (await import('./biomeMap')).createBiomeMap() : null
 const levels=world.grids.map(grid=>{
   const step=grid.step
   stats?.watch(grid.geo)
@@ -279,6 +281,7 @@ function updateTerrain(x:number,z:number){
   updateSites?.(x,z)
   for(const update of levels)update(x,z)
   stats?.record(begin)
+  biomeMap?.(world.seed,x,z)
 }
 function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))

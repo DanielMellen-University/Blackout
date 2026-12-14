@@ -51,6 +51,8 @@ Linux x64 uses the pinned headless Chromium dependency. Other systems use an ins
 
 ## Terrain diagnostics
 
+Open `/?terrain=v2&biomeMap=1` on the **development server** for a 200 × 200 km climate survey and a marker at the jet. Each pixel samples the dominant region in one kilometre; thin beaches may fall between samples. +Z is up, +X is left. The map recentres near the edge and regenerates on every new world. It reads the climate field, not the colour of the screen. It samples 40,000 points on redraw, so leave it off for timing runs.
+
 In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and any enabled sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The current clipmap updates synchronously, so there is no tile queue to measure. GPU memory is unavailable. The overlay is absent by default and from production builds.
 
 ## Random World frame diagnostic

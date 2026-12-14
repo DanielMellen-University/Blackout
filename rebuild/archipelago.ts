@@ -1,45 +1,9 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
-const {floor,abs,imul,min,max}=Math
-function hash(i:number,j:number,seed:number){
-  let h=imul(i,0x1b873593)^imul(j,0x85ebca6b)^seed
-  h=imul(h^(h>>>16),0x7feb352d)
-  h=imul(h^(h>>>15),0x846ca68b)
-  return (h^(h>>>16))>>>0
-}
-function gradient(i:number,j:number,seed:number,u:number,v:number){
-  const h=hash(i,j,seed)
-  const x=(h&1)?u:-u, z=(h&2)?v:-v
-  return (h&4)?(x+z)*.7071067811865476:(h&8)?x:z
-}
-function fade(t:number){ return t*t*t*(t*(t*6-15)+10) }
-function ramp(lo:number,hi:number,value:number){
-  const t=max(0,min(1,(value-lo)/(hi-lo)))
-  return t*t*(3-2*t)
-}
-function noise(x:number,z:number,seed:number){
-  const i=floor(x), j=floor(z), u=x-i, v=z-j
-  const a=fade(u), b=fade(v)
-  return 1.4142135623730951*((1-b)*((1-a)*gradient(i,j,seed,u,v)+a*gradient(i+1,j,seed,u-1,v))
-    +b*((1-a)*gradient(i,j+1,seed,u,v-1)+a*gradient(i+1,j+1,seed,u-1,v-1)))
-}
+import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
+import { hash, noise, ramp, ridges, warp } from './terrainNoise'
 
-// Rotate each octave away from the lattice. Broad folds feed the next
-// octave's strength, leaving the valleys quieter than the dorsal ridges.
-function ridges(x:number,z:number,seed:number){
-  let total=0, weight=1, amplitude=.52
-  for(let i=0;i<5;i++){
-    const crest=max(0,1-abs(noise(x,z,seed+i)))
-    const signal=crest*crest
-    total+=amplitude*signal*weight
-    weight=.25+.75*signal
-    amplitude*=.48
-    const u=1.68*x+1.26*z
-    z=1.68*z-1.26*x
-    x=u
-  }
-  return total
-}
+const {max}=Math
 
 export function createArchipelago(seed:number){
   // Signed continentalness: hundreds of kilometres of connected land,
@@ -59,8 +23,7 @@ export function createArchipelago(seed:number){
     const c=continent(x,z)
     if(c<=0)return 395*c/(.41-c)
     const rise=uplift(x,z)
-    const u=x+1750*noise(x/7900,z/7900,seed+14)+320*noise(x/1600,z/1600,seed+15)
-    const v=z+1750*noise(x/7900,z/7900,seed+16)+320*noise(x/1600,z/1600,seed+17)
+    const {u,v}=warp(x,z,seed+14)
     const rolling=120+72*noise(u/6200,v/6200,seed+18)+28*noise(v/1830,u/1830,seed+19)
       +9*noise(x/550,z/550,seed+20)+2.5*noise(x/125,z/125,seed+21)
     const plain=ramp(0,.08,c)*max(5,rolling)+135*ramp(.05,.85,c)
@@ -69,13 +32,20 @@ export function createArchipelago(seed:number){
     return plain+ramp(.005,.195,c)*range
   }
   const [ox,oz]=coastalStart(seed,continent,relief)
+  function climate(x:number,z:number){
+    return {dry:ramp(-.48,.52,noise(x/39500,z/39500,seed+28)+.31*noise(z/13100,x/13100,seed+29)),
+      high:uplift(x,z)}
+  }
   return {
     height(x:number,z:number){return relief(ox+x,oz+z)},
-    climate(x:number,z:number){
+    climate(x:number,z:number){return climate(ox+x,oz+z)},
+    inspect(x:number,z:number){
       x+=ox
       z+=oz
-      return {dry:ramp(-.48,.52,noise(x/39500,z/39500,seed+28)+.31*noise(z/13100,x/13100,seed+29)),
-        high:uplift(x,z)}
+      const y=relief(x,z), {dry,high}=climate(x,z)
+      const sea=seaTemperature(x,z,seed),odd=anomaly(x,z,seed)
+      const mix=regionMix(y,dry,high,sea,odd)
+      return {height:y,dry,high,odd,temperature:airTemperature(sea,y),mix,region:primaryRegion(mix)}
     }
   }
 }
