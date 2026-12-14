@@ -16,7 +16,10 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | Q / E | Roll |
 | Left Shift / Space | Unlimited boost up to 3,000 m/s / brake |
 | C | Cycle chase, orbit and cockpit |
+| M | Toggle optional engine and wind sound |
 | Middle drag / wheel | Look around / zoom in external views |
+
+Sound starts off. Toggle it with M or in How to play. The game remembers your choice on this browser and fades sound out on pause or impact.
 
 The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
 

@@ -1,6 +1,7 @@
 import { createFlightWorld } from './flightWorld'
 import { customize } from './customize'
 import { makeImpact } from './impact'
+import { flightSound } from './flightSound'
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
@@ -168,6 +169,7 @@ function launch(){
 let p=launch(), phase:Phase='ready', last=performance.now()
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
+const sound=flightSound(el('flight-sound') as HTMLButtonElement)
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
@@ -210,18 +212,21 @@ function fly(resume=false){
   deck.hidden=true
   hud.hidden=false
   canvas.focus()
+  sound.enter()
   last=performance.now()
 }
 function pause(){
   if(phase!=='flying')return
   stream?.pause()
   phase='pause'
+  sound.leave()
   showPanel('Paused',fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL')
 }
 function home(){
   burst.clear()
   stream?.pause()
   phase='ready'
+  sound.leave()
   p=launch()
   jet.mesh.visible=true
   showPanel('',objective)
@@ -244,7 +249,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'){
     if(phase==='pause')fly(true)
     else pause()
-  }else if(e.code==='KeyR')fly()
+  }else if(e.code==='KeyM')sound.toggle()
+  else if(e.code==='KeyR')fly()
   else if(phase!=='flying'){
     // Keep native Enter/Space activation for links and buttons.
     if(e.code==='KeyH')help()
@@ -327,6 +333,7 @@ function frame(now:number){
     phase=p.state
     if(p.impact){
       phase='burst'
+      sound.leave()
       keys.clear()
       hud.hidden=true
       jet.mesh.visible=false
@@ -338,7 +345,10 @@ function frame(now:number){
   }
   pose()
   updateTerrain(p.x,p.z,dt)
-  if(phase==='flying')views.update(jet,dt)
+  if(phase==='flying'){
+    views.update(jet,dt)
+    sound.update(p.speed,p.burning,views.mode==='cockpit')
+  }
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'
     showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world')
