@@ -194,4 +194,6 @@ body:has(#hangar[open]) #panel{visibility:hidden}
   #hangar button{padding:.39em;min-height:34px}
   #hangar h2{font-size:1.85em}
 }
+/* Native keyboard focus must stop above the overlaid action footer. */
+#hangar{scroll-padding-block:.5em 4.75em}
 #hangar .actions{position:sticky;bottom:0;background:#0b162a;box-shadow:0 0 0 6px #0b162a;border-radius:7px}
