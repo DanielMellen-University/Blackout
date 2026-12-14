@@ -12,20 +12,36 @@ export function customize(material:ShaderMaterial){
     pose.elevation=Math.max(-Math.PI/2,Math.min(Math.PI/2,pose.elevation+dy))
   }
   let pointer:number|null=null, x=0, y=0
+  function dropDrag(){
+    const id=pointer
+    pointer=null
+    if(id!==null){
+      try{if(preview.hasPointerCapture(id))preview.releasePointerCapture(id)}
+      catch{/* the pointer is already gone */}
+    }
+  }
   preview.onpointerdown=e=>{
     if(e.button!==0 || pointer!==null || e.target!==preview)return
-    preview.setPointerCapture(e.pointerId)
+    try{preview.setPointerCapture(e.pointerId)}
+    catch{return}
     pointer=e.pointerId
     x=e.clientX
     y=e.clientY
   }
   preview.onpointermove=e=>{
     if(e.pointerId!==pointer)return
+    if(!(e.buttons&1)){dropDrag();return}
     rotate((e.clientX-x)*Math.PI*2/preview.clientWidth,(e.clientY-y)*Math.PI/preview.clientHeight)
     x=e.clientX
     y=e.clientY
   }
-  preview.onlostpointercapture=()=>{pointer=null}
+  function releaseDrag(e:PointerEvent){
+    if(e.pointerId===pointer)dropDrag()
+  }
+  preview.onpointerup=releaseDrag
+  preview.onpointercancel=releaseDrag
+  preview.onlostpointercapture=releaseDrag
+  window.addEventListener('blur',dropDrag)
   dialog.querySelector('#resetPose')!.addEventListener('click',reset)
   dialog.onkeydown=e=>{
     if(e.altKey||e.metaKey||e.ctrlKey)return
@@ -67,7 +83,7 @@ export function customize(material:ShaderMaterial){
   refresh()
   open.onclick=()=>{
     reset()
-    pointer=null
+    dropDrag()
     dialog.showModal()
     dialog.scrollTop=0
     dialog.querySelector<HTMLButtonElement>('#patterns [aria-pressed=true]')!.focus({preventScroll:true})
@@ -79,6 +95,6 @@ export function customize(material:ShaderMaterial){
     catch{open.textContent='Customize · temporary'}
     dialog.close()
   })
-  dialog.onclose=()=>{draft={...saved};refresh();open.focus()}
+  dialog.onclose=()=>{dropDrag();draft={...saved};refresh();open.focus()}
   return {dialog,pose}
 }
