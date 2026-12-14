@@ -394,7 +394,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   const {p,f}=plane(73)
   let low=Infinity,high=-Infinity
   for(let u=-2400;u<=2400;u+=1200)for(let v=-2200;v<=2200;v+=1100){
-    const x=286000+u,z=198800+v,level=f.height(x,z)
+    const x=18400+u,z=-287100+v,level=f.height(x,z)
     expect(f.terrain.isWater(x,z)).toBe(false)
     low=Math.min(low,level)
     high=Math.max(high,level)
@@ -403,9 +403,9 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   expect(high-low).toBeLessThan(1550)
   expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(235,6)
 
-  p.x=286000
-  p.y=8500
-  p.z=202300
+  p.x=18400
+  p.y=8392
+  p.z=-283600
   const yaw=3.14,keys=new Set<string>()
   p.attitude.setFromAxisAngle(up,yaw)
   p.hullPose.copy(p.attitude)

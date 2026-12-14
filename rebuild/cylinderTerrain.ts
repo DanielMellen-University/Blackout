@@ -15,10 +15,15 @@ function outerShore(coast:number,bed:number,distance:number){
   return bed+(105*coast-bed)*soften
 }
 
-// The current relief profile fits below 30 km. Enforce the envelope
-// at the shared source so high-air collision can rely on it even as
-// new geography is added. This is independent of the flight ceiling.
-export const cylinderReliefCeiling=30000
+// Keep broad summits a few kilometres below the flight limit, and
+// compress only rare extreme tops instead of flattening them at a cap.
+export const cylinderReliefCeiling=34000
+const peakCompressionStart=29800
+const peakHeadroom=cylinderReliefCeiling-peakCompressionStart
+function peakEnvelope(height:number){
+  return height<=peakCompressionStart?height:
+    peakCompressionStart+peakHeadroom*(1-Math.exp((peakCompressionStart-height)/peakHeadroom))
+}
 const headingX=sin(cylinderLaunchYaw),headingZ=cos(cylinderLaunchYaw)
 const spatialPeriod=2*Math.PI
 function gradient(d:number,a:number,b:number){
@@ -134,6 +139,15 @@ export function createCylinderTerrain(seed:number){
       const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
       profile=apron+bank*(asym*max(0,back)*ridgeline*(bankHeight+spur)
         +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
+      // The new ranges rise out of wide foothills. Two staggered
+      // ramps create real shoulder country rather than scaled cones.
+      // Keep the wet line, apron and center of the flight corridor.
+      const massif=.64+.36*ramp(-.44,.60,serration+.29*sin(ahead/11200+t))
+      const rounded=ramp(780,7030,shoulder)*(1-ramp(17000,31800,shoulder))
+      const crest=ramp(3930,12600,shoulder+420*fold)*(1-ramp(18400,30500,shoulder))
+      const terraces=4800+3650*ramp(-.38,.46,crag+.31*serration)
+      const summit=15500+10600*ramp(-.34,.57,serration+.42*fold)
+      let uplift=bank*asym*massif*(rounded*terraces+crest*summit)
       if(dividedMesa>0){
         // Very dry seeds split one broad shoulder with an oblique
         // side canyon. The other bank keeps a wide, stepped tableland.
@@ -145,7 +159,12 @@ export function createCylinderTerrain(seed:number){
         const shelf=ramp(3000,5700,shelfCross)*(1-ramp(9500,16900,shelfCross))
         const terraceEnd=ramp(350,4600,ahead)*(1-ramp(15300,23600,ahead))
         profile+=(580*bank*shelf*terraceEnd-.77*cleft*max(0,profile-apron))*dividedMesa
+        // New rock wings stop at the old traversable side pass.
+        const throat=(1-ramp(1800,6800,abs(ahead-bendOfCanyon)))*
+          ramp(1300,3800,acrossMesa)*(1-ramp(13300,18800,acrossMesa))
+        uplift*=1-.99*ramp(.16,.70,dividedMesa)*throat
       }
+      profile+=uplift
       if(alpine>0){
         // The coldest provinces get broad hanging benches, scoured into
         // one side valley. Keep this off the low launch floor and its inlet.
@@ -180,6 +199,16 @@ export function createCylinderTerrain(seed:number){
       const lowland=1-ramp(3600,11500,y)
       y+=(900+4050*gullies)*province*inland*lowland
     }
+    if(coast>.105){
+      // Broad mountain provinces grow in a subset of land cells. Valleys
+      // still run through them and the low coast/river remains at its datum.
+      const province=n(U,V,11,78600,55)+.26*terrace
+      const range=ramp(-.13,.51,province)*ramp(.105,.46,coast)*ramp(26900,55000,distance)
+      const buttress=ramp(-.53,.37,fault)
+      const tracts=.47+.53*ramp(-.27,.50,terrace+.48*bend)
+      const cutBack=.21+.79*ramp(.033,.43,cut)
+      y+=range*cutBack*(3900+14300*buttress)*tracts
+    }
     if(!nearLaunch)return outerShore(coast,y,distance)
     return y+(profile-y)*mix
   }
@@ -188,7 +217,7 @@ export function createCylinderTerrain(seed:number){
   function raw(u:number,z:number){
     const ground=basins.shape(u,z,relief(u,z),wet)
     wet.water=min(wet.water,cylinderReliefCeiling)
-    return min(ground,cylinderReliefCeiling)
+    return peakEnvelope(ground)
   }
 
   // Bounded, allocation-free contact cache. Entries use canonical

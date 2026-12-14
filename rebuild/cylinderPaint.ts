@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
+import { cylinderReliefCeiling } from './cylinderTerrain'
 import { cylinderBandRadius, cylinderBlendStart, cylinderBlendEnd, type CylinderGrid } from './cylinderClipmap'
 
 export function cylinderGrain(){
@@ -25,7 +26,7 @@ export function cylinderGrain(){
   return map
 }
 
-const axialFadeStart=135000,axialFadeEnd=207000
+const axialFadeStart=154000,axialFadeEnd=208000
 export function createCylinderShellAtlas(grid:CylinderGrid){
   const g=grid.geometry,position=g.getAttribute('position')
   const width=1-2*position.getX(0),height=1-2*position.getZ(0)
@@ -42,7 +43,7 @@ export function createCylinderShellAtlas(grid:CylinderGrid){
       const rock=bed.getX(i),depth=bed.getZ(i)-rock
       const x=grade.getX(i)*cylinderRadius/(cylinderRadius-rock),z=grade.getY(i)
       const light=(sun.y-x*sun.x-z*sun.z)/Math.sqrt(1+x*x+z*z)
-      data[4*i]=encode(rock/19000)
+      data[4*i]=encode(rock/cylinderReliefCeiling)
       data[4*i+1]=encode(bed.getY(i))
       data[4*i+2]=encode(.5+depth/550)
       data[4*i+3]=encode(.5+.5*light)
@@ -82,11 +83,21 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float ribbon=smoothstep(.03,.22,d.y)*(1.-smoothstep(.55,.89,d.y));
         vec2 stretch=vec2(.49*d.x+.23*d.z,1.26*d.y+.21*d.z+.18*d.x);
         float brume=texture2D(grain,stretch+veil+clock*vec2(.0013,.0004)).r;
-        float wisp=.22*axial*ribbon*smoothstep(.525,.69,brume);
+        float wisp=.069*axial*ribbon*smoothstep(.56,.72,brume);
         return mix(base,mix(vec3(.76,.82,.90),vec3(.99,.89,.76),amber*.5),wisp);
       #else
         return base;
       #endif
+    }
+    vec3 clearAir(vec3 rgb, vec3 d, float travel, float altitude){
+      // Weak extinction across the habitat, a little more looking down
+      // its axis. Neither covers the silhouette at 100 km.
+      float axial=smoothstep(.57,.98,abs(d.z));
+      float broad=smoothstep(6900.,154000.,travel)*mix(.079,.156,axial);
+      float low=(1.-smoothstep(380.,6600.,altitude))*smoothstep(13200.,98100.,travel)*.026;
+      float high=smoothstep(-.10,.74,d.y);
+      vec3 tint=mix(haze,mix(zenith,vec3(.80,.82,.93),.69),.49*high);
+      return mix(rgb,tint,broad+low);
     }
   `
   const skyDefinitions=lowDetail?{CLEAR_SKY:1}:{}
@@ -126,7 +137,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float wrapped=mod(chart+.5*C,C)-.5*C;
         vec2 cell=vec2(wrapped,axial-shellOffset.y)/shellSpacing;
         vec4 cellPaint=texture2D(shellMap,.5+cell/shellSize);
-        float warm=smoothstep(.37,.78,cellPaint.g),altitude=19000.*cellPaint.r;
+        float warm=smoothstep(.37,.78,cellPaint.g),altitude=${cylinderReliefCeiling.toFixed(1)}*cellPaint.r;
         vec3 land=mix(vec3(.29,.46,.32),vec3(.64,.50,.29),warm);
         float high=smoothstep(550.,4100.,altitude);
         land=mix(land,mix(vec3(.27,.40,.43),vec3(.68,.48,.31),warm),high*.88);
@@ -135,11 +146,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
         float wetted=smoothstep(.46,.57,cellPaint.b);
         vec3 surface=mix(land,water,wetted);
-        float across=(1.-smoothstep(.53,.92,abs(d.z)))*smoothstep(26000.,96000.,travel);
-        float aerial=(1.-exp(-travel*mix(.000017,.0000128,high)))*(.80-.29*across);
-        vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*smoothstep(-.04,.74,d.y));
-        surface=mix(surface,tint,aerial);
-        surface+=vec3(-.026,.019,-.058)*across*smoothstep(62000.,128000.,travel)*wetted;
+        surface=clearAir(surface,d,travel,altitude);
         return mix(surface,sky,smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(axial)));
       }
       void main(){
@@ -196,33 +203,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     vec3 air(vec3 rgb){
       vec3 ray=world-cameraPosition;
       float d=length(ray);
-      // Keep the dense air in the basins, not painted across the
-      // mountains. A high camera looks over the near mist, not through it.
-      float upper=smoothstep(1450.,8500.,elevation);
-      float aerial=1.-exp(-d*mix(.000017,.0000128,upper));
-      float eyeLift=smoothstep(1800.,14600.,origin.y);
-      float mist=smoothstep(3800.,34500.,d)*(1.-smoothstep(590.,5100.,elevation))*(.17-.096*eyeLift);
       vec3 direction=ray/max(.001,d);
-      float high=smoothstep(-.04,.74,direction.y);
-      vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*high);
-      // Cross-habitat sightlines need enough distant surface contrast
-      // for water, ridges and shadows to read as connected geography.
-      // Use one air model on both sides of the near/far mesh join.
-      float across=(1.-smoothstep(.53,.92,abs(direction.z)))*smoothstep(26000.,96000.,d);
-      // Keep the original water haze and terminal fade. Give only
-      // rock and soil a little more contrast across the habitat, using
-      // the same correction in the near and distant terrain passes.
-      #ifdef WATER
-        const float landHaze=.29;
-      #else
-        const float landHaze=.397;
-      #endif
-      rgb=mix(rgb,tint,min(.89,aerial*(.80-landHaze*across)+mist*(1.-.59*across)));
-      #ifdef WATER
-        // Keep a cool teal cast on distant water across the habitat so it
-        // reads apart from blue sky. Fade both into the open axis as before.
-        rgb+=vec3(-.026,.019,-.058)*across*smoothstep(62000.,128000.,d);
-      #endif
+      rgb=clearAir(rgb,direction,d,elevation);
       float outer=smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(world.z));
       return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
     }
