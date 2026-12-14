@@ -23,11 +23,13 @@ async function browserOptions(){
   return {channel:'chrome'}
 }
 
-// Only the independent reference simulation needs Vite's source loader.
-const reference=await createServer({server:{middlewareMode:true,hmr:false},logLevel:'error'})
-let browser,server
+// Vite's dev server can set NODE_ENV on first use. Build the actual
+// release before opening the separate reference source loader.
+process.env.NODE_ENV='production'
+let reference,browser,server
 try{
-  await build({logLevel:'error'})
+  await build({logLevel:'error',mode:'production'})
+  reference=await createServer({server:{middlewareMode:true,hmr:false},logLevel:'error'})
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
@@ -165,5 +167,5 @@ try{
 }finally{
   await browser?.close()
   await server?.close()
-  await reference.close()
+  await reference?.close()
 }

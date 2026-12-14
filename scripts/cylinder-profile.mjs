@@ -28,7 +28,8 @@ function quantiles(list){
     +list[Math.ceil(list.length*[.5,.95,1][i])-1].toFixed(2)]))
 }
 
-await build({logLevel:'error'})
+process.env.NODE_ENV='production'
+await build({logLevel:'error',mode:'production'})
 const game=await preview({preview:{host:'127.0.0.1',port:5375,strictPort:true},logLevel:'error'})
 let browser
 try{
