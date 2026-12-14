@@ -20,10 +20,11 @@ views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
 const params=new URLSearchParams(location.search)
+const v2=params.get('terrain')==='v2'
 const shot=import.meta.env.DEV && params.has('terrainShot')
-  ? (await import('./terrainShots')).terrainShot(params.get('terrainShot')) : null
+  ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2) : null
 // The previous world remains playable unchanged when terrain=v2 is absent.
-const archipelago=params.get('terrain')==='v2' ? await import('./archipelagoArt') : null
+const archipelago=v2 ? await import('./archipelagoArt') : null
 const world=createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago, faceted:!!archipelago
 })

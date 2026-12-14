@@ -29,10 +29,41 @@ export const shots=[
   {seed:3721,name:'High desert',x:24000,y:4220,z:-26000,yaw:48,pitch:-58},
 ]
 
-export function terrainShot(id:string|null){
+// V2 has different land at the old poses, including two cameras buried
+// underground. Keep the shared low/hi comparisons and give the new field its
+// own fixed survey. Never lift a failing pose to follow a changed surface.
+export const archipelagoShots=[
+  {seed:73,name:'Coastal departure',x:0,y:138,z:0,yaw:0,pitch:-6},
+  {seed:73,name:'Tidal flat',x:120,y:38,z:1200,yaw:14,pitch:-2},
+  {seed:73,name:'Headland',x:-750,y:475,z:500,yaw:-30,pitch:-9},
+  {seed:73,name:'Snow coast',x:8000,y:2620,z:-80000,yaw:80,pitch:-15},
+  {seed:73,name:'Emerald plain',x:5000,y:175,z:11000,yaw:35,pitch:-5},
+  {seed:73,name:'Ice saddle',x:-66000,y:4490,z:-56000,yaw:58,pitch:-23},
+  {seed:987654,name:'Red cliffs',x:0,y:172,z:0,yaw:21,pitch:-3},
+  {seed:987654,name:'Blue pass',x:78000,y:635,z:1000,yaw:-20,pitch:-5},
+  {seed:987654,name:'Alpine basin',x:-34000,y:3540,z:34000,yaw:50,pitch:-18},
+  {seed:987654,name:'High overview',x:0,y:4000,z:0,yaw:-18,pitch:-48},
+  {seed:987654,name:'Canyon',x:84000,y:1470,z:84000,yaw:-90,pitch:-14},
+  {seed:987654,name:'Dry plain',x:5000,y:240,z:11000,yaw:-110,pitch:-6},
+  {seed:43819,name:'Island chain',x:0,y:290,z:0,yaw:-8,pitch:-15},
+  {seed:43819,name:'Coastal range',x:-9000,y:1525,z:42000,yaw:101,pitch:-14},
+  {seed:43819,name:'Oxide ridge',x:-48000,y:1720,z:86000,yaw:69,pitch:-24},
+  {seed:43819,name:'Green uplands',x:24000,y:970,z:-26000,yaw:166,pitch:-16},
+  {seed:43819,name:'Sandy bay',x:5000,y:830,z:11000,yaw:-65,pitch:-14},
+  {seed:43819,name:'Coastal gap',x:42000,y:1580,z:-13000,yaw:-15,pitch:-5},
+  {seed:3721,name:'Snow-line approach',x:0,y:138,z:0,yaw:6,pitch:-4},
+  {seed:3721,name:'White shore',x:-49000,y:1200,z:-66000,yaw:96,pitch:-12},
+  {seed:3721,name:'Cold divide',x:17000,y:4620,z:-63000,yaw:-134,pitch:-24},
+  {seed:3721,name:'Sandstone',x:-34000,y:2630,z:34000,yaw:-32,pitch:-22},
+  {seed:3721,name:'Sand bars',x:-17000,y:920,z:-75000,yaw:32,pitch:-15},
+  {seed:3721,name:'Warm promontory',x:24000,y:4220,z:-26000,yaw:125,pitch:-19},
+]
+
+export function terrainShot(id:string|null,archipelago=false){
+  const catalog=archipelago ? archipelagoShots : shots
   const n=Number(id)
-  if(!Number.isInteger(n)||n<1||n>shots.length)return null
-  const shot=shots[n-1]!
+  if(!Number.isInteger(n)||n<1||n>catalog.length)return null
+  const shot=catalog[n-1]!
   return {
     ...shot, id:n,
     camera(aspect:number,far:number){

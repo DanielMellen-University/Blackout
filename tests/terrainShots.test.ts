@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
-import { shots, terrainShot } from '../rebuild/terrainShots'
+import { createArchipelago } from '../rebuild/archipelago'
+import { archipelagoShots, shots, terrainShot } from '../rebuild/terrainShots'
 
 it('provides 24 distinct, named, fixed viewpoints across four worlds',()=>{
   expect(shots).toHaveLength(24)
@@ -18,4 +19,21 @@ it('provides 24 distinct, named, fixed viewpoints across four worlds',()=>{
 
 it('does not switch to capture mode on a missing or invalid pose',()=>{
   for(const id of [null,'','0','2.5','25','NaN','-1']) expect(terrainShot(id)).toBeNull()
+})
+
+it('visits 24 clear archipelago views without moving the old cameras',()=>{
+  const seeds=new Set(archipelagoShots.map(({seed})=>seed))
+  const worlds=new Map([...seeds].map(seed=>[seed,createArchipelago(seed)] as const))
+  expect(worlds.size).toBe(4)
+  expect(archipelagoShots).toHaveLength(24)
+  expect(new Set(archipelagoShots.map(s=>s.name)).size).toBe(24)
+  for(const [i,pose] of archipelagoShots.entries()){
+    const field=worlds.get(pose.seed)!
+    expect(pose.y-Math.max(0,field.height(pose.x,pose.z))).toBeGreaterThan(15)
+    expect(terrainShot(String(i+1),true)).toMatchObject(pose)
+  }
+  for(const id of [1,2,5,9,10,12,16,17,22]){
+    const {x,y,z,seed,yaw,pitch}=shots[id-1]!
+    expect(archipelagoShots[id-1]).toMatchObject({x,y,z,seed,yaw,pitch})
+  }
 })

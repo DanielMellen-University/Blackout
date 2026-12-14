@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
-const output='artifacts/terrain'
+const v2=process.argv.includes('--v2')
+const output=v2?'artifacts/terrain/v2':'artifacts/terrain'
 const viewport={width:960,height:540}
 const pad=n=>String(n).padStart(2,'0')
 
@@ -31,7 +32,7 @@ async function contactSheet(browser,frames){
       b{color:#ffae59;margin-right:8px}small{color:#a5dbea;font:14px monospace}
       figcaption{padding:0 12px 12px;color:#a4b7d2;font:13px monospace}
     </style>
-    <header>BLACKOUT / TERRAIN <small>24 FIXED VIEWS &nbsp; / &nbsp; 60° FOV &nbsp; / &nbsp; METRES</small></header>
+    <header>BLACKOUT / ${v2?'ARCHIPELAGO':'TERRAIN'} <small>${frames.length} FIXED VIEWS &nbsp; / &nbsp; 60° FOV &nbsp; / &nbsp; METRES</small></header>
     <section></section>`)
   for(const {id,name,seed,x,y,z,yaw,pitch,bytes} of frames){
     await sheet.evaluate(async shot=>{
@@ -61,7 +62,8 @@ let browser
 try{
   await server.listen()
   const url=server.resolvedUrls.local[0]
-  const {shots}=await server.ssrLoadModule('/rebuild/terrainShots.ts')
+  const catalog=await server.ssrLoadModule('/rebuild/terrainShots.ts')
+  const shots=v2?catalog.archipelagoShots:catalog.shots
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({
     ...await browserOptions(),
@@ -74,7 +76,7 @@ try{
   const frames=[]
   for(const [i,shot] of shots.entries()){
     const id=i+1, file=pad(id)+'.png'
-    await page.goto(url+'?terrainShot='+id)
+    await page.goto(url+'?terrainShot='+id+(v2?'&terrain=v2':''))
     await page.waitForSelector('canvas[data-terrain-shot="'+id+'"]')
     const bytes=await page.screenshot({path:join(output,file)})
     if(errors.length)throw new Error(file+': '+errors.join('\n'))
