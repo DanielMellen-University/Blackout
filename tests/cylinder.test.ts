@@ -300,6 +300,37 @@ it('gives cold launch provinces high hanging shelves without closing their low r
   }
 })
 
+it('opens an oblique pass in very dry country without lifting the low launch corridor',()=>{
+  const dx=Math.sin(cylinderLaunchYaw),dz=Math.cos(cylinderLaunchYaw)
+  const {p,f:field}=plane(43819)
+  const point=(along:number,across:number):[number,number]=>
+    [field.launchArc+along*dx+across*dz,along*dz-across*dx]
+  const height=(along:number,across:number)=>field.terrain.surface(...point(along,across))
+  const floor=Math.max(height(9340,12680),height(11740,12680))
+  const ridge=Math.min(height(6940,12680),height(14140,12680))
+  expect(ridge-floor).toBeGreaterThan(2500)
+  expect(field.terrain.isWater(...point(11740,12680))).toBe(false)
+  let route=-Infinity
+  for(let along=0;along<=8300;along+=170)route=Math.max(route,height(along,0))
+  expect(field.launchY-route).toBeGreaterThan(180)
+
+  // The side canyon is an actual flight option, not merely a lower height sample.
+  const keys=new Set<string>()
+  let clearance=Infinity
+  for(let i=0;i<=180;i++){
+    if(i===24)keys.add('ShiftLeft')
+    if(i===50)keys.add('KeyW')
+    if(i===57)keys.add('KeyA')
+    if(i===63)keys.delete('KeyW')
+    if(i===77)keys.delete('KeyA')
+    advance(p,keys,1/16,field.terrain,cylinderFlight)
+    clearance=Math.min(clearance,field.terrain.agl(p.x,p.y,p.z))
+  }
+  expect(p.state).toBe('flying')
+  expect(clearance).toBeGreaterThan(150)
+  expect(deltaArc(p.x,field.launchArc)*dz-p.z*dx).toBeGreaterThan(12000)
+})
+
 it('gives highland lakes coves and uneven rims without moving their water plane',()=>{
   const field=createCylinderTerrain(73),lake=field.basinAt(577547.4955072416,18112.051006731497)
   if(!lake)throw Error('missing highland lake')

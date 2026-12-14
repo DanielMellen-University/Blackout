@@ -34,6 +34,7 @@ export function createCylinderTerrain(seed:number){
   const alpine=1-ramp(.08,.22,warmth)
   const gulf=1-ramp(.25,.72,warmth)
   const dryBasin=ramp(.43,.80,warmth)
+  const dividedMesa=ramp(.80,.97,warmth)
   const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
   function relief(u:number,z:number){
     const bend=n(u,z,17,29500,1),sway=n(u,z,31,27100,2)
@@ -81,6 +82,18 @@ export function createCylinderTerrain(seed:number){
       const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
       profile=apron+bank*(asym*max(0,back)*ridgeline*(bankHeight+spur)
         +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
+      if(dividedMesa>0){
+        // Very dry seeds split one broad shoulder with an oblique
+        // side canyon. The other bank keeps a wide, stepped tableland.
+        const acrossMesa=side*(across-channel)
+        const bendOfCanyon=8350+.43*(acrossMesa-5000)+1550*sin(t)
+        const cleft=(1-ramp(1080,4800,abs(ahead-bendOfCanyon)))*
+          ramp(2300,5200,acrossMesa)*(1-ramp(11700,17600,acrossMesa))
+        const shelfCross=-acrossMesa+590*serration
+        const shelf=ramp(3000,5700,shelfCross)*(1-ramp(9500,16900,shelfCross))
+        const terraceEnd=ramp(350,4600,ahead)*(1-ramp(15300,23600,ahead))
+        profile+=(580*bank*shelf*terraceEnd-.77*cleft*max(0,profile-apron))*dividedMesa
+      }
       if(alpine>0){
         // The coldest provinces get broad hanging benches, scoured into
         // one side valley. Keep this off the low launch floor and its inlet.
