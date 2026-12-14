@@ -131,7 +131,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float high=smoothstep(550.,4100.,altitude);
         land=mix(land,mix(vec3(.27,.40,.43),vec3(.68,.48,.31),warm),high*.88);
         float snow=smoothstep(2560.+1840.*warm,4440.+2200.*warm,altitude);
-        land=mix(land,vec3(.78,.83,.88),snow)*(.61+.39*cellPaint.a);
+        land=mix(land,vec3(.78,.83,.88),snow)*(.49+.51*cellPaint.a);
         vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
         float wetted=smoothstep(.46,.57,cellPaint.b);
         vec3 surface=mix(land,water,wetted);
@@ -209,7 +209,15 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       // for water, ridges and shadows to read as connected geography.
       // Use one air model on both sides of the near/far mesh join.
       float across=(1.-smoothstep(.53,.92,abs(direction.z)))*smoothstep(26000.,96000.,d);
-      rgb=mix(rgb,tint,min(.89,aerial*(.80-.29*across)+mist*(1.-.59*across)));
+      // Keep the original water haze and terminal fade. Give only
+      // rock and soil a little more contrast across the habitat, using
+      // the same correction in the near and distant terrain passes.
+      #ifdef WATER
+        const float landHaze=.29;
+      #else
+        const float landHaze=.397;
+      #endif
+      rgb=mix(rgb,tint,min(.89,aerial*(.80-landHaze*across)+mist*(1.-.59*across)));
       #ifdef WATER
         // Keep a cool teal cast on distant water across the habitat so it
         // reads apart from blue sky. Fade both into the open axis as before.
@@ -369,7 +377,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             // reading as a flat white sheet when viewed from above.
             vec3 powder=mix(vec3(.63,.74,.84),vec3(.91,.91,.86),smoothstep(-.38,.76,light));
             col=mix(col,powder,snow);
-            col=col*(.69+.28*smoothstep(-.19,.38,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
+            col=col*(.59+.38*smoothstep(-.19,.58,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
             gl_FragColor=vec4(air(col),1.);
           #else
           vec3 face=normalize(cross(dFdx(world),dFdy(world)));
@@ -470,7 +478,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           vec3 crust=mix(vec3(.51,.661,.766),vec3(.646,.699,.695),warm);
           powder=mix(powder,crust,.29*scour);
           color=mix(color,powder,snow);
-          float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
+          #ifdef WALL
+            float light=.59+.31*smoothstep(-.26,.24,shines)+.18*smoothstep(.39,.77,shines);
+          #else
+            float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
+          #endif
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
             // The fine grain already follows the surface. Scale its
