@@ -8,10 +8,17 @@ const settleSeconds = 2.5
 export const assistDelay = 3
 const turnSpeed = .95, pitchSpeed = .91, rollSpeed = 1.75
 
-// Slide the stick out over half a second. Return through neutral
-// quickly on release or reversal so small corrections stay small.
+// Reduce the square root of deflection at a constant rate on release.
+// The result eases to rest in 270 ms at full stick, less for a fine tap.
+// A deliberate reversal still crosses neutral quickly, without waiting for the tail.
+const releaseSeconds = .27
 function stick(value:number, key:number, dt:number) {
-  if (!key || key*value < 0) {
+  if (!key) {
+    if (!value) return 0
+    const remaining = Math.sqrt(Math.abs(value)) - dt/releaseSeconds
+    return remaining > 0 ? Math.sign(value) * remaining ** 2 : 0
+  }
+  if (key*value < 0) {
     const remaining = Math.abs(value)*.07
     if (dt < remaining) return value - Math.sign(value)*dt/.07
     dt -= remaining
@@ -71,7 +78,7 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
     p.releaseLean=p.lean
     p.releaseAge=0
   } else {
-    // Unwind most of the steering lean without continuing the turn.
+    // Unwind the visual lean independently of the brief steering taper.
     // Leave a small bank for the hands-off assist. Manual roll takes
     // precedence and cancels the remaining lean without a step.
     if (roll && p.releaseLean) {

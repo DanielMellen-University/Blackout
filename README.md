@@ -1,6 +1,6 @@
 # Blackout · Random World
 
-Open the game and press Enter to explore Random World. A and D turn the jet. Release to hold your heading. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
+Open the game and press Enter to explore Random World. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
 Each page load generates a new world beyond the familiar inlet. Retry keeps the same geography. Follow the water through the mountains, or cross the ridges to find plains, lakes, dunes and sandstone country. The ground continues generating as you fly.
 

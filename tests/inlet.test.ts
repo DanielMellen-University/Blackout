@@ -155,7 +155,8 @@ it('pulls in the rolled direction and loops through vertical at different frame 
   for (const fps of [30,60,120]) {
     const p = start()
     const pull = new Set(['KeyW'])
-    for (let i=0;i<Math.round(7.12*fps);i++) {
+    // Include the nose travel during the release taper in the full loop.
+    for (let i=0;i<Math.round(7.065*fps);i++) {
       advance(p, pull, 1/fps, flat)
       if (i===Math.round(3.70*fps)) expect(p.direction.z).toBeLessThan(-.97)
     }
@@ -352,7 +353,41 @@ it('ramps each stick axis over half a second at different frame rates',()=>{
     const angle=p.bank+p.pitch+p.yaw
     const rate=key==='KeyA'||key==='KeyD'?.95:key==='KeyW'||key==='KeyS'?.91:1.75
     expect(angle).toBeCloseTo(sign*rate*.75,2)
-    advance(p,new Set(),.08,flat)
-    expect(Math.abs(p.steer)+Math.abs(p.pitchRate)+Math.abs(p.rollRate)).toBe(0)
+    const read=()=>sign*(p.steer+p.pitchRate/.91+p.rollRate/1.75)
+    const coast=new Set<string>()
+    let previous=read()
+    for(let frame=1;frame<=Math.ceil(.3*fps);frame++){
+      advance(p,coast,1/fps,flat)
+      const t=frame/fps
+      expect(read()).toBeCloseTo(Math.max(0,1-t/.27)**2,5)
+      expect(read()).toBeLessThanOrEqual(previous)
+      previous=read()
+    }
+    expect(Math.abs(read())).toBe(0)
+    const settled=p.attitude.clone()
+    advance(p,coast,.5,flat)
+    expect(settled.angleTo(p.attitude)).toBeLessThan(.000001)
+  }
+})
+
+it('keeps fine taps small and gives opposite input priority during a release',()=>{
+  for(const [key,reverse] of [['KeyA','KeyD'],['KeyW','KeyS'],['KeyE','KeyQ']] as const){
+    for(const direction of [1,-1]){
+      const p=start(), hold=new Set([direction>0?key:reverse]), coast=new Set<string>()
+      p.y=4000
+      advance(p,hold,.08,flat)
+      const atRelease=p.attitude.clone()
+      advance(p,coast,.12,flat)
+      expect(p.attitude.angleTo(atRelease)).toBeGreaterThan(0)
+      const angle=direction*(p.yaw+p.pitch+p.bank)*180/Math.PI
+      expect(angle).toBeGreaterThan(0)
+      expect(angle).toBeLessThan(key==='KeyE'?1.5:.85)
+      expect(Math.abs(p.steer)+Math.abs(p.pitchRate)+Math.abs(p.rollRate)).toBe(0)
+      advance(p,hold,.55,flat)
+      advance(p,coast,.04,flat)
+      expect(direction*(p.steer+p.pitchRate+p.rollRate)).toBeGreaterThan(0)
+      advance(p,new Set([direction>0?reverse:key]),.08,flat)
+      expect(direction*(p.steer+p.pitchRate+p.rollRate)).toBeLessThan(0)
+    }
   }
 })
