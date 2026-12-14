@@ -37,15 +37,16 @@ export const atmosphere=`
   #endif
   #if defined(GRID) && !defined(RIVER)
   varying vec3 bedNormal;
-  // Edge-filtered, triangular colour flecks break up the very flat coast.
-  // Position in metres keeps them stationary when the mesh steps up a level.
-  float pigment(vec2 xy){
-    vec2 q=mat2(1.,0.,-.57735,1.1547)*xy;
-    vec2 f=fract(q);
-    vec2 id=floor(q);
-    if(f.x<f.y)id+=vec2(47.,119.);
-    float detail=1.-smoothstep(.11,.54,max(fwidth(q.x),fwidth(q.y)));
-    return (textureLod(grain,(id+.5)/256.,0.).r-.5)*detail;
+  uniform sampler2D reliefMap;
+  // Project onto the broad slope, not the view. XY are signed tangents
+  // stored around .5 so filtering cancels sub-pixel roughness naturally.
+  vec4 reliefAt(vec3 p,vec3 w){
+    vec4 x=texture2D(reliefMap,p.zy,-.57)-.5;
+    vec4 y=texture2D(reliefMap,p.xz,-.57)-.5;
+    vec4 z=texture2D(reliefMap,p.xy,-.57)-.5;
+    vec3 gradient=w.x*vec3(0.,x.y,x.x)+w.y*vec3(y.x,0.,y.y)+w.z*vec3(z.x,z.y,0.);
+    vec2 relief=w.x*x.zw+w.y*y.zw+w.z*z.zw;
+    return vec4(gradient,relief.x+.56*relief.y);
   }
   #endif
   void main(){
@@ -82,12 +83,8 @@ export const rockShader=`
   // snow and bare rock, or between a grassy shelf and a dark wall.
   vec3 face=normalize(cross(dFdx(relative),dFdy(relative)));
   if(face.y<0.)face=-face;
-  vec3 bed=normalize(mix(normalize(bedNormal),face,.085));
-  vec3 n=normalize(mix(face,bed,.23));
-  float exposure=dot(n,lightDir);
-  float tone=.10+.23*smoothstep(-.25,.06,exposure)+.31*smoothstep(.04,.38,exposure)
-    +.30*smoothstep(.40,.79,exposure)+.06*max(0.,exposure);
-  float shelf=smoothstep(.64,.945,bed.y);
+  vec3 bed=normalize(mix(normalize(bedNormal),face,.105));
+  float shelf=smoothstep(.64,.96,bed.y);
 
   // Paint cliffs in their own plane. A top-down wash alone turns into
   // vertical smears on the side of a steep range. These weights belong to
@@ -96,26 +93,39 @@ export const rockShader=`
   vec2 wallX=world.zy*vec2(.91,1.37);
   vec2 wallZ=world.xy*vec2(.91,1.37);
   vec3 weights=bed*bed;
-  weights*=weights;
+  weights*=weights*bed*bed;
   weights/=dot(weights,vec3(1.));
   float wash=dot(weights,vec3(noiseAt(wallX/368.),noiseAt(p/510.),noiseAt(wallZ/368.)));
   wash+=.49*noiseAt(world.xz/148.+world.y*.0018);
   float fleck=noiseAt((p+vec2(.4,-.6)*world.y)/51.+wash);
-  vec2 warp=vec2(fleck,wash);
-  float brush=dot(weights,vec3(
-    pigment(wallX/40.+.44*warp),pigment(p/36.+.63*warp),pigment(wallZ/40.+.44*warp)));
-  float grit=pigment((world.xz+vec2(-.9,.7)*world.y)/11.4+.52*warp.yx);
-  float tint=smoothstep(-.39,.41,wash+.38*fleck+.125*brush);
+  // Project the same weathered stone at successively finer metre scales.
+  // Bend the coordinates with the larger folds to avoid a tiled repeat.
+  vec3 grainPos=world*vec3(1.,1.83,1.);
+  vec3 warp=vec3(.74*wash,.65*fleck,.41*wash-.32*fleck);
+  vec4 crag=reliefAt(grainPos/2430.+world.y*.000068+.018*warp,weights);
+  vec4 chips=reliefAt(grainPos.yzx/571.+.055*warp.yzx,weights.yzx).zxyw;
+  vec4 gritFine=reliefAt(grainPos.zxy/126.+.068*warp.zxy,weights.zxy).yzxw;
+  vec4 gritNear=reliefAt(world*vec3(1.08,1.4,1.61)/23.7+.14*warp,weights);
+  float brush=crag.w;
+  float grit=gritFine.w+.62*chips.w+.86*gritNear.w;
+  float rockiness=1.-shelf;
+  float roughness=mix(.32,1.24,rockiness)*(1.-.45*rockMix.x);
+  vec3 bump=crag.xyz+.84*chips.xyz+.73*gritFine.xyz+.65*gritNear.xyz;
+  vec3 n=normalize(mix(face,bed,.81)+roughness*1.15*(bump-bed*dot(bump,bed)));
+  float exposure=dot(n,lightDir);
+  float tone=.07+.93*smoothstep(-.18,.82,exposure);
+  float tint=smoothstep(-.39,.41,wash+.38*fleck+.315*brush);
   // Irregular bedding planes, not evenly spaced contour lines. Only
   // coherent bands survive the pixel footprint at a distance.
   float fold=noiseAt(p/1450.+vec2(.04,-.23)*world.y/220.);
-  float plate=(world.y+.145*world.x-.087*world.z+245.*fold+74.*wash+16.*fleck)/176.;
-  float split=1.-smoothstep(.025,.115,abs(fract(plate)-.5));
-  float bedding=split*smoothstep(-.16,.24,fold+.64*wash)
-    *(1.-smoothstep(.06,.35,fwidth(plate)));
+  float plate=(world.y+.237*world.x-.129*world.z+283.*fold+72.*wash+9.*fleck+9.*brush)/97.;
+  float stripe=noiseAt(vec2(.89*plate,.62*fold+.17*wash))+.52*noiseAt(vec2(plate*2.85,.8*wash+.5));
+  float bedding=smoothstep(.09,.25,stripe+.11*fleck)*smoothstep(-.32,.21,fold+.64*wash)
+    *(1.-smoothstep(.06,.38,fwidth(plate)));
   float stone=smoothstep(-.75,.61,wash+.45*fleck+.59*brush);
-  vec3 granite=mix(vec3(.218,.265,.358),vec3(.624,.637,.671),.16+.58*stone+.26*shelf);
-  granite*=1.-.135*bedding;
+  vec3 granite=mix(vec3(.133,.163,.207),vec3(.567,.526,.48),.08+.63*stone+.29*shelf);
+  granite*=1.-.31*bedding;
+  granite+=vec3(.108,.103,.089)*smoothstep(.2,.31,-stripe)*rockiness;
   float dune=rockMix.x, red=rockMix.y, mountain=rockMix.z, ice=rockMix.w;
   float basalt=ecoMix.x, marsh=ecoMix.y, canopy=ecoMix.z;
   // A 90 m sediment scale, with different pigments and widths on each
@@ -124,8 +134,8 @@ export const rockShader=`
   float bands=.5+noiseAt(vec2(layer,38.25+.34*wash));
   float vein=1.-smoothstep(.06,.265,abs(fract(layer+.72*bands)-.5));
   vein*=smoothstep(.55,.84,bands)*(1.-smoothstep(.08,.48,fwidth(layer)));
-  float grove=smoothstep(-.15,.25,fleck+.23*wash+.17*grit);
-  tint=clamp(tint+.13*grit+.12*brush,0.,1.);
+  float grove=smoothstep(-.128,.236,fleck+.23*wash+.32*grit);
+  tint=clamp(tint+.31*grit+.33*brush,0.,1.);
   vec3 plants=mix(lowTint,highTint,mix(tint,.54*tint+.46*grove,canopy));
   plants=mix(plants,vec3(.366,.399,.59),marsh*.27*(1.-grove));
   float wind=(.914*world.x-.406*world.z)/8.7+3.2*wash+1.25*fleck;
@@ -139,15 +149,19 @@ export const rockShader=`
   shale=mix(shale,vec3(.608,.368,.221),.83*dune);
   shale=mix(shale,mix(vec3(.13,.127,.164),vec3(.348,.305,.318),stone),basalt);
   float highRock=smoothstep(360.,1450.,world.y+280.*wash)*mountain;
-  vec3 base=mix(shale,plants,shelf*(1.-highRock));
+  // Thin soil clings to the ledges, interrupted by tongues of scree
+  // rather than a single fuzzy green band at one slope.
+  float soil=smoothstep(.695,.936,bed.y+.20*brush+.110*grit+.110*wash);
+  vec3 base=mix(shale,plants,soil*(1.-highRock));
   float beach=(1.-smoothstep(.5,10.,elevation+4.*wash+2.*fleck))*smoothstep(.61,.95,bed.y);
   base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
   tone*=sunlit;
   vec3 shade=base*vec3(.288,.407,.557)+vec3(.025,.043,.083);
   vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
   // Ice catches blue skylight on broken shelves, even in deep shade.
-  float snowHeight=world.y+370.*wash+81.*fleck-137.*bed.x+285.*(bed.y-.73);
-  float snow=smoothstep(-100.,165.,snowHeight-ecoMix.w)*smoothstep(.53-.23*ice,.85-.11*ice,bed.y+.12*wash);
+  float snowHeight=world.y+389.*wash+108.*fleck-168.*bed.x+417.*(bed.y-.73)+320.*brush+148.*grit;
+  float snow=smoothstep(-42.,127.,snowHeight-ecoMix.w)
+    *smoothstep(.56-.17*ice,.82-.11*ice,bed.y+.22*wash+.42*brush+.23*grit+.16*bump.y);
   vec3 frost=mix(vec3(.334,.483,.697),vec3(1.,.993,.979),tone);
   vec3 blueIce=mix(vec3(.309,.511,.714),vec3(.878,.967,.998),.69*tone+.31*stone);
   // A blue fracture and a paler lip across the low, snow-covered ice.
@@ -170,8 +184,8 @@ export const rockShader=`
   col+=vec3(.36,.074,.009)*ember*ember;
   float edge=pow(max(0.,1.-abs(dot(n,ray))),4.);
   col+=edge*.075*sunlight*max(.0,exposure);
-  col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit
-    +.060*clamp(dot(face-bed,lightDir),-.7,.7);
+  float micro=clamp(.31*brush+.40*chips.w+.38*gritFine.w+.48*gritNear.w,-.49,.43);
+  col*=.97+.115*fleck+.107*wash+micro*mix(.87,1.42,rockiness)*(1.-.61*snow);
   gl_FragColor=vec4(mix(col,air,veil),1.);
 `
 

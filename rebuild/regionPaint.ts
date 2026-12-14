@@ -1,5 +1,6 @@
 import { Vector3, Vector4 } from 'three'
 import { region } from './regions'
+import { reliefTile } from './rockGrain'
 
 // Each ramp is displayed in sRGB. The same light and cool shadow tones
 // are applied to every region after the ramps have been blended.
@@ -8,15 +9,15 @@ type Paint=[number,number,number,number,number,number,number,number,number,numbe
 const shoreline:Paint=[0xdcb477,0xffe8ad, 0,0,0,0, 0,0,0,2200]
 const palette:Record<keyof typeof region,Paint>={
   ocean:shoreline, shoal:shoreline, beach:shoreline,
-  meadow:      [0x357440,0x9fbd4d, 0,0,0,0, 0,0,0,2070],
-  forest:      [0x194f32,0x538939, 0,0,0,0, 0,0,1,1940],
-  jungle:      [0x0c6740,0x43ab52, 0,0,0,0, 0,0,1,2960],
-  savanna:     [0x829244,0xd2b658, 0,0,0,0, 0,0,0,2600],
+  meadow:      [0x335340,0x9eac59, 0,0,0,0, 0,0,0,2070],
+  forest:      [0x133835,0x5c8241, 0,0,0,0, 0,0,1,1940],
+  jungle:      [0x0a4938,0x559546, 0,0,0,0, 0,0,1,2960],
+  savanna:     [0x6f7342,0xceac5b, 0,0,0,0, 0,0,0,2600],
   dunes:       [0xd08b4c,0xf5ce85, 1,0,0,0, 0,0,0,2910],
   badlands:    [0xa64029,0xf49d58, 0,1,0,0, 0,0,0,2510],
   tundra:      [0x747f64,0xb0b9a0, 0,0,0,0, 0,0,0,1070],
   taiga:       [0x143f34,0x538174, 0,0,0,0, 0,0,.78,1250],
-  alpine:      [0x405847,0x84976d, 0,0,1,0, 0,0,0,1600],
+  alpine:      [0x384b46,0x96a171, 0,0,1,0, 0,0,0,1600],
   glacier:     [0x81bcda,0xdbecfa, 0,0,1,1, 0,0,0,1030],
   volcanic:    [0x262537,0x685654, 0,0,0,0, 1,0,0,3140],
   wetland:     [0x336c68,0x84a55e, 0,0,0,0, 0,1,0,1760]
@@ -25,6 +26,7 @@ const toRgb=(hex:number)=>new Vector3(hex>>>16,(hex>>8)&255,hex&255).divideScala
 const ramps:Paint[]=[]
 for(const key of Object.keys(region) as (keyof typeof region)[])ramps[region[key]]=palette[key]
 export const paintUniforms={
+  reliefMap:{value:reliefTile()},
   deepTint:{value:ramps.map(row=>toRgb(row[0]))},
   brightTint:{value:ramps.map(row=>toRgb(row[1]))},
   mineral:{value:ramps.map(row=>new Vector4(row[2],row[3],row[4],row[5]))},
