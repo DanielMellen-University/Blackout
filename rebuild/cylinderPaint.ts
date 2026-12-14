@@ -146,16 +146,28 @@ export function createCylinderPaint(lowDetail=false){
           float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));
           float distanceToEye=length(world-cameraPosition);
           float clear=1.-smoothstep(3200.,22000.,distanceToEye);
-          float coast=1.-smoothstep(1.,58.+34.*wash,depth);
-          vec3 sea=mix(vec3(.060,.227,.346),mix(vec3(.19,.43,.52),vec3(.056,.70,.68),clear),coast);
-          sea=mix(sea,vec3(.066,.37,.38)+vec3(.021,.32,.24)*coast,smoothstep(10.,120.,waterLevel)*.67);
+          float coast=1.-smoothstep(1.,58.+29.*wash,depth);
+          float shelf=1.-smoothstep(26.,260.,depth+28.*wash);
+          vec3 sea=mix(vec3(.060,.227,.346),vec3(.063,.373,.47),shelf*.83);
+          sea=mix(sea,mix(vec3(.19,.43,.52),vec3(.045,.615,.596),clear),coast);
+          float lake=smoothstep(10.,120.,waterLevel);
+          sea=mix(sea,vec3(.066,.34,.36)+vec3(.075,.274,.19)*coast,lake*.62);
           vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
-          float g=pow(max(.0,dot(reflect(-sun(),up),look)),94.);
+          float close=1.-smoothstep(950.,5200.,distanceToEye);
+          // Diagonal swells: the integer wrap/rebase periods keep the
+          // highlight anchored when the jet crosses either chart seam.
+          float wave=6.2831853*(dot(mark,vec2(2949.,2.34375))-.104*clock+.65*lap);
+          float swell=sin(wave);
+          vec3 tangent=vec3(up.y,-up.x,0.);
+          vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
+          float g=pow(max(.0,dot(reflect(-sun(),ripple),look)),65.);
           float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
             *smoothstep(-.18,.11,lap+.22*wash)*clear;
           float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
-          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.065,.12,.14)*(wash+.22*lap)*clear;
-          color=mix(color,vec3(.78,.94,.88),max(.64*reef,foam)*(.9-.27*view));
+          float crest=smoothstep(.68,.98,swell)*smoothstep(-.13,.22,lap)*close*(1.-smoothstep(.38,1.92,fwidth(wave)));
+          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.07,.14,.16)*(wash+.22*lap)*clear;
+          color+=vec3(.031,.050,.058)*crest*(.55+.45*view);
+          color=mix(color,vec3(.75,.91,.86),max(.62*reef,foam)*(.9-.27*view));
           gl_FragColor=vec4(air(color),1.);
           #endif
         }
