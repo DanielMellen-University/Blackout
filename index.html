@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.svg">
 <meta name="last-release" content="v0.13.0 / Systems expansion">
-<title>Blackout · Copper Narrows</title>
+<title>Blackout · Silver Inlet</title>
 <link rel="stylesheet" href="/rebuild/deck.css">
 </head>
 <body>
@@ -13,9 +13,6 @@
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="wings" viewBox="0 0 64 28">
     <path fill="currentColor" d="M0 2h23l9 16 9-16h23l-5 6H45l-2 3h13l-5 6H40l-6 10h-4l-6-10H13l-5-6h13l-2-3H5z"/>
-  </symbol>
-  <symbol id="canyon" viewBox="0 0 100 56">
-    <path d="M0 47 21 24l3-17 17 1-3 21-10 18M6 48l20-21 4-19m5 38 9-14 4-12h8l6 18 10 9M57 20l8-8 2-8h20l-1 18 12 24M66 11l8 19 14 17m-87 4h95M51 40c-21 5 20 4 1 14"/>
   </symbol>
   <symbol id="inlet" viewBox="0 0 100 56">
     <path d="M0 45 27 16l12 12L59 2l36 43M18 26l8-2 5 5 3-5m12-4 10-6 4 8 5-5 12 8M26 45l13-17m19 17 17-15M4 46h86m-76 4h42m8 0h14m-47 4h32"/>
@@ -31,12 +28,11 @@
 <div id="hud" hidden>
   <header>
     <div class="box brand"><b>Blackout</b><span id="location"></span></div>
-    <div class="box"><b id="progress"></b><div id="track"></div></div>
+    <div class="box"><b>Free flight</b></div>
     <div class="box"><b id="mode"></b><strong id="timer"></strong></div>
   </header>
   <footer>
-    <div class="box" id="power"><b>Speed · kt</b><strong id="speed"></strong><b id="boost">» Boost</b></div>
-    <div id="dial" hidden>
+    <div id="dial">
       <div class="read"><strong id="velocity"></strong><b>m/s</b>
         <div class="aux"><b id="drive">Cruise</b><small id="knots"></small></div>
       </div>
@@ -63,17 +59,10 @@
     <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Flight simulator</div>
     <h1 class="wordmark">BLACKOUT<span>/</span></h1>
     <div id="plan">
-      <div class="rule"><b>Flight plan</b></div>
-      <nav aria-label="Flight plan">
-        <a id="copper" href="./">
-          <span><b>Gate race &nbsp; / &nbsp; 6.4 km</b>Copper Narrows</span>
-          <svg aria-hidden="true"><use href="#canyon"/></svg>
-        </a>
-        <a id="silver" href="?flight">
+      <div class="destination">
           <span><b>Free flight</b>Silver Inlet</span>
           <svg aria-hidden="true"><use href="#inlet"/></svg>
-        </a>
-      </nav>
+      </div>
     </div>
     <div id="report" hidden><b id="tag"></b><h2 id="title"></h2></div>
     <p id="detail"></p>
@@ -108,7 +97,7 @@
       <div><kbd>R</kbd>Restart flight</div>
     </div>
   </div>
-  <p>Speed is in knots. AGL shows metres above the surface.</p>
+  <p>Speed is shown in m/s and knots. AGL shows metres above the surface.</p>
   <button class="primary" id="back" autofocus>Back <kbd>Esc</kbd></button>
 </dialog>
 <dialog id="hangar" aria-labelledby="hangarTitle">

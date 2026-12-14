@@ -1,8 +1,6 @@
-# Blackout · Copper Narrows
+# Blackout · Silver Inlet
 
-Select **Free flight** on the opening panel or open `/?flight` to explore Silver Inlet. A and D turn the jet. Release to hold the new heading. Press Esc and choose **Main menu** to change flights. Press H in a menu for **How to play**. Use Tab to move between controls and Enter to activate the focused choice.
-
-This standalone preview starts in the air above a canyon. Cross all eight gold rings in order. The pale ring shows the following gate. Missing a gate or hitting the surface ends the attempt.
+Open the game and press Enter to explore Silver Inlet. A and D turn the jet. Release to hold your heading. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
@@ -16,7 +14,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | C | Cycle chase, orbit and cockpit |
 | Middle drag / wheel | Look around / zoom in external views |
 
-The course, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
+The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
 
 ## Last published version
 

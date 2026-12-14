@@ -60,17 +60,16 @@ it('matches collapsed edges to the next grid across positive and negative shifts
   }
 })
 
-it('flies past the circuit distance, turns back, and uses the surface for contact',()=>{
-  const jet=start(true)
+it('flies across several regions, turns back, and uses the surface for contact',()=>{
+  const jet=start()
   jet.y=2500
   advance(jet,new Set(),36,ground)
   expect(jet.z).toBeGreaterThan(6400)
-  expect(jet.cleared).toBe(0)
   advance(jet,new Set(['KeyA']),Math.PI/1.9,ground)
   const z=jet.z
   advance(jet,new Set(),1,ground)
   expect(jet.z).toBeLessThan(z)
-  expect(jet.state).toBe('racing')
+  expect(jet.state).toBe('flying')
   jet.y=ground(jet.x,jet.z)+1
   advance(jet,new Set(),.01,ground)
   expect(jet.state).toBe('impact')
@@ -79,7 +78,7 @@ it('flies past the circuit distance, turns back, and uses the surface for contac
 const flat = () => 0
 it('steers through mirrored turns without forcing roll, responds to reversals and settles after release', () => {
   for (const direction of [1, -1]) {
-    const p = start(true)
+    const p = start()
     const first = new Set([direction === 1 ? 'KeyA' : 'KeyD'])
     const reverse = new Set([direction === 1 ? 'KeyD' : 'KeyA'])
     advance(p, first, .08, flat)
@@ -109,7 +108,7 @@ it('steers through mirrored turns without forcing roll, responds to reversals an
 
 it('holds pitch, exchanges speed for height and lets momentum catch the nose', () => {
   for (const sign of [1,-1]) {
-    const p = start(true)
+    const p = start()
     p.y = 1600
     advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .48, flat)
     expect(p.direction.y * sign).toBeLessThan(Math.sin(p.pitch) * sign)
@@ -122,27 +121,27 @@ it('holds pitch, exchanges speed for height and lets momentum catch the nose', (
 })
 
 it('pulls in the rolled direction and loops through vertical at different frame rates', () => {
-  const banked = start(true)
+  const banked = start()
   advance(banked, new Set(['KeyQ']), .48, flat)
   advance(banked, new Set(['KeyW']), .8, flat)
   expect(banked.direction.x).toBeGreaterThan(.35)
   expect(Math.abs(banked.direction.y)).toBeLessThan(.1)
   for (const fps of [30,60,120]) {
-    const p = start(true)
+    const p = start()
     const pull = new Set(['KeyW'])
     for (let i=0;i<Math.round(3.46*fps);i++) {
       advance(p, pull, 1/fps, flat)
       if (i===Math.round(1.74*fps)) expect(p.direction.z).toBeLessThan(-.97)
     }
     advance(p, new Set(), 1, flat)
-    expect(p.state).toBe('racing')
+    expect(p.state).toBe('flying')
     expect(p.direction.z).toBeGreaterThan(.999)
     expect(p.attitude.length()).toBeCloseTo(1, 8)
   }
 })
 
 it('accelerates, exhausts once and recharges without pulsing under a held key',()=>{
-  const p=start(true), shift=new Set(['ShiftLeft'])
+  const p=start(), shift=new Set(['ShiftLeft'])
   expect(p.speed).toBe(1000)
   advance(p,shift,.6,flat)
   expect(p.speed).toBeCloseTo(1090,0)
@@ -161,17 +160,17 @@ it('accelerates, exhausts once and recharges without pulsing under a held key',(
 })
 
 it('detects a rolled wing touching water and clears the contact on retry',()=>{
-  const p=start(true)
+  const p=start()
   p.y=5
   p.attitude.setFromAxisAngle(new Vector3(0,0,1),Math.PI/2)
   advance(p,new Set(),.01,()=>-40)
   expect(p.impact?.water).toBe(true)
   expect(p.impact?.point.x).toBeCloseTo(.1)
-  expect(start(true).impact).toBeNull()
+  expect(start().impact).toBeNull()
 })
 
 it('catches narrow ridges under a wing between frames at nitro speed',()=>{
-  const p=start(true)
+  const p=start()
   p.speed=2400
   advance(p,new Set(['ShiftLeft']),.08,(x,z)=>x>6 && z>21 && z<24 ? 140 : -30)
   expect(p.impact?.water).toBe(false)
@@ -181,7 +180,7 @@ it('catches narrow ridges under a wing between frames at nitro speed',()=>{
 
 it('holds a shallow turn for five seconds then eases level on the new heading',()=>{
   for (const key of ['KeyA','KeyD']) {
-    const p=start(true)
+    const p=start()
     p.y=2000
     advance(p,new Set(["KeyE"]),.1,flat)
     advance(p,new Set(),1,flat)
@@ -202,7 +201,7 @@ it('holds a shallow turn for five seconds then eases level on the new heading',(
 })
 
 it('restarts the leveling delay on both steering and manual roll',()=>{
-  const p=start(true)
+  const p=start()
   p.y=4000
   advance(p,new Set(['KeyE']),.1,flat)
   advance(p,new Set(),1,flat)
@@ -226,7 +225,7 @@ it('steers toward the selected wing upright, sideways, inverted and nose-up',()=
   for (const roll of [0,Math.PI/2,-Math.PI/2,Math.PI]) {
     for (const pitch of [0,Math.PI/2]) {
       for (const sign of [1,-1]) {
-        const p=start(true)
+        const p=start()
         p.y=3000
         p.attitude.setFromAxisAngle(new Vector3(1,0,0),-pitch)
         p.attitude.multiply(p.attitude.clone().setFromAxisAngle(new Vector3(0,0,1),roll))
@@ -243,7 +242,7 @@ it('steers toward the selected wing upright, sideways, inverted and nose-up',()=
 
 it('leans into a turn relative to the pilot without redirecting the nose',()=>{
   for(const roll of [0,Math.PI/2,Math.PI]) for(const sign of [1,-1]){
-    const p=start(true)
+    const p=start()
     p.y=3000
     p.attitude.setFromAxisAngle(new Vector3(0,0,1),roll)
     advance(p,new Set([sign>0?'KeyA':'KeyD']),.65,flat)
@@ -263,7 +262,7 @@ it('leans into a turn relative to the pilot without redirecting the nose',()=>{
 
 it('eases shallow Q/E rolls only after five seconds and leaves steep rolls alone',()=>{
   for(const key of ['KeyQ','KeyE']) for(const hold of [.1,.45]){
-    const p=start(true)
+    const p=start()
     advance(p,new Set([key]),hold,flat)
     advance(p,new Set(),1,flat)
     const bank=p.bank

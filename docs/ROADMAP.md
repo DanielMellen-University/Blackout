@@ -1,6 +1,6 @@
-# Copper Narrows preview
+# Silver Inlet preview
 
-The standalone build runs a fixed canyon course with three camera views. The next focus is open-world free flight, environment generation and aircraft handling before more missions.
+The standalone game opens in free flight. The focus is open-world terrain, long sightlines and smooth flight across regions.
 
 ## Release baseline
 

@@ -1,35 +1,14 @@
 import { Quaternion, Vector3 } from 'three'
 
-// World +Z is down-course. In the rear view +X is the pilot's left.
-const { sin, cos, abs, max, min, hypot, exp } = Math
-export const radius = 57 * 1.5
-export const river = (z: number) => 185 * sin((z - 475) / 680) + 39 * sin(z / 288)
-export const gates = Array.from({ length: 8 }, (_, i) => {
-  const z = 450 + 850 * i
-  return { x: river(z), y: 138 + 61 * sin(i * 1.51), z }
-})
-
-export function bed(x: number, z: number) {
-  const dx = x - river(z)
-  const d = abs(dx) + 9 * sin(z / 65) + 6 * sin(x / 46 + z / 32)
-  const strata = (a: number) => max(0, min(1, a))
-  const side = Math.sign(dx)
-  const foot = d - 205 - 53 * sin(z / 181 + side * 2) - 19 * sin(z / 59)
-  const crown = 0.73 + 0.23 * cos(z / 147 + x / 180) + 0.11 * sin(x / 43 + z / 94)
-  return -10 + 0.16 * min(320, d) + 77 * strata(foot / 49)
-    + 145 * strata((foot - 95) / 44) * crown
-    + 262 * strata((foot - 192) / 61) * crown
-    + 310 * strata((d - 670) / 510) * (1 + 0.45 * sin(x / 132 + z / 247))
-    + 4 * sin(x / 21 + z / 66) + 2 * cos(z / 17)
-}
-
+// World +Z is the launch heading. In the rear view +X is the pilot's left.
+const { max, min, hypot, exp } = Math
 export const cruise = 1000, nitroSeconds = 7.5
 const acceleration = 150
 
-export function start(free=false) {
-  return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, roll: 0, bank: 0,
+export function start() {
+  return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, direction: new Vector3(0,0,1),
-    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: free ? cruise : 198, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, cleared: 0, state: 'racing' as 'racing' | 'finish' | 'miss' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, charge: 1, burning: false, depleted: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -101,75 +80,46 @@ function contact(p:ReturnType<typeof start>, terrain:(x:number,z:number)=>number
   }
 }
 
-export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain?: (x:number,z:number)=>number) {
+export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: (x:number,z:number)=>number) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
-  // Small steps keep terrain contact and gate crossings independent of display rate.
+  // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
   const sweepSpeed = max(cruise,p.speed) + (acceleration+34)*min(seconds,nitroSeconds)
-  const count = Math.ceil(seconds * (terrain ? sweepSpeed/2 : 120))
+  const count = Math.ceil(seconds * sweepSpeed/2)
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
-  if (terrain && count && p.state === 'racing') {
+  if (count && p.state === 'flying') {
     if (keys.has('KeyQ') || keys.has('KeyE') || keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = 5
   }
-  for (let i = 0; i < count && p.state === 'racing'; i++) {
+  for (let i = 0; i < count && p.state === 'flying'; i++) {
     const turn = axis('KeyA', 'KeyD')
     const pull = axis('KeyW', 'KeyS'), roll = axis('KeyE', 'KeyQ')
-    if (terrain) {
-      freeStep(p, turn, pull, roll, dt)
-    } else {
-      // Course assist returns the nose to the route on release.
-      p.yaw = damp(p.yaw, turn * .59, 5)
-      p.pitch = damp(p.pitch, pull * .32, 6)
-      p.bank = damp(p.bank, -turn * .68, 5)
-      p.rollRate = damp(p.rollRate, roll * 3.5, roll ? 12 : 23)
-      p.roll += p.rollRate * dt
-      p.direction.set(cos(p.pitch)*sin(p.yaw), sin(p.pitch), cos(p.pitch)*cos(p.yaw))
-    }
+    freeStep(p, turn, pull, roll, dt)
     const power = axis('ShiftLeft', 'Space')
-    const drag = 9 * (terrain ? p.steer ** 2 : p.bank ** 2) + 5 * p.pitchRate * p.pitchRate
+    const drag = 9 * p.steer ** 2 + 5 * p.pitchRate * p.pitchRate
     const loss = 34 * p.direction.y + drag
-    if (terrain) {
-      // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.
-      if (!keys.has('ShiftLeft')) p.depleted = false
-      p.burning = power > 0 && !p.depleted && p.charge > 0
-      p.charge = min(1, p.charge + (p.burning ? -dt/nitroSeconds : dt/20))
-      if (p.charge < 1e-10) {
-        p.charge = 0
-        p.depleted = true
-      }
-      if (p.burning) {
-        // Add thrust throughout the burn, regardless of entry speed.
-        p.speed += (acceleration - loss) * dt
-      } else {
-        const braking = power < 0
-        const target = braking ? 215 - loss : cruise - max(0,loss)
-        p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
-      }
-      if (p.depleted) p.burning = false
+    // Exhaustion requires a fresh press, so holding Shift cannot pulse boost.
+    if (!keys.has('ShiftLeft')) p.depleted = false
+    p.burning = power > 0 && !p.depleted && p.charge > 0
+    p.charge = min(1, p.charge + (p.burning ? -dt/nitroSeconds : dt/20))
+    if (p.charge < 1e-10) {
+      p.charge = 0
+      p.depleted = true
+    }
+    if (p.burning) {
+      // Add thrust throughout the burn, regardless of entry speed.
+      p.speed += (acceleration - loss) * dt
     } else {
-      p.speed = damp(p.speed, 198 + 84 * power - loss, power ? 1.7 : 1.05)
+      const braking = power < 0
+      const target = braking ? 215 - loss : cruise - max(0,loss)
+      p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
     }
+    if (p.depleted) p.burning = false
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
-    const gate = gates[p.cleared]!
-    const slice = terrain ? dt : min(dt, (gate.z - p.z) / vz)
-    p.x += vx * slice
-    p.y += vy * slice
-    p.z += vz * slice
-    p.time += slice
-    if (terrain) contact(p,terrain)
-    else if (p.y <= max(0, bed(p.x, p.z)) + 2) p.state = 'impact'
-    else if (gate.z - p.z < 1e-7) {
-      if (hypot(p.x - gate.x, p.y - gate.y) > radius) p.state = 'miss'
-      else if (++p.cleared === gates.length) p.state = 'finish'
-      // Preserve the remainder of this frame at intermediate gates.
-      if (p.state === 'racing') {
-        const rest = dt - slice
-        p.x += vx * rest
-        p.y += vy * rest
-        p.z += vz * rest
-        p.time += rest
-      }
-    }
+    p.x += vx * dt
+    p.y += vy * dt
+    p.z += vz * dt
+    p.time += dt
+    contact(p,terrain)
   }
 }
