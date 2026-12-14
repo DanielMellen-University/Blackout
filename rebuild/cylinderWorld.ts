@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { createCylinderClipmap, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
+import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
 import { cylinderCameraFloor, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
@@ -66,13 +66,16 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     // sampler keeps unbounded double-precision axial coordinates.
     art.origin.value.set(x,y,z%65536)
     art.clock.value=t
-    if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz)
-    else stream?.pause()
     // A complete coarser ring covers the center only when finer
     // triangles are far below the aircraft. Contact always stays exact.
     const agl=h<=cylinderDetailFloor?h:field.terrain.agl(x,h,z)
     band=cylinderRenderBand(agl,changed?0:band)
-    clipmap.move(field,x,z,changed,stream??undefined,band,cylinderPrepBand(agl,band))
+    const prepare=cylinderPrepBand(agl,band)
+    // Workers follow the visible or preparing rings, not the sleeping
+    // ones. Lowering the band on descent restores their work immediately.
+    if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz,cylinderBands[prepare>=0?prepare:band])
+    else stream?.pause()
+    clipmap.move(field,x,z,changed,stream??undefined,band,prepare)
     changed=false
     for(const [i,{ring,rock,water}] of pairs.entries()){
       rock.visible=i>=band&&ring.geometry.userData.dry===true

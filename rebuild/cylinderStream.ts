@@ -20,7 +20,7 @@ function same(a:CylinderTileJob,b:CylinderTileJob){
 export function createCylinderStream(spawn=startWorker,now=()=>performance.now()){
   const banks=new Map(cylinderTileStrides.map(n=>[n as number,new Map<string,CylinderTile>()]))
   const slots:WorkerSlot[]=[],queue:Request[]=[]
-  let seed=0,epoch=0,fx=Infinity,fz=Infinity,dx=0,dz=0,disabled=false
+  let seed=0,epoch=0,fx=Infinity,fz=Infinity,dx=0,dz=0,disabled=false,strideFloor=1
   let hits=0,misses=0,finished=0,lastSample=0,timeouts=0
   let lastTick:number|undefined
   let lastStride=0,lastX=Infinity,lastZ=Infinity,lastTile:CylinderTile|undefined
@@ -100,17 +100,18 @@ export function createCylinderStream(spawn=startWorker,now=()=>performance.now()
     hits=misses=finished=lastSample=0
     for(const bank of banks.values())bank.clear()
   }
-  function tick(x:number,z:number,vx:number,vz:number){
+  function tick(x:number,z:number,vx:number,vz:number,lowestStride=1){
     if(disabled||!epoch)return
     checkWorkers()
     if(disabled)return
-    if(fx!==Infinity&&deltaArc(x,fx)**2+(z-fz)**2<79**2&&(vx-dx)**2+(vz-dz)**2<180**2)return
+    if(strideFloor===lowestStride&&fx!==Infinity&&deltaArc(x,fx)**2+(z-fz)**2<79**2&&(vx-dx)**2+(vz-dz)**2<180**2)return
     if(!slots.length)begin()
     if(disabled)return
-    fx=x;fz=z;dx=vx;dz=vz
+    fx=x;fz=z;dx=vx;dz=vz;strideFloor=lowestStride
     queue.length=0
     const speed2=max(1,vx*vx+vz*vz),speed=Math.sqrt(speed2)
     for(const [stride,bank] of banks){
+      if(stride<lowestStride)continue
       const span=stride*cylinderStep*cylinderTileSide
       // Look ahead using flight velocity in chart metres. Keep the
       // current apron resident and let a coarse tile lead at boost.
@@ -153,7 +154,7 @@ export function createCylinderStream(spawn=startWorker,now=()=>performance.now()
   function stats(){
     const resident=[...banks.values()].reduce((n,b)=>n+b.size,0)
     return {hits,misses,finished,resident,lastSample,disabled,queued:queue.length,
-      jobs:slots.filter(s=>s.job).length,workers:slots.length,timeouts,bytes:resident*cylinderTileBytes}
+      jobs:slots.filter(s=>s.job).length,workers:slots.length,timeouts,strideFloor,bytes:resident*cylinderTileBytes}
   }
   function dispose(){disable();for(const bank of banks.values())bank.clear();invalidateLookup()}
   return {restart,tick,pause,sample,stats,dispose}

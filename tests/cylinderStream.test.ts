@@ -167,3 +167,28 @@ it('does not punish paused or backgrounded workers for the time with no flight f
   expect(stream.stats()).toMatchObject({disabled:false,workers:2,timeouts:0})
   stream.dispose()
 })
+it('predicts only awake terrain rings and resumes finer requests without a position change',()=>{
+  const {stream,workers}=harness(),data=new Float32Array(cylinderTileSide*cylinderTileSide*3)
+  stream.restart(73)
+  stream.tick(0,200,2400,0,8)
+  const consume=(rounds:number)=>{
+    const steps:number[]=[]
+    for(let n=0;n<rounds;n++)for(const worker of workers)if(worker.next){
+      steps.push(worker.next.stride)
+      worker.deliver(data)
+    }
+    return steps
+  }
+  const high=consume(7)
+  expect(high.length).toBeGreaterThan(5)
+  expect(high.every(stride=>stride>=8)).toBe(true)
+  expect(stream.stats().strideFloor).toBe(8)
+  stream.tick(0,200,2400,0,4)
+  const preparing=consume(10)
+  expect(preparing).toContain(4)
+  expect(preparing.every(stride=>stride>=4)).toBe(true)
+  stream.tick(0,200,2400,0,1)
+  expect(consume(14)).toContain(1)
+  expect(stream.stats().workers).toBe(2)
+  stream.dispose()
+})
