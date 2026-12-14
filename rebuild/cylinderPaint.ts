@@ -179,6 +179,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     varying vec3 world;
     varying vec2 mark,gradeAt;
     varying float elevation,aridity,waterLevel;
+    #ifdef WALL
+      varying float wallSpan;
+    #endif
     const float R=${cylinderRadius.toFixed(1)};
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
     vec3 sun(vec3 up){
@@ -234,6 +237,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         varying vec3 world;
         varying vec2 mark,gradeAt;
         varying float elevation,aridity,waterLevel;
+        #ifdef WALL
+          varying float wallSpan;
+        #endif
         const float R=${cylinderRadius.toFixed(1)}, C=${circumference.toFixed(6)};
         void main(){
           vec2 uv=offset+position.xz*spacing;
@@ -241,6 +247,10 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           mark=vec2((uv.x+origin.x)/C,(uv.y+origin.z)/1024.);
           elevation=bed.x; aridity=bed.y; gradeAt=grade; waterLevel=bed.z;
           #ifdef WALL
+            // Fade the long-distance material by chart span rather than
+            // eye distance: the wall always joins the inner relief at
+            // 12 +/- 1 cells, even when the pilot is 30 km above it.
+            wallSpan=max(abs(uv.x),abs(uv.y))/spacing;
             #ifdef WATER
               float r=R-waterLevel;
             #else
@@ -360,8 +370,12 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             vec3 sand=mix(vec3(.77,.68,.49),vec3(.67,.514,.314),dryCoast());
             col=mix(col,sand,coast*.39);
             col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
-            float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation);
-            float snow=smoothstep(-300.,520.,elevation-snowline)*(1.-smoothstep(.19,.57,slope));
+            float dist=length(world-cameraPosition),range=smoothstep(13.,20.,wallSpan);
+            float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation)
+              +range*mix(2170.,3720.,warm);
+            float snow=smoothstep(-600.,1640.,elevation-snowline)*(1.-smoothstep(.13,.47,slope));
+            snow*=1.-.39*smoothstep(147000.,439000.,dist);
+            col=mix(col,stone*.82,.66*range*smoothstep(2800.,8050.,elevation));
             float light=dot(normal,sun(up));
             // Blue shade on the sheltered side keeps far snow from
             // reading as a flat white sheet when viewed from above.
@@ -395,8 +409,15 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           // Project weathered stone into the face as well as along the
           // floor. A vertical bluff should not stretch the grass grain.
           #ifdef WALL
-            float cliffX=fleck(vec2(mark.y*3.0,elevation/247.))+.34*fleck(vec2(mark.y*19.,elevation/87.));
-            float cliffZ=fleck(vec2(mark.x*2272.,elevation/261.))+.34*fleck(vec2(mark.x*6710.,elevation/91.));
+            // At 2.36 km between samples, the old 30 m rock pattern
+            // mipmapped to grey. Fold kilometre-scale exposed strata
+            // over the adjoining mountains, using the same four reads.
+            float seam=elevation/12100.;
+            float fold=.41*coarse+.13*mottle;
+            float cliffX=fleck(vec2(mark.y*.03125+.39*seam,seam+fold))
+              +.42*fleck(vec2(mark.y*.09375+fold,elevation/5930.));
+            float cliffZ=fleck(vec2(mark.x*10.-.32*seam,seam-.76*fold))
+              +.42*fleck(vec2(mark.x*31.+fold,elevation/4880.));
           #else
             // Oblique large-scale weathering breaks long vertical bands
             // on steep inland peaks. The finer material remains visible
@@ -410,6 +431,10 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           #endif
           float exposure=abs(dot(face,along));
           float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
+          #ifdef WALL
+            float range=smoothstep(13.,20.,wallSpan);
+            veins*=mix(.34,1.,range);
+          #endif
           // Distant and edge-on rock was repeating into tight stripes.
           // Average out only the unresolved layers; retain close rock detail.
           float layerPhase=elevation*.027+9.*coarse+5.*veins;
@@ -417,8 +442,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float layers=.5+.5*layerDetail*sin(layerPhase);
           stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
           #ifdef WALL
-            stone*=1.+veins*.38+.12*mottle;
+            float alpine=range*smoothstep(2800.,8050.,elevation+2400.*coarse);
+            stone=mix(stone,mix(vec3(.259,.346,.443),vec3(.554,.353,.261),warm),.72*alpine);
+            stone*=1.+veins*.44+.11*mottle+.085*coarse;
             float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
+            cliffs=mix(cliffs,1.,.76*alpine);
           #else
             // Keep crisp weathering beside the jet. From above, broader
             // folds should be more legible than the repeated fine bands.
@@ -460,10 +488,15 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             +drySnowOffset(aridity+.12*coarse,slope,elevation);
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
           #ifdef WALL
-            // Ease the bright powder only on the most distant coarse
-            // facets so their broad relief stays readable without a
-            // repeating chain of bright triangles around the axis.
-            snow*=1.-.37*smoothstep(147000.,439000.,dist);
+            // Broad wind-sculpted tongues of snow, rather than a flat
+            // white triangle when the central-difference grade of a
+            // crest happens to be shallow. Let dry escarpments show.
+            float scourLine=snowline+mix(2170.,3720.,warm)+3250.*veins
+              +1460.*coarse+770.*lee;
+            float powderCover=smoothstep(-840.,2180.,elevation-scourLine)
+              *(1.-smoothstep(.085,.47,slope+.315*veins+.145*coarse-.083*lee));
+            snow=mix(snow,powderCover*.93,range);
+            snow*=1.-.39*smoothstep(147000.,439000.,dist);
           #endif
           float shines=dot(face,sun(up));
           // Separate sunlit powder from cold gullies without replacing
@@ -476,6 +509,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           color=mix(color,powder,snow);
           #ifdef WALL
             float light=.59+.31*smoothstep(-.26,.24,shines)+.18*smoothstep(.39,.77,shines);
+            color+=range*(.075*veins+.039*coarse)*vec3(.91,.965,1.);
+            light-=.06*alpine;
           #else
             float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           #endif
