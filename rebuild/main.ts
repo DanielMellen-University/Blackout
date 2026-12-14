@@ -17,6 +17,10 @@ const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
 const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
+const viewScaleKey='blackout.view-scale'
+let reducedPixels=lowQuality
+try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
+
 el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
@@ -64,7 +68,7 @@ function queueFrame(){
 function resize(){
   if(graphicsLost)return
   resized=true
-  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality ? .82 : 1.5))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,reducedPixels ? .82 : 1.5))
   renderer.setSize(innerWidth,innerHeight,false)
   views.resize(innerWidth,innerHeight)
   queueFrame()
@@ -177,6 +181,21 @@ let p=launch(), phase:Phase='ready', last=performance.now()
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const sound=flightSound(el('flight-sound') as HTMLButtonElement)
+const scaleButton=el('view-scale') as HTMLButtonElement
+function scaleLabel(){
+  scaleButton.textContent='Screen detail · '+(reducedPixels?'Reduced':'Standard')
+  scaleButton.setAttribute('aria-pressed',String(reducedPixels))
+}
+if(isCylinder){
+  el('view-quality-line').hidden=false
+  scaleLabel()
+  scaleButton.addEventListener('click',()=>{
+    reducedPixels=!reducedPixels
+    try{localStorage.setItem(viewScaleKey,reducedPixels?'reduced':'standard')}catch{/* session preference still applies */}
+    scaleLabel()
+    resize()
+  })
+}
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')

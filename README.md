@@ -23,6 +23,8 @@ A paused flight or impact screen does not keep requesting graphics frames. With 
 
 Sound starts off. Toggle it with M or in How to play. The game remembers your choice on this browser and fades sound out on pause or impact.
 
+In the cylinder, How to play also lets you lower Screen detail without changing view distance, resetting your flight or reloading. The normal menu remembers the setting; the optional `/?quality=low` link still loads the leaner far-wall shader and disables anti-aliasing at launch.
+
 The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
 
 ## The cylinder
