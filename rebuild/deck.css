@@ -12,6 +12,9 @@ kbd{letter-spacing:.04em;font-size:12px;color:inherit;border:1px solid #a4caff55
 .wordmark span{color:var(--sun);padding-left:.085em;font-style:normal}
 #loading{display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 65%,#1a3458,transparent 65%),var(--night);font-size:clamp(10px,1.5vw,20px)}
 .insignia{width:4em;height:2em;color:var(--sun);margin-bottom:1em}
+#loading[data-load-error] .runway{display:none}
+#loading-help{max-width:min(85vw,28em);text-align:center}
+#loading-retry{padding-inline:1.15em}
 .runway{width:100%;height:3px;background:#a4caff25;overflow:hidden;margin-bottom:1.6em}
 .runway:before{content:"";display:block;width:38%;height:100%;background:var(--sun);animation:sweep 1.3s ease-in-out infinite alternate}
 @keyframes sweep{to{transform:translateX(164%)}}

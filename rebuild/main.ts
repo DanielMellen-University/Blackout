@@ -26,7 +26,32 @@ el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
-const renderer = new T.WebGLRenderer({canvas, antialias:!lowQuality})
+function launchFailure(title:string,description:string,error:unknown):never{
+  el('loading').dataset.loadError=''
+  el('stage').textContent=title
+  const help=el('loading-help')
+  help.textContent=description
+  help.hidden=false
+  const retry=el('loading-retry')
+  retry.hidden=false
+  retry.onclick=()=>location.reload()
+  retry.focus()
+  throw error
+}
+function createRenderer():T.WebGLRenderer{
+  try{
+    return new T.WebGLRenderer({canvas,antialias:!lowQuality})
+  }catch(error){
+    return launchFailure('3D graphics unavailable','This browser couldn’t start 3D graphics. Reload to try again, or use a browser where WebGL 2 is available.',error)
+  }
+}
+const renderer=createRenderer()
+function worldChunk<T>(pending:Promise<T>):Promise<T>{
+  return pending.catch(error=>{
+    try{renderer.dispose()}catch{/* keep the loading error visible */}
+    return launchFailure('Flight files couldn’t load','Reload Blackout to try fetching the flight files again.',error)
+  })
+}
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
@@ -38,10 +63,10 @@ views.camera.far=isCylinder ? 128000 : v2 ? 260000 : 85000
 views.camera.updateProjectionMatrix()
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
-const archipelago=v2 ? await import('./archipelagoArt') : null
+const archipelago=v2 ? await worldChunk(import('./archipelagoArt')) : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
+const cylinder=isCylinder?(await worldChunk(import('./cylinderWorld'))).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
 const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
