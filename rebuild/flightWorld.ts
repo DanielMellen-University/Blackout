@@ -6,10 +6,11 @@ import { createTerrainQuery } from './terrainQuery'
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
 
-export function createFlightWorld(scene:Scene, seed=randomSeed()){
+export function createFlightWorld(scene:Scene, seed=randomSeed(), options:{landmarks?:boolean}={}){
   let height=createGround(seed)
-  const sites=landmarks(scene,seed,height)
-  const terrain=createTerrainQuery((x,z)=>height(x,z),sites.ground)
+  // Gate construction, not just visibility: hidden roofs must never reach the query.
+  const sites=options.landmarks ? landmarks(scene,seed,height) : null
+  const terrain=createTerrainQuery((x,z)=>height(x,z),sites?.ground)
   const grids=steps.map(step=>level(step,seed))
   setGroundHeightSampler(terrain.surface)
 
@@ -17,10 +18,10 @@ export function createFlightWorld(scene:Scene, seed=randomSeed()){
     // Even a repeated random draw must not immediately replay the last world.
     seed=next===seed ? (next+1)>>>0 : next
     height=createGround(seed)
-    sites.reseed(seed,height)
+    sites?.reseed(seed,height)
     for(const grid of grids)grid.reseed(seed)
     // Bump the camera sampler revision to discard cached probes at the same x,z.
     setGroundHeightSampler(terrain.surface)
   }
-  return {terrain,grids,updateSites:sites.update,restart}
+  return {terrain,grids,updateSites:sites?.update,restart}
 }

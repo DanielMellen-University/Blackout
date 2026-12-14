@@ -19,10 +19,10 @@ const views = new CameraSystem(canvas)
 views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
-const devParams=import.meta.env.DEV ? new URLSearchParams(location.search) : null
-const shot=import.meta.env.DEV && devParams?.has('terrainShot')
-  ? (await import('./terrainShots')).terrainShot(devParams.get('terrainShot')) : null
-const world=createFlightWorld(scene,shot?.seed)
+const params=new URLSearchParams(location.search)
+const shot=import.meta.env.DEV && params.has('terrainShot')
+  ? (await import('./terrainShots')).terrainShot(params.get('terrainShot')) : null
+const world=createFlightWorld(scene,shot?.seed,{landmarks:params.get('landmarks')==='1'})
 const {terrain,updateSites}=world
 const burst=makeImpact(scene)
 const jet = createRacer()
@@ -134,7 +134,7 @@ const sky=surface(new T.SphereGeometry(3400,48,24),`
 `)
 sky.material.depthWrite=false
 sky.renderOrder=-2
-const stats=import.meta.env.DEV && devParams?.get('terrainStats')==='1'
+const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
   ? (await import('./terrainStats')).createTerrainStats() : null
 const levels=world.grids.map(grid=>{
   const step=grid.step
@@ -275,7 +275,7 @@ function titleView(now:number){
 function updateTerrain(x:number,z:number){
   const begin=stats ? performance.now() : 0
   focus.value.set(x,z)
-  updateSites(x,z)
+  updateSites?.(x,z)
   for(const update of levels)update(x,z)
   stats?.record(begin)
 }
@@ -324,7 +324,7 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 if(import.meta.env.DEV && shot){
-  // Freeze the ordinary renderer at time zero with its real terrain and sites.
+  // Freeze the ordinary renderer at time zero with the same world flags as free flight.
   // This separate lens never changes the three flight cameras.
   const camera=shot.camera(innerWidth/innerHeight,views.camera.far)
   jet.mesh.visible=false

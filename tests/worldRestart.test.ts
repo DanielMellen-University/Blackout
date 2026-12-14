@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { createGround, level, steps } from '../rebuild/inlet'
 import { landmarks, site } from '../rebuild/landmarks'
 import { createFlightWorld } from '../rebuild/flightWorld'
+import { advance, start } from '../rebuild/race'
 import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
 
 it('refills every terrain and water level at the same location without replacing its buffers',()=>{
@@ -61,11 +62,8 @@ it('keeps the query and camera coherent across restarts, including a repeated se
     expect(cameraMinYCached(x,z,1,cameraCache)).toBe(1)
     for(const [draw,expected] of [[987654,987654],[987654,987655],[0xffffffff,0xffffffff],[0xffffffff,0],[73,73]] as const){
       world.restart(draw)
-      world.updateSites(x,z)
       const height=createGround(expected)
-      const fresh=landmarks(new Scene(),expected,height)
-      fresh.update(x,z)
-      const surface=Math.max(0,fresh.ground(x,z))
+      const surface=Math.max(0,height(x,z))
       expect(terrain.height(x,z)).toBe(height(x,z))
       expect(terrain.surface(x,z)).toBe(surface)
       expect(terrain.isWater(x,z)).toBe(surface===0)
@@ -74,6 +72,38 @@ it('keeps the query and camera coherent across restarts, including a repeated se
       terrain.sampleMany(new Float64Array([x,z]),samples)
       expect(samples[0]).toBe(surface)
       expect(cameraMinYCached(x,z,1,cameraCache)).toBe(surface+1)
+    }
+  } finally {
+    setGroundHeightSampler(null)
+  }
+})
+
+it.each([false,true])('keeps mesh, roof clearance, camera and contact in sync across restarts (landmarks: %s)',enabled=>{
+  const scene=new Scene()
+  const world=createFlightWorld(scene,73,enabled ? {landmarks:true} : undefined)
+  const cache=createGroundHeightCache()
+  try {
+    // Waterfront towers, sandstone terraces and the high-country beacon.
+    for(const [seed,i,j] of [[73,-2,-2],[987654,-2,-2],[43819,-2,-4],[3721,-2,2]] as const){
+      if(seed!==73)world.restart(seed)
+      const height=createGround(seed)
+      const {x,z}=site(i,j,seed,height)[0]!
+      const legacy=landmarks(new Scene(),seed,height)
+      legacy.update(x,z)
+      const roof=legacy.ground(x,z), bare=height(x,z)
+      expect(roof).toBeGreaterThan(bare+50)
+      world.updateSites?.(x,z)
+      expect(scene.children).toHaveLength(enabled ? 1 : 0)
+      if(enabled)expect((scene.children[0] as InstancedMesh).count).toBeGreaterThan(0)
+      const surface=enabled ? roof : bare
+      expect(world.terrain.height(x,z)).toBe(bare)
+      expect(world.terrain.surface(x,z)).toBe(surface)
+      expect(world.terrain.agl(x,roof+20,z)).toBe(roof+20-surface)
+      expect(cameraMinYCached(x,z,2,cache)).toBe(surface+2)
+
+      const jet=Object.assign(start(),{x,y:roof-2,z})
+      advance(jet,new Set(),.01,world.terrain)
+      expect(jet.state).toBe(enabled ? 'impact' : 'flying')
     }
   } finally {
     setGroundHeightSampler(null)
