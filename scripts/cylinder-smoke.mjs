@@ -1,0 +1,174 @@
+// A production-browser regression check. No hooks ship in the game.
+import assert from 'node:assert/strict'
+import {build,preview} from 'vite'
+import {chromium} from 'playwright-core'
+
+process.env.NODE_ENV='production'
+await build({logLevel:'error',mode:'production'})
+const server=await preview({preview:{host:'127.0.0.1',port:5310,strictPort:true},logLevel:'error'})
+async function browserOptions(){
+  if(process.env.CHROMIUM_PATH)return {executablePath:process.env.CHROMIUM_PATH}
+  if(process.platform==='linux'&&process.arch==='x64'){
+    const {default:binary}=await import('@sparticuz/chromium')
+    return {executablePath:await binary.executablePath()}
+  }
+  return {channel:'chrome'}
+}
+let browser
+try{
+  browser=await chromium.launch({...await browserOptions(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+  const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,reducedMotion:'no-preference'})
+  const errors=[],legacy=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+  page.on('request',request=>{if(/\/assets\/(?:inlet|flightWorld|surfaces|archipelagoArt)-[^/]+\.js/.test(request.url()))legacy.push(request.url())})
+  await page.addInitScript(()=>{
+    const smoke=window.cylinderSmoke={clipboard:[],audioContexts:0,canvasWrites:0,hangarPointer:null}
+    const nativeRandom=crypto.getRandomValues.bind(crypto),seed=[72,73,616]
+    Object.defineProperty(crypto,'getRandomValues',{value:out=>{
+      if(out instanceof Uint32Array&&out.length===1&&seed.length){
+        out[0]=seed.shift()
+        return out
+      }
+      return nativeRandom(out)
+    }})
+    if(typeof AudioContext==='function'){
+      const Native=AudioContext
+      window.AudioContext=class extends Native{
+        constructor(...args){super(...args);smoke.audioContexts++}
+      }
+    }
+    // Don't read or write the user's clipboard when they run this check.
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{smoke.clipboard.push(text)}}})
+    addEventListener('pointerdown',e=>{
+      if(e.button===0&&e.target instanceof HTMLElement&&e.target.id==='turntable')smoke.hangarPointer=e.pointerId
+    },true)
+    for(const key of ['width','height']){
+      const d=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,key)
+      Object.defineProperty(HTMLCanvasElement.prototype,key,{...d,set(value){
+        if(this.getAttribute('aria-label')==='Flight view')smoke.canvasWrites++
+        d.set.call(this,value)
+      }})
+    }
+    let t=0,id=0,q=new Map(),observer
+    Object.defineProperty(performance,'now',{value:()=>t})
+    window.requestAnimationFrame=f=>{q.set(++id,f);return id}
+    window.cancelAnimationFrame=i=>q.delete(i)
+    smoke.observe=()=>{
+      observer=new MutationObserver(()=>{})
+      observer.observe(document.getElementById('hud'),{subtree:true,childList:true})
+    }
+    smoke.tick=(ms=0)=>{
+      t+=ms
+      observer?.takeRecords()
+      const frames=q;q=new Map()
+      for(const f of frames.values())f(t)
+      const el=id=>document.getElementById(id),hud=el('hud'),canvas=document.querySelector('canvas')
+      return {ready:el('loading').hidden,visible:!document.hidden,queued:q.size,draws:frames.size,
+        live:!hud.hidden,speed:+el('velocity').textContent,agl:+el('agl').textContent,
+        drive:el('drive').textContent,status:el('status').textContent,time:hud.dataset.flightSeconds,
+        title:el('title').textContent,detail:el('detail').textContent,
+        hangar:el('hangar').open,captured:smoke.hangarPointer!==null&&el('turntable').hasPointerCapture(smoke.hangarPointer),
+        canvas:[canvas.width,canvas.height],audio:smoke.audioContexts,
+        rewritten:(observer?.takeRecords()??[]).filter(r=>['velocity','drive','status'].includes(r.target.id)).length}
+    }
+  })
+  await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
+  const tick=(ms=0)=>page.evaluate(dt=>window.cylinderSmoke.tick(dt),ms)
+  let state
+  for(let i=0;i<190;i++){
+    state=await tick(16)
+    if(state.ready)break
+    await page.waitForTimeout(10)
+  }
+  assert(state?.ready&&state.visible)
+  assert.deepEqual(legacy,[],'Default Cylinder must not load the old worlds')
+  const emit=type=>page.evaluate(type=>window.dispatchEvent(new Event(type)),type)
+  await emit('focus')
+  assert.equal((await tick(16)).queued,1)
+  await emit('blur')
+  await tick(16)
+  assert.equal((await tick(16)).draws,0,'Unfocused menu kept rendering')
+  await emit('focus')
+  assert.equal((await tick(16)).draws,1)
+  await page.evaluate(()=>{
+    const smoke=window.cylinderSmoke
+    smoke.canvasWrites=0
+    for(let i=0;i<12;i++)window.dispatchEvent(new Event('resize'))
+  })
+  assert.equal(await page.evaluate(()=>window.cylinderSmoke.canvasWrites),0,'Unchanged size reset the drawing buffer')
+  await page.getByRole('button',{name:'Customize'}).click()
+  state=await tick()
+  assert(state.hangar)
+  const box=await page.locator('#turntable').boundingBox()
+  assert(box&&box.width>100&&box.height>100)
+  const x=box.x+box.width*.48,y=box.y+box.height*.42
+  await page.mouse.move(x,y);await page.mouse.down({button:'left'});await page.mouse.move(x+38,y-15)
+  assert((await tick()).captured)
+  await emit('blur');await tick()
+  assert(!(await tick()).captured,'Hangar kept pointer capture after losing focus')
+  await page.mouse.up({button:'left'});await emit('focus')
+  const lastPaint=page.locator('#schemes button').last()
+  const focused=()=>lastPaint.evaluate(node=>document.activeElement===node)
+  const totalButtons=await page.locator('#hangar button').count()
+  for(let tab=0;tab<totalButtons+1&&!await focused();tab++)await page.keyboard.press('Tab')
+  assert(await focused(),'Could not select the last paint choice by keyboard')
+  assert(await lastPaint.evaluate(node=>{
+    const rect=node.getBoundingClientRect()
+    const footer=document.querySelector('#hangar .actions').getBoundingClientRect()
+    return rect.bottom<footer.top&&document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('button')===node
+  }),'Focused paint choice is behind the hangar footer')
+  await page.locator('#cancel').click()
+  await page.getByRole('button',{name:'Launch flight'}).click()
+  state=await tick()
+  assert(state.live&&state.speed===1000&&state.agl>100)
+  assert.equal(state.audio,0,'Default flight should not allocate audio')
+  await page.evaluate(()=>window.cylinderSmoke.observe())
+  for(let i=0;i<24;i++){
+    state=await tick(45)
+    assert(state.live&&state.speed===1000&&state.drive==='Cruise')
+    assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
+  }
+  await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
+  assert(state.speed>1000&&state.drive==='Boost')
+  await page.keyboard.press('Escape')
+  const pause=await tick()
+  assert(!pause.live&&pause.detail.endsWith('World 73'))
+  await page.getByRole('button',{name:'Copy world link'}).click()
+  const current=new URL(server.resolvedUrls.local[0]);current.searchParams.set('seed','73')
+  assert.equal(await page.evaluate(()=>window.cylinderSmoke.clipboard.at(-1)),current.href)
+  assert.equal((await tick(1000)).time,pause.time)
+  await page.keyboard.press('Escape');state=await tick();assert(state.live)
+  await page.keyboard.press('r');state=await tick()
+  assert(state.live&&state.time==='0.00'&&state.speed===1000&&state.agl>100)
+  await page.keyboard.press('Escape');state=await tick()
+  assert(state.detail.endsWith('World 616'))
+  await page.getByRole('button',{name:'How to play'}).click()
+  await page.getByRole('button',{name:/Screen detail/}).click()
+  assert.deepEqual((await tick()).canvas,[787,442])
+  await page.getByRole('button',{name:'Back'}).click()
+  const lost=await page.evaluate(()=>{
+    const ext=document.querySelector('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if(!ext)return false
+    window.cylinderSmoke.restore=()=>ext.restoreContext()
+    ext.loseContext()
+    return true
+  })
+  if(lost){
+    await page.getByText('Waiting for graphics to return. Flight is paused.',{exact:true}).waitFor()
+    assert(await page.getByRole('button',{name:'Resume flight'}).isDisabled())
+    await page.evaluate(()=>window.cylinderSmoke.restore())
+    await page.waitForFunction(()=>document.getElementById('play').disabled===false,null,{polling:25,timeout:15000})
+    state=await tick()
+    assert(!state.live&&state.detail.endsWith('World 616'))
+    assert.deepEqual(state.canvas,[787,442])
+    await page.keyboard.press('Escape');assert((await tick()).live)
+  }else{
+    console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
+  }
+  assert.deepEqual(errors,[])
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart and screen detail.')
+}finally{
+  await browser?.close()
+  await server.close()
+}
