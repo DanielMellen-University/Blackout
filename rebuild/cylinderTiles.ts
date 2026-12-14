@@ -27,9 +27,7 @@ export function buildCylinderTile(field:CylinderTerrain,key:CylinderTileKey,arcS
   const ox=x*side*stride,oz=z*side*stride
   for(let j=0,i=0;j<side;j++)for(let k=0;k<side;k++,i+=3){
     const u=ox+k*stride,v=oz+j*stride
-    data[i]=field.vertex(u,v)
-    data[i+1]=field.aridity(u*arcStep,v*arcStep)
-    data[i+2]=field.waterVertex(u,v)
+    field.renderSample(u,v,data,i,arcStep)
   }
   return data
 }

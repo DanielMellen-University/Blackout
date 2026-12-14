@@ -420,3 +420,14 @@ it('retains the exact broad climate outside the launch palette influence',()=>{
     }
   }
 })
+it('packs visual height, moisture and water without changing any canonical samples',()=>{
+  const data=new Float32Array(5).fill(-1)
+  for(const seed of seeds){
+    const f=createCylinderTerrain(seed)
+    for(const [i,j] of [[-1,-180000003],[0,32],[cylinderColumns,32],[65631,190001284]] as const){
+      f.renderSample(i,j,data,1)
+      expect([...data]).toEqual([-1,Math.fround(f.vertex(i,j)),
+        Math.fround(f.aridity(i*cylinderStep,j*cylinderStep)),Math.fround(f.waterVertex(i,j)),-1])
+    }
+  }
+})

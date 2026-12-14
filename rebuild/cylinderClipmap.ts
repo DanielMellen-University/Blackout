@@ -176,9 +176,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
       }else{
         const ux=(cx+i-width)*stride,wz=(cz+j-length)*stride
         if(!stream?.sample(ux,wz,stride,delta,k)){
-          delta[k]=field.vertex(ux,wz)
-          delta[k+1]=field.aridity(ux*cylinderStep,wz*cylinderStep)
-          delta[k+2]=field.waterVertex(ux,wz)
+          field.renderSample(ux,wz,delta,k)
         }
         changed++
       }

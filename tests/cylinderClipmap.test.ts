@@ -166,7 +166,8 @@ it('keeps the wall water outside the near-ripple and foam range at every flight 
   // Even the highest possible raised lake is below this level. Test
   // the entire visible wall surface at this worst-case inward radius.
   const flooded={
-    ...createCylinderTerrain(73),vertex:()=>8189,waterVertex:()=>8200,aridity:()=>.5
+    ...createCylinderTerrain(73),vertex:()=>8189,waterVertex:()=>8200,aridity:()=>.5,
+    renderSample:(_i:number,_j:number,out:Float32Array,k:number)=>{out[k]=8189;out[k+1]=.5;out[k+2]=8200}
   }
   const eye=new Vector3(),tri=new Triangle(),point=new Vector3()
   const spacing=map.wall.spacing

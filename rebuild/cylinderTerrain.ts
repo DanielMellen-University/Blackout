@@ -165,6 +165,12 @@ export function createCylinderTerrain(seed:number){
   }
   const vertex=(i:number,j:number)=>cachedH[addressOf(i,j)]!
   const waterVertex=(i:number,j:number)=>cachedW[addressOf(i,j)]!
+  function renderSample(i:number,j:number,data:Float32Array,k:number,step=cylinderStep){
+    const address=addressOf(i,j)
+    data[k]=cachedH[address]!
+    data[k+1]=aridity(i*step,j*step)
+    data[k+2]=cachedW[address]!
+  }
 
   let lastU=Infinity,lastV=Infinity,lastH=0,lastW=0
   function query(u:number,z:number){
@@ -172,10 +178,10 @@ export function createCylinderTerrain(seed:number){
     lastU=u;lastV=z
     const arc=wrapArc(u)/cylinderStep,jz=z/cylinderStep
     const i=floor(arc),j=floor(jz),a=arc-i,b=jz-j
-    const ha=vertex(i,j),wa=waterVertex(i,j)
-    const hb=vertex(i+1,j),wb=waterVertex(i+1,j)
-    const hc=vertex(i,j+1),wc=waterVertex(i,j+1)
-    const hd=vertex(i+1,j+1),wd=waterVertex(i+1,j+1)
+    const ka=addressOf(i,j),ha=cachedH[ka]!,wa=cachedW[ka]!
+    const kb=addressOf(i+1,j),hb=cachedH[kb]!,wb=cachedW[kb]!
+    const kc=addressOf(i,j+1),hc=cachedH[kc]!,wc=cachedW[kc]!
+    const kd=addressOf(i+1,j+1),hd=cachedH[kd]!,wd=cachedW[kd]!
     lastH=chord(a,b,ha,hb,hc,hd)
     lastW=(wa||wb||wc||wd)?chord(a,b,wa,wb,wc,wd):cylinderSea
   }
@@ -223,7 +229,7 @@ export function createCylinderTerrain(seed:number){
   }
   const launchArc=wrapArc(cylinderStartArc)
   const launchY=235+max(cylinderSea,height(launchArc,0))
-  return {raw,vertex,waterVertex,height,water,basinAt:basins.choose,terrain,aridity,launchArc,launchY}
+  return {raw,vertex,waterVertex,renderSample,height,water,basinAt:basins.choose,terrain,aridity,launchArc,launchY}
 }
 
 export type CylinderTerrain=ReturnType<typeof createCylinderTerrain>
