@@ -1,6 +1,6 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
-import { dryRelief } from './landforms'
+import { dryRelief, humidRelief } from './landforms'
 import type { TerrainSample } from './terrainField'
 import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
 import { hash, noise, ramp, ridges, warp } from './terrainNoise'
@@ -45,7 +45,8 @@ export function createArchipelago(seed:number){
     const land=ramp(.035,.13,c)*ramp(86,163,base)
     let y=base
     if(land>0){
-      const sculpted=dryRelief(x,z,u,v,seed,base,plain,spine,rise,dry,sea)
+      const arid=dryRelief(x,z,u,v,seed,base,plain,spine,rise,dry,sea)
+      const sculpted=humidRelief(x,z,u,v,seed,arid,plain,spine,rise,dry,sea)
       y+=(sculpted-y)*land
     }
     if(vertex)vertex.zone=regionMix(y,dry,rise,sea,anomaly(x,z,seed))

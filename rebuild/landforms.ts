@@ -1,4 +1,4 @@
-import { noise, ramp } from './terrainNoise'
+import { cell, noise, ramp } from './terrainNoise'
 
 // A long windward slope with a shorter slip face. Blend a triangular ramp
 // with a rounded profile to keep a crest without stepped height bins.
@@ -39,6 +39,34 @@ export function dryRelief(x:number,z:number,u:number,v:number,seed:number,
     const rims=(285+layers)*(.36+.68*rise)*ramp(.03,.235,channel)
     const mesa=.78*plain+45+rims+95*spine+30*bed
     y+=(mesa-y)*arid*table
+  }
+  return y
+}
+
+// Humid tropical country breaks into clustered limestone towers. A cell
+// centre can move by at most a quarter-cell, so its mound must reach zero
+// before the halfway line to any neighbour (radius < .25).
+export function humidRelief(x:number,z:number,u:number,v:number,seed:number,
+  base:number,plain:number,spine:number,rise:number,dry:number,sea:number){
+  const jungle=ramp(17,27,sea)*(1-ramp(.21,.52,dry))*(1-ramp(.57,.88,rise))
+  const ice=(1-ramp(-1,14,sea))*ramp(.53,.90,rise)*(1-ramp(.52,.90,dry))
+  let y=base
+  if(jungle>0){
+    const a=.77*x+.23*u,b=.77*z+.23*v
+    const cluster=ramp(-.27,.36,noise(a/7160,b/6310,seed+51))
+    const karst=cell(a/2320,b/1950,seed+52)
+    const towers=(1-ramp(.004,.055,karst.r2))*(320+(karst.id&511))
+    const outcrop=cell(b/1240,a/1420,seed+53)
+    const spurs=(1-ramp(.002,.051,outcrop.r2))*(125+(outcrop.id&255))
+    const limestone=.67*plain+.33*base+(.26+.74*cluster)*Math.max(towers,spurs)+64*spine
+    y+=(limestone-y)*jungle
+  }
+  if(ice>0){
+    // Relatively quiet ice floors between sharp, exposed ridges.
+    const channel=Math.abs(noise(u/7380,v/6400,seed+54)+.19*noise(v/2840,u/2100,seed+55))
+    const carve=1-ramp(.026,.31,channel)
+    const floor=.70*plain+365+835*rise+90*noise(u/3900,v/3900,seed+56)+88*spine
+    y+=(floor-y)*ice*carve
   }
   return y
 }
