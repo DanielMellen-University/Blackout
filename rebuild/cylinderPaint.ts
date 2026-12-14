@@ -189,9 +189,15 @@ export function createCylinderPaint(lowDetail=false){
           float view=1.-max(.0,dot(look,up));
           float depth=max(0.,waterLevel-elevation);
           float wash=fleck(mark*vec2(166.,.28125)+clock*vec2(.014,-.011));
-          float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));
-          float distanceToEye=length(world-cameraPosition);
-          float clear=1.-smoothstep(3200.,22000.,distanceToEye);
+          #ifdef WALL
+            // Even the closest far-wall water is well outside the
+            // 22 km foam range. Keep shelf tint and glint, not near ripples.
+            const float clear=0.;
+          #else
+            float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));
+            float distanceToEye=length(world-cameraPosition);
+            float clear=1.-smoothstep(3200.,22000.,distanceToEye);
+          #endif
           float coast=1.-smoothstep(1.,58.+29.*wash,depth);
           float shelf=1.-smoothstep(26.,260.,depth+28.*wash);
           float dry=dryCoast();
@@ -203,21 +209,28 @@ export function createCylinderPaint(lowDetail=false){
           float lake=smoothstep(10.,120.,waterLevel);
           sea=mix(sea,vec3(.066,.34,.36)+vec3(.075,.274,.19)*coast,lake*.62);
           vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
-          float close=1.-smoothstep(950.,5200.,distanceToEye);
-          // Diagonal swells: the integer wrap/rebase periods keep the
-          // highlight anchored when the jet crosses either chart seam.
-          float wave=6.2831853*(dot(mark,vec2(2949.,2.34375))-.104*clock+.65*lap);
-          float swell=sin(wave);
-          vec3 tangent=vec3(up.y,-up.x,0.);
-          vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
+          #ifdef WALL
+            vec3 ripple=normalize(up);
+          #else
+            float close=1.-smoothstep(950.,5200.,distanceToEye);
+            // Diagonal swells: the integer wrap/rebase periods keep the
+            // highlight anchored when the jet crosses either chart seam.
+            float wave=6.2831853*(dot(mark,vec2(2949.,2.34375))-.104*clock+.65*lap);
+            float swell=sin(wave);
+            vec3 tangent=vec3(up.y,-up.x,0.);
+            vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
+          #endif
           float g=pow(max(.0,dot(reflect(-sun(up),ripple),look)),65.);
-          float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
-            *smoothstep(-.18,.11,lap+.22*wash)*clear;
-          float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
-          float crest=smoothstep(.68,.98,swell)*smoothstep(-.13,.22,lap)*close*(1.-smoothstep(.38,1.92,fwidth(wave)));
-          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.07,.14,.16)*(wash+.22*lap)*clear;
-          color+=vec3(.031,.050,.058)*crest*(.55+.45*view);
-          color=mix(color,vec3(.75,.91,.86),max(.62*reef,foam)*(.9-.27*view));
+          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g;
+          #ifndef WALL
+            float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
+              *smoothstep(-.18,.11,lap+.22*wash)*clear;
+            float foam=(1.-smoothstep(.28,3.7,depth))*smoothstep(-.23,.24,wash+.55*lap)*clear;
+            float crest=smoothstep(.68,.98,swell)*smoothstep(-.13,.22,lap)*close*(1.-smoothstep(.38,1.92,fwidth(wave)));
+            color+=vec3(.07,.14,.16)*(wash+.22*lap)*clear;
+            color+=vec3(.031,.050,.058)*crest*(.55+.45*view);
+            color=mix(color,vec3(.75,.91,.86),max(.62*reef,foam)*(.9-.27*view));
+          #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
         }

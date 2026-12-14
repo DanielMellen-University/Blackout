@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { Vector3 } from 'three'
+import { Triangle, Vector3 } from 'three'
 import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, cylinderPrepBand, cylinderRenderBand, splitCylinderWallIndices, type CylinderGrid } from '../rebuild/cylinderClipmap'
-import { circumference, cylinderRadius, cylinderStep } from '../rebuild/cylinderCoordinates'
+import { circumference, cylinderCeiling, cylinderRadius, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
 const translated=(m:number)=>Math.round(m*1e8)/1e8
@@ -152,5 +152,35 @@ it('reuses the same far-land and far-water buffers when the seeded wall advances
   expect(sea.getIndex()).toBe(waterIndex)
   expect(rock.getAttribute('bed')).toBe(beds)
   expect(map.stats().farTriangles).toBeGreaterThan(0)
+  map.dispose()
+})
+it('keeps the wall water outside the near-ripple and foam range at every flight height',()=>{
+  const map=createCylinderClipmap()
+  // Even the highest possible raised lake is below this level. Test
+  // the entire visible wall surface at this worst-case inward radius.
+  const flooded={
+    ...createCylinderTerrain(73),vertex:()=>8189,waterVertex:()=>8200,aridity:()=>.5
+  }
+  const eye=new Vector3(),tri=new Triangle(),point=new Vector3()
+  const spacing=map.wall.spacing
+  let closest=Infinity
+  for(const [x,z] of [[.001,.001],[spacing-.001,spacing-.001],[circumference-.001,-370000]] as const){
+    map.move(flooded,x,z,true)
+    const sea=map.wall.waterGeometry!
+    expect(sea.drawRange.count).toBeGreaterThan(20000)
+    const lattice=sea.getAttribute('position'),indices=sea.getIndex()!
+    const verts=Array.from({length:lattice.count},(_,i)=>sample(map.wall,lattice.getX(i),lattice.getZ(i),true))
+    for(let altitude=0;altitude<=cylinderCeiling+5000;altitude+=5000){
+      eye.set(0,altitude,0)
+      for(let i=0;i<sea.drawRange.count;i+=3){
+        tri.set(verts[indices.getX(i)]!,verts[indices.getX(i+1)]!,verts[indices.getX(i+2)]!)
+        tri.closestPointToPoint(eye,point)
+        closest=Math.min(closest,eye.distanceToSquared(point))
+      }
+    }
+  }
+  // The 5 km altitude steps and sub-kilometre camera boom still leave
+  // a wide margin over the 22 km end of the close-water effects.
+  expect(Math.sqrt(closest)).toBeGreaterThan(42000)
   map.dispose()
 })
