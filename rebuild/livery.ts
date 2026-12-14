@@ -229,6 +229,21 @@ void main(){
         paint=mix(paint,carbon,band(edge,.53));
         paint=mix(paint,amber,band(edge-.42,.045));
       }
+      if(pattern==6 && z<.3){
+        // A solar disc with a separate orbit, clear of the rear panel.
+        float r=length(vec2(x,z+1.99));
+        paint=mix(paint,carbon,1.-smoothstep(.77,.82,r));
+        paint=mix(paint,amber,band(r-.66,.038));
+        paint=mix(paint,flare,1.-smoothstep(.49,.53,r));
+        float horizonLines=band(z+2.04,.024)+band(z+2.18,.036)+band(z+2.33,.048);
+        paint=mix(paint,carbon,horizonLines*band(r,.52));
+      }
+      if(pattern==7 && z<.3){
+        float crest=abs(z+1.94+1.7*x)+.53*x;
+        paint=mix(paint,carbon,band(crest,.68));
+        paint=mix(paint,flare,band(crest,.44));
+        paint=mix(paint,amber,band(crest,.1));
+      }
       if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
@@ -267,6 +282,33 @@ void main(){
           vec3 tile=dot(pearl,vec3(.21,.72,.07))<.45?amber:pearl;
           paint=mix(carbon,tile,check);
         }
+      }else if(pattern==6){
+        // Radial wedges open from the aft root toward the leading edge.
+        vec2 ray=fin?vec2(u+.15,v+.25):(wing?vec2(x-1.62,z+3.3):vec2(x-.95,z+6.28));
+        float phase=atan(ray.y,ray.x)*(wing?8.:5.);
+        float fan=cos(phase);
+        paint=mix(carbon,flare,smoothstep(-.14,.04,fan));
+        paint=mix(paint,pearl,smoothstep(.54,.68,fan));
+        paint=mix(paint,amber,band(fan+.75,.105));
+        if(v<.14)paint=mix(paint,slate,.53);
+        if(v>.94)paint=carbon;
+      }else if(pattern==7){
+        // Three overlapping, tapered flight feathers with contrasting tips.
+        float span=fin?u-.64:(wing?x-2.14:x-1.33);
+        float t=span/(fin?1.96:(wing?4.34:2.68));
+        float sweep=v-.29*t;
+        paint=mix(pearl,slate,smoothstep(.4,1.,t));
+        for(int i=0;i<3;i++){
+          float base=float(i)*.255;
+          float plume=sweep-base;
+          float width=.21*clamp(1.3-t*1.47+.12*float(i),0.,1.);
+          if(plume>0. && plume<width){
+            paint=carbon;
+            if(plume<width*.67)paint=i==1?amber:flare;
+          }
+        }
+        if(t>.76+.18*v)paint=carbon;
+        paint=mix(paint,flare,band(t-.76-.18*v,.026));
       }else{
         paint=wing?pearl:flare;
         if(wing && v<.28)paint=slate;

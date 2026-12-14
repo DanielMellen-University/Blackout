@@ -28,3 +28,14 @@ it('rejects corrupt or unknown saved choices',()=>{
     }
   }finally{vi.unstubAllGlobals()}
 })
+
+it('preserves existing paint IDs and loads both new finishes',()=>{
+  expect(patterns).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel'])
+  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight'])
+  try{
+    for(const choice of [original,{pattern:'Sunburst',scheme:'Sorbet'},{pattern:'Kestrel',scheme:'Midnight'}]){
+      vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(choice)})
+      expect(readPaint()).toEqual(choice)
+    }
+  }finally{vi.unstubAllGlobals()}
+})

@@ -1,6 +1,6 @@
 import type { ShaderMaterial } from 'three'
 
-export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint'] as const
+export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel'] as const
 // Body, dark trim, panels, racing graphic and pinstripe, in display space.
 type Scheme = readonly [string,string,string,string,string]
 export const schemes={
@@ -12,7 +12,9 @@ export const schemes={
   'Circuit':['#1a2831','#060d16','#51626c','#b5f530','#fffac7'],
   'Lagoon':['#037776','#061e33','#064458','#67ffce','#ffda75'],
   'Solar':['#ffc13b','#191527','#87512c','#f33823','#fff4dc'],
-  'Royale':['#261439','#090922','#633c83','#ffbd53','#ff940f']
+  'Royale':['#261439','#090922','#633c83','#ffbd53','#ff940f'],
+  'Sorbet':['#fff0ce','#291633','#a54454','#ff5250','#14c4b6'],
+  'Midnight':['#161d4c','#04081b','#43409c','#47edff','#fa68c0']
 } as const satisfies Record<string,Scheme>
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}
