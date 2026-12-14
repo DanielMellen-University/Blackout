@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, cylinderPrepBand, cylinderRenderBand, type CylinderGrid } from '../rebuild/cylinderClipmap'
+import { createCylinderClipmap, cylinderBandRadius, cylinderBlendEnd, cylinderBlendStart, cylinderPrepBand, cylinderRenderBand, splitCylinderWallIndices, type CylinderGrid } from '../rebuild/cylinderClipmap'
 import { circumference, cylinderRadius, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
@@ -71,7 +71,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   // Keep the added transition data under four percent more than the
   // previous 2,150,784-byte fixed geometry budget.
   expect(grid.stats().bytes).toBeLessThan(2236816)
-  expect(grid.stats().indices).toBe(825600)
+  expect(grid.stats().indices).toBe(825600+2*67200*2)
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
 })
@@ -127,4 +127,30 @@ it('fills the coarser center and refreshes any sleeping grids when they return i
     expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
   }
   map.dispose();fresh.dispose()
+})
+
+it('drops only wholly discarded wall triangles, keeping mixed coasts in both surfaces',()=>{
+  const faces=Uint16Array.from([0,1,2,3,4,5,6,7,8,9,10,11])
+  const levels=[120,128,90,-101,-128,-180,-25,19,66,5,13,2]
+  const bed=Float32Array.from(levels.flatMap(h=>[h+500,.5,500]))
+  const land=new Uint16Array(faces.length),water=new Uint16Array(faces.length)
+  const {landCount,waterCount}=splitCylinderWallIndices(faces,bed,land,water)
+  expect([...land.slice(0,landCount)]).toEqual([0,1,2,6,7,8,9,10,11])
+  expect([...water.slice(0,waterCount)]).toEqual([3,4,5,6,7,8,9,10,11])
+})
+
+it('reuses the same far-land and far-water buffers when the seeded wall advances',()=>{
+  const map=createCylinderClipmap()
+  map.move(createCylinderTerrain(73),circumference-45,18,true)
+  const rock=map.wall.geometry,sea=map.wall.waterGeometry
+  if(!sea)throw Error('missing far water pass')
+  const landIndex=rock.getIndex(),waterIndex=sea.getIndex(),beds=rock.getAttribute('bed')
+  expect(sea.getAttribute('bed')).toBe(beds)
+  expect(map.stats().farTriangles).toBeLessThan(67200*2/3)
+  map.move(createCylinderTerrain(616),250,43000,true)
+  expect(rock.getIndex()).toBe(landIndex)
+  expect(sea.getIndex()).toBe(waterIndex)
+  expect(rock.getAttribute('bed')).toBe(beds)
+  expect(map.stats().farTriangles).toBeGreaterThan(0)
+  map.dispose()
 })

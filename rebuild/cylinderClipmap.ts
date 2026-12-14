@@ -26,6 +26,7 @@ const {floor,cos,sin,round}=Math
 
 interface Grid {
   geometry:BufferGeometry
+  waterGeometry?:BufferGeometry
   offset:Vector2
   spacing:number
   indexBytes:number
@@ -41,6 +42,25 @@ function indices(width:number,length:number,hole:number,dx:number,dz:number){
     ix.push(a,c,b,b,c,d)
   }
   return new Uint16BufferAttribute(ix,1)
+}
+
+// Both wall shaders already discard wholly opposite triangles. Retain
+// every mixed coast triangle in both lists; the guard leaves rounding at
+// the shore to the original shaders.
+export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,land:Uint16Array,water:Uint16Array){
+  let landCount=0,waterCount=0
+  for(let i=0;i<triangles.length;i+=3){
+    const a=triangles[i]!,b=triangles[i+1]!,c=triangles[i+2]!
+    const ah=bed[3*a]!-bed[3*a+2]!,bh=bed[3*b]!-bed[3*b+2]!,ch=bed[3*c]!-bed[3*c+2]!
+    const high=Math.max(ah,bh,ch),low=Math.min(ah,bh,ch)
+    // Multisample coverage can shade an edge pixel whose center is just
+    // outside the triangle. Keep a small clearance proportional to the
+    // gradient instead of removing near-water helper fragments.
+    const guard=16+.12*(high-low)
+    if(high>=-guard){land[landCount++]=a;land[landCount++]=b;land[landCount++]=c}
+    if(low<=guard){water[waterCount++]=a;water[waterCount++]=b;water[waterCount++]=c}
+  }
+  return {landCount,waterCount}
 }
 
 // Stable lattice with a sliding window of cached samples. Uniforms
@@ -69,9 +89,23 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   if(!far)geometry.setAttribute('coarseBed',coarse.setUsage(DynamicDrawUsage))
+  const waterGeometry=far?new BufferGeometry():undefined
+  const wallFaces=far?meshes[0]!.array as Uint16Array:undefined
+  const wallIndices=wallFaces?{
+    land:new Uint16BufferAttribute(new Uint16Array(wallFaces.length),1).setUsage(DynamicDrawUsage),
+    water:new Uint16BufferAttribute(new Uint16Array(wallFaces.length),1).setUsage(DynamicDrawUsage)
+  }:undefined
+  if(waterGeometry&&wallIndices){
+    for(const [name,attr] of Object.entries(geometry.attributes))waterGeometry.setAttribute(name,attr)
+    geometry.setIndex(wallIndices.land)
+    waterGeometry.setIndex(wallIndices.water)
+    geometry.setDrawRange(0,0)
+    waterGeometry.setDrawRange(0,0)
+  }
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
   const normalIndexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
-  return {geometry,offset,spacing,
+    +(wallIndices?wallIndices.land.array.byteLength+wallIndices.water.array.byteLength:0)
+  return {geometry,waterGeometry,offset,spacing,
     get indexBytes(){return normalIndexBytes+(filled?.array.byteLength??0)},
     update(field,u,z,reset,stream,fill){
     reset ||= source!==field
@@ -83,7 +117,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     const d=fill&&hole?4:far?0:(floor(x)-cx)+2*(floor(v)-cz)
     if(d!==mask){
       if(d===4)geometry.setIndex(filled??=indices(width,length,0,0,0))
-      else geometry.setIndex(meshes[meshes.length===1?0:d]!)
+      else if(!far)geometry.setIndex(meshes[meshes.length===1?0:d]!)
       mask=d
     }
     offset.set(deltaArc(cx*spacing,u),cz*spacing-z)
@@ -158,6 +192,17 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     surface.needsUpdate=true
     gradients.needsUpdate=true
     if(!far)coarse.needsUpdate=true
+    if(waterGeometry&&wallFaces&&wallIndices){
+      const {landCount,waterCount}=splitCylinderWallIndices(wallFaces,target,
+        wallIndices.land.array as Uint16Array,wallIndices.water.array as Uint16Array)
+      geometry.setDrawRange(0,landCount)
+      waterGeometry.setDrawRange(0,waterCount)
+      wallIndices.land.clearUpdateRanges()
+      wallIndices.water.clearUpdateRanges()
+      if(landCount){wallIndices.land.addUpdateRange(0,landCount);wallIndices.land.needsUpdate=true}
+      if(waterCount){wallIndices.water.addUpdateRange(0,waterCount);wallIndices.water.needsUpdate=true}
+      dry=landCount>0;wet=waterCount>0
+    }
     geometry.userData.wet=wet
     geometry.userData.dry=dry
     return changed
@@ -180,8 +225,9 @@ export function createCylinderClipmap(){
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
   const bytes=vertices*56+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
   return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,dropped,
+    farTriangles:(wall.geometry.drawRange.count+(wall.waterGeometry?.drawRange.count??0))/3,
     indices:wall.indexBytes+rings.reduce((n,r)=>n+r.indexBytes,0)}),
-    dispose(){for(const r of [...rings,wall])r.geometry.dispose()}}
+    dispose(){for(const r of [...rings,wall]){r.geometry.dispose();r.waterGeometry?.dispose()}}}
 }
 
 export type CylinderGrid=Grid

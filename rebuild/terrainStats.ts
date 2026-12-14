@@ -75,6 +75,7 @@ export function createCylinderStats(read:()=>CylinderReading){
         'Mesh and cache '+mib(state.bytes+state.indices)+' CPU / GPU n/a',
         'Mesh vertices  '+state.vertices+' allocated / '+state.sampled+' sampled this frame',
         ...(state.dropped>0?['High clearance '+state.dropped+' finest rings skipped']:[]),
+        'Far shell      '+state.farTriangles+' submitted triangles',
         ...(!tiles?['Tiles          direct sampling; workers off']:tiles.disabled?['Tiles          direct sampling; workers failed']:[
           'Tiles          '+tiles.jobs+'/'+tiles.workers+' active / '+tiles.queued+' queued',
           'Tile cache     '+tiles.resident+' resident / '+mib(tiles.bytes),

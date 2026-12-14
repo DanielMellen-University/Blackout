@@ -260,7 +260,7 @@ export function createCylinderPaint(lowDetail=false){
         }
       `)
     })
-    const mesh=new T.Mesh(grid.geometry,material)
+    const mesh=new T.Mesh((water?grid.waterGeometry:undefined)??grid.geometry,material)
     mesh.frustumCulled=false
     return mesh
   }
