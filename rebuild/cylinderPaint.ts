@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
+import { createCylinderSun } from './cylinderSun'
 import { hash } from './terrainNoise'
 import { cylinderAxialFirstFade, cylinderAxialLastFade } from './cylinderAxial'
 import { cylinderReliefCeiling } from './cylinderTerrain'
@@ -66,12 +67,22 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     if(horizontal>.01)jetShadow.value.set(.37*fade,soft,x/horizontal,z/horizontal)
     else jetShadow.value.set(.37*fade,soft,jetShadow.value.z,jetShadow.value.w)
   }
+  const sunlight=createCylinderSun(wall)
   const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
   const veil={value:new T.Vector2()}, shell=createCylinderShellAtlas(wall)
   // Never layer the wisps in front of the wall. Use the same directional
   // backdrop for clear sky and the terminal fog at the axial draw limit.
   const backdrop=`
+    // The same diffuse response from the closest shelf to the far
+    // wall. Keep cold skylight in the lee, with broad warm faces and a
+    // narrower sunward highlight. Roll off pale snow without clipping.
+    vec3 habitatLight(vec3 base,float direct,float visibility){
+      float beam=visibility*(.68*smoothstep(-.13,.31,direct)+.32*smoothstep(.32,.86,direct));
+      vec3 fill=vec3(.414,.506,.667),key=vec3(.757,.603,.365);
+      vec3 lit=base*(fill+beam*key)+vec3(.038,.055,.086)*(1.-beam);
+      return lit-.59*max(lit-.866,vec3(0.));
+    }
     vec3 skyColor(vec3 d){
       float open=mix(.15,1.,smoothstep(-.48,.79,d.y));
       const vec3 warmDirection=normalize(vec3(-.65,.25,.69));
@@ -97,10 +108,12 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       // Weak extinction across the habitat, a little more looking down
       // its axis. Neither covers the silhouette at 100 km.
       float axial=smoothstep(.57,.98,abs(d.z));
-      float broad=smoothstep(6900.,154000.,travel)*mix(.079,.156,axial);
-      float low=(1.-smoothstep(380.,6600.,altitude))*smoothstep(13200.,98100.,travel)*.026;
+      // Put the first bit of blue between the opposing valley walls.
+      // Keep most of the contrast across the entire habitat.
+      float broad=smoothstep(3000.,38700.,travel)*.079;
+      float low=smoothstep(15500.,154000.,travel)*(.077*axial+.026*(1.-smoothstep(380.,6600.,altitude)));
       float high=smoothstep(-.10,.74,d.y);
-      vec3 tint=mix(haze,mix(zenith,vec3(.80,.82,.93),.69),.49*high);
+      vec3 tint=mix(haze,mix(zenith,vec3(.69,.78,.96),.57),.63*high);
       // A little more separation between successive axial layers, never
       // enough to obscure the distant outline of the whole cylinder.
       float remote=smoothstep(160000.,565000.,travel)*mix(.025,.091,axial);
@@ -150,7 +163,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float high=smoothstep(550.,4100.,altitude);
         land=mix(land,mix(vec3(.27,.40,.43),vec3(.68,.48,.31),warm),high*.88);
         float snow=smoothstep(2560.+1840.*warm,4440.+2200.*warm,altitude);
-        land=mix(land,vec3(.78,.83,.88),snow)*(.49+.51*cellPaint.a);
+        land=mix(land,vec3(.78,.83,.88),snow);
+        land=habitatLight(land,cellPaint.a*2.-1.,1.);
         vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
         float wetted=smoothstep(.46,.57,cellPaint.b);
         vec3 surface=mix(land,water,wetted);
@@ -181,7 +195,18 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     varying float elevation,aridity,waterLevel;
     #ifdef WALL
       varying float wallSpan;
+    #else
+      varying vec2 penumbra;
     #endif
+    float sunVisibility(){
+      #ifdef WALL
+        return 1.;
+      #else
+        // Interpolate the incoming horizon *before* thresholding it.
+        // Otherwise fine and coarse edges disagree on shadow strength.
+        return 1.-penumbra.y*smoothstep(90.,1450.,penumbra.x);
+      #endif
+    }
     const float R=${cylinderRadius.toFixed(1)};
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
     vec3 sun(vec3 up){
@@ -222,13 +247,18 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
   `
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
-      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil,jetShadow},
+      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil,jetShadow,
+        ridgeMap:{value:sunlight.texture},ridgeOffset:{value:wall.offset},ridgeScale:{value:sunlight.scale}},
       defines:{...skyDefinitions,...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
         attribute vec3 bed;
         #ifndef WALL
           attribute vec4 coarseBed;
+          uniform sampler2D ridgeMap;
+          uniform vec2 ridgeOffset;
+          uniform float ridgeScale;
+          varying vec2 penumbra;
         #endif
         attribute vec2 grade;
         uniform vec2 offset;
@@ -277,6 +307,15 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             float angle=uv.x/R;
             float a=sin(angle),b=cos(angle);
             world=vec3(radius.x*a+radius.y*b,R-origin.y-radius.x*b+radius.y*a,uv.y);
+            // One filtered read per vertex. Land and water share the
+            // same shadow, and the outermost ring meets the lit wall.
+            float horizon=texture2D(ridgeMap,.5+(uv-ridgeOffset)*ridgeScale).r*${cylinderReliefCeiling.toFixed(1)};
+            #ifdef WATER
+              penumbra.x=horizon-waterLevel;
+            #else
+              penumbra.x=horizon-elevation;
+            #endif
+            penumbra.y=.50*(1.-smoothstep(16500.,25000.,length(uv)));
           #endif
           gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
         }
@@ -329,7 +368,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           #endif
           float lake=smoothstep(10.,120.,waterLevel);
           sea=mix(sea,vec3(.066,.34,.36)+vec3(.075,.274,.19)*coast,lake*.62);
-          vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
+          // Sky bounce is strongest when grazing a surface. Keep the
+          // deep-water colour underneath rather than a pale horizon.
+          vec3 spec=vec3(.161,.277,.326)*(view*view*view);
           #ifdef WALL
             vec3 ripple=normalize(up);
           #else
@@ -341,8 +382,10 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             vec3 tangent=vec3(up.y,-up.x,0.);
             vec3 ripple=normalize(up+close*(tangent*.041*swell+vec3(0.,0.,.019*swell+.075*lap)));
           #endif
-          float g=pow(max(.0,dot(reflect(-sun(up),ripple),look)),65.);
-          vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g;
+          float visibility=sunVisibility();
+          float glint=max(.0,dot(reflect(-sun(up),ripple),look));
+          float g=pow(glint,64.);
+          vec3 color=sea*(.54+.46*visibility)+spec*(.13+.87*visibility)+vec3(.75,.66,.46)*g*visibility;
           #ifndef WALL
             float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
               *smoothstep(-.18,.11,lap+.22*wash)*clear;
@@ -381,7 +424,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             // reading as a flat white sheet when viewed from above.
             vec3 powder=mix(vec3(.63,.74,.84),vec3(.91,.91,.86),smoothstep(-.38,.76,light));
             col=mix(col,powder,snow);
-            col=col*(.59+.38*smoothstep(-.19,.58,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
+            col=habitatLight(col,light,1.);
             gl_FragColor=vec4(air(col),1.);
           #else
           vec3 face=normalize(cross(dFdx(world),dFdy(world)));
@@ -508,26 +551,18 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           powder=mix(powder,crust,.29*scour);
           color=mix(color,powder,snow);
           #ifdef WALL
-            float light=.59+.31*smoothstep(-.26,.24,shines)+.18*smoothstep(.39,.77,shines);
             color+=range*(.075*veins+.039*coarse)*vec3(.91,.965,1.);
-            light-=.06*alpine;
+            color*=1.-.052*alpine;
           #else
-            float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
-          #endif
-          color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
-          #ifndef WALL
-            // The fine grain already follows the surface. Scale its
-            // contrast by material and favor warm light over blue wash.
             float exposed=cliffs*(1.-snow);
-            vec3 sunTint=vec3(.048,.028,.008),shadowTint=vec3(.009,.020,.052);
-            color=color*(1.-.13*(1.-smoothstep(-.15,.35,shines))*exposed)
-              +sunTint*smoothstep(.29,.76,shines)*exposed
-              +shadowTint*(1.-smoothstep(-.18,.16,shines))*exposed;
             // A close ground skim needs enough surface motion to read
             // speed. Use the existing band-limited grain, not new samples
             // or geometry; let it disappear well before the distant wall.
             float closeSoil=(1.-smoothstep(33.,570.,dist))*(1.-exposed)*(1.-snow);
             color*=1.+grit*(mix(.09,.24,exposed)+.38*closeSoil)+mottle*(.23+.096*closeSoil);
+          #endif
+          color=habitatLight(color,shines,sunVisibility());
+          #ifndef WALL
             // Project a softened game-airframe outline in the same sun
             // direction as the terrain. The shadow lives only on close
             // land, not on the water, the far wall or the jet itself.
@@ -560,6 +595,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
     veil.value.set(.43+x*.53,.37-z*.49)
   }
-  return {surface,sky,seed,shadeJet,clock,origin,wallBytes:shell.bytes,refreshWall:()=>shell.refresh(daylight.value),
-    dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose();shell.dispose()}}
+  function refreshWall(){
+    if(!shell.refresh(daylight.value))return false
+    sunlight.update(daylight.value)
+    return true
+  }
+  return {surface,sky,seed,shadeJet,clock,origin,wallBytes:shell.bytes+sunlight.bytes,refreshWall,
+    dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose();shell.dispose();sunlight.dispose()}}
 }
