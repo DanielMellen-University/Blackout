@@ -118,9 +118,17 @@ export function createCylinderTerrain(seed:number){
     const plateau=4100*ramp(.13,.74,terrace)+3500*ramp(.47,1.04,terrace)
     const gullies=ramp(.022,.40,cut)
     const steep=land*(1100+14500*ramp(.10,.87,terrace+.26*bend))*folded
-    const y=coast>0?ramp(0,.065,coast)*max(4,plains)+land*(plateau*(.25+.75*gullies)+
+    let y=coast>0?ramp(0,.065,coast)*max(4,plains)+land*(plateau*(.25+.75*gullies)+
       (steep+1600*foothill)*gullies):211*coast/(.18-coast)
-
+    const distance=max(abs(s),abs(z))
+    if(distance>32000&&coast>.14&&y<11500){
+      // Inland provinces rise as broad shelves. Keep coasts low and
+      // leave the tallest peaks alone; passes remain cut below the shelf.
+      const inland=ramp(.14,.46,coast)*ramp(32000,62000,distance)
+      const province=ramp(.11,.58,n(U,V,15,88300,54)+.21*terrace)
+      const lowland=1-ramp(3600,11500,y)
+      y+=(900+4050*gullies)*province*inland*lowland
+    }
     return y+(profile-y)*mix
   }
 

@@ -363,3 +363,33 @@ it('gives highland lakes coves and uneven rims without moving their water plane'
   expect(Math.min(...rims)).toBeGreaterThan(459)
   expect(Math.max(...rims)-Math.min(...rims)).toBeGreaterThan(200)
 })
+
+it('forms a broad raised inland shelf well beyond the launch valley without blocking flight',()=>{
+  const {p,f}=plane(73)
+  let low=Infinity,high=-Infinity
+  for(let u=-2400;u<=2400;u+=1200)for(let v=-2200;v<=2200;v+=1100){
+    const x=12518+u,z=-313900+v,level=f.height(x,z)
+    expect(f.terrain.isWater(x,z)).toBe(false)
+    low=Math.min(low,level)
+    high=Math.max(high,level)
+  }
+  expect(low).toBeGreaterThan(4400)
+  expect(high-low).toBeLessThan(1550)
+  expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(235,6)
+
+  p.x=12518.02072642023
+  p.y=6335.137758613419
+  p.z=-310098.87045470934
+  const yaw=3.14,keys=new Set<string>()
+  p.attitude.setFromAxisAngle(up,yaw)
+  p.hullPose.copy(p.attitude)
+  p.direction.set(Math.sin(yaw),0,Math.cos(yaw))
+  let clearance=Infinity
+  for(let i=0;i<106;i++){
+    if(i===20)keys.add('ShiftLeft')
+    advance(p,keys,1/16,f.terrain,cylinderFlight)
+    clearance=Math.min(clearance,f.terrain.agl(p.x,p.y,p.z))
+  }
+  expect(p.state).toBe('flying')
+  expect(clearance).toBeGreaterThan(700)
+})

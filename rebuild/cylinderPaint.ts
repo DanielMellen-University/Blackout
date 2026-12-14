@@ -92,6 +92,12 @@ export function createCylinderPaint(lowDetail=false){
       vec3 high=mix(vec3(.237,.386,.349),vec3(.717,.515,.286),warm);
       return mix(soil,high,.77*smoothstep(630.,3780.,altitude));
     }
+    float drySnowOffset(float dry,float slope,float altitude){
+      // Broad dry uplands keep exposed soil and stone even when nearby
+      // wet country at the same height holds snow. The tallest crests stay cold.
+      return 1660.*smoothstep(.43,.69,dry)*(1.-smoothstep(.14,.44,slope))
+        *(1.-smoothstep(6500.,10000.,altitude));
+    }
     vec3 highStone(vec3 base,float warm,float altitude){
       vec3 high=mix(vec3(.369,.458,.565),vec3(.727,.485,.353),warm);
       return mix(base,high,.75*smoothstep(1050.,4300.,altitude));
@@ -249,7 +255,8 @@ export function createCylinderPaint(lowDetail=false){
             vec3 sand=mix(vec3(.77,.68,.49),vec3(.67,.514,.314),dryCoast());
             col=mix(col,sand,coast*.72);
             col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
-            float snow=smoothstep(-300.,520.,elevation-mix(2980.,5280.,warm))*(1.-smoothstep(.19,.57,slope));
+            float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation);
+            float snow=smoothstep(-300.,520.,elevation-snowline)*(1.-smoothstep(.19,.57,slope));
             col=mix(col,vec3(.83,.859,.88),snow);
             float light=dot(normal,sun(up));
             col=col*(.69+.28*smoothstep(-.19,.38,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
@@ -298,7 +305,8 @@ export function createCylinderPaint(lowDetail=false){
           color=mix(color,wet,tarnEdge()*.68);
           const vec3 wind=normalize(vec3(.63,.02,.77));
           float lee=clamp(dot(face,wind.x*along+wind.y*up+vec3(0.,0.,wind.z)),-.65,.65);
-          float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee;
+          float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee
+            +drySnowOffset(aridity+.12*coarse,slope,elevation);
           float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
           color=mix(color,mix(vec3(.70,.79,.85),vec3(.94,.92,.87),.38+.38*coarse),snow);
           float shines=dot(face,sun(up));
