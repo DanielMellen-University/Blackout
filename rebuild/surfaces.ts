@@ -25,17 +25,29 @@ export const rockShader=`
   vec2 basinXZ=world.xz-vec2(-4300.,4600.);
   vec2 basinUV=vec2(basinXZ.x+.36*basinXZ.y,basinXZ.y-.18*basinXZ.x)/vec2(3300.,2500.);
   float slate=1.-smoothstep(.2,1.,dot(basinUV,basinUV)+.36*wash+.15*cleft);
+  float inland=province.x, dry=province.y, high=province.z;
+  altitude-=inland*mix(520.+550.*high,2400.,dry);
   float snow=smoothstep(792.,922.,altitude+360.*(deposit-.74)-260.*slate)
     *smoothstep(.625,.783,deposit+.06*smoothstep(900.,1650.,world.y));
   vec3 base=mix(vec3(.195,.206,.264),vec3(.616,.474,.375),clamp(.47+wash*.66+seam*.26+.34*cleft,0.,1.));
   base=mix(base,vec3(.59,.397,.227),smoothstep(.79,1.08,n.y+wash*.21));
   vec3 shale=mix(vec3(.095,.19,.235),vec3(.42,.51,.46),smoothstep(.56,1.,deposit));
   base=mix(base,shale+base*.14,slate);
+  // Strata pick out mesa lips, while sheltered wet slopes carry
+  // cooler green ground and broken stone beneath the snowline.
+  float shelf=smoothstep(.48,.95,deposit);
+  vec3 heath=mix(vec3(.23,.239,.254),vec3(.32,.43,.165)+wash*.19,shelf);
+  vec3 granite=mix(vec3(.156,.183,.233),vec3(.4,.49,.53),shelf);
+  float strata=.5+.5*sin(world.y*.052+wash*1.8+cleft);
+  vec3 redrock=mix(vec3(.49,.163,.094),vec3(.82,.451,.216),.35*strata+.65*shelf);
+  vec3 sand=mix(vec3(.53,.285,.153),vec3(.81,.609,.375),shelf);
+  float dune=inland*dry*(1.-high);
+  base=mix(base,mix(mix(heath,granite,high),mix(sand,redrock,high),dry),inland);
   base=mix(vec3(.8,.68,.49),base,smoothstep(1.,13.,world.y+wash*7.));
   vec3 shadow=base*vec3(.28,.39,.58)+vec3(.03,.051,.1);
   vec3 lit=base*vec3(1.54,1.19,.84)+vec3(.18,.092,.035);
   vec3 col=mix(shadow,lit,smoothstep(-.06,.74,sun));
-  col*=.93+(.35+.16*wall)*grit+.25*seam+.19*cleft+(.19+.17*wall)*fleck+.22*fracture;
+  col*=.93+mix((.35+.16*wall)*grit+.25*seam+.19*cleft+(.19+.17*wall)*fleck+.22*fracture,.11*grit+.04*wash,dune);
   vec3 ice=mix(vec3(.39,.505,.69),vec3(1.,.94,.862),smoothstep(.01,.76,sun));
   col=mix(col,ice*(.974+.079*grit+.067*seam),snow);
   col*=.6+.4*smoothstep(0.,3.,world.y);

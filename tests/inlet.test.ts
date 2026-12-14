@@ -1,7 +1,33 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
-import { fjord, ground, level, steps } from '../rebuild/inlet'
+import { fjord, createGround, level, steps } from '../rebuild/inlet'
 import { advance, start } from '../rebuild/race'
+
+const ground=createGround(73)
+
+it('covers at least three legacy radii after a full grid shift',()=>{
+  expect(steps[steps.length-1]! * 30).toBeGreaterThanOrEqual(3*20480)
+})
+
+it('keeps launch safe and revisits consistent across distant cache collisions',()=>{
+  const other=createGround(43819)
+  expect(ground(0,0)).toBe(other(0,0))
+  const first=ground(42000,-57000)
+  expect(first).not.toBe(other(42000,-57000))
+  expect(ground(-1600000,320000)).toBe(fjord(-1600000,320000))
+  expect(ground(42000,-57000)).toBe(first)
+  expect(other(42000,-57000)).toBe(fjord(42000,-57000,43819))
+})
+
+it('leaves a level kilometre, a lake, hills and a high range in the reference world',()=>{
+  const plain=Array.from({length:101},(_,i)=>ground(5000,11000+i*10))
+  expect(Math.max(...plain)-Math.min(...plain)).toBeLessThan(15)
+  expect(Math.min(...plain)).toBeGreaterThan(0)
+  expect(ground(-12000,3000)).toBeGreaterThan(250)
+  for(let z=4000;z<=6000;z+=50)expect(ground(-12000,z)).toBeLessThan(0)
+  expect(ground(-12000,7000)).toBeGreaterThan(100)
+  expect(ground(7500,-9900)).toBeGreaterThan(5000)
+})
 
 it('reuses the grid and samples only entering strips in either direction',()=>{
   const l=level(10)
@@ -24,7 +50,7 @@ it('shares one upload for fine and coarse positions and their matching slopes',(
   if(!position || !coarse || !slopes || !('data' in position))throw new Error('Missing grid data')
   expect(coarse.array).toBe(position.array)
   expect(slopes.array).toBe(position.array)
-  expect(position.array.length).toBe(65*65*10)
+  expect(position.array.length).toBe(65*65*12)
   for(const z of [0,20,-41,8000]){
     const version=position.data.version
     l.update(0,z)

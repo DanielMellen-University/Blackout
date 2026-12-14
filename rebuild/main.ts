@@ -6,7 +6,7 @@ import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { advance, start, cruise, nitroSeconds } from './race.ts'
 
-import { ground, level, steps } from './inlet'
+import { createGround, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const place='Silver Inlet'
@@ -17,7 +17,11 @@ const canvas = document.querySelector('canvas')!
 const renderer = new T.WebGLRenderer({canvas, antialias:true})
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
+views.camera.far=85000
+views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
+const worldSeed=crypto.getRandomValues(new Uint32Array(1))[0]!
+const ground=createGround(worldSeed)
 setGroundHeightSampler((x,z) => Math.max(0, ground(x,z)))
 const burst=makeImpact(scene)
 const jet = createRacer()
@@ -57,17 +61,25 @@ const focus={value:new T.Vector2()}
 const vertexShader = `
 #ifdef GRID
   attribute vec3 coarse;
+  attribute vec2 zones;
   attribute vec4 slopes;
   uniform vec2 focus;
   uniform float spacing;
 #endif
 varying vec3 world, slope;
 varying float elevation;
+  varying vec3 province;
 void main(){
   #ifdef GRID
     vec2 d=abs(position.xz-focus);
     float blend=smoothstep(20.,29.,max(d.x,d.y)/spacing);
     world=mix(position,coarse,blend);
+    #ifndef RIVER
+      vec2 arid=mod(zones,256.)/255.;
+      vec2 uplift=floor(zones/256.)/255.;
+      province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
+        mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
+    #endif
     slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
   #else
     slope=normal;
@@ -85,6 +97,7 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
     vertexShader, side:T.DoubleSide, fragmentShader:`
       varying vec3 world, slope;
       varying float elevation;
+      varying vec3 province;
       uniform sampler2D grain;
       uniform float clock;
       float noiseAt(vec2 p){return texture2D(grain,p/256.).r-.5;}
@@ -96,7 +109,7 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
         vec3 horizon=vec3(1.,.706,.54)+vec3(.17,.21,.18)*pow(glow,18.);
         #ifdef GRID
           float dist=length(world-cameraPosition);
-          float veil=.62*(1.-exp(-dist*.000108))+.46*smoothstep(10800.,18500.,dist);
+          float veil=.40*(1.-exp(-dist*.00011))+.32*smoothstep(5000.,60000.,dist)+.29*smoothstep(64000.,74500.,dist);
           vec3 skyColor=mix(horizon,vec3(.17,.37,.62),smoothstep(-.05,.52,ray.y));
           vec3 air=mix(vec3(.61,.71,.84),skyColor,smoothstep(3000.,15600.,dist));
           // Pool scattered light below the peaks. Leave the nearest shore
@@ -121,11 +134,15 @@ const sky=surface(new T.SphereGeometry(3400,48,24),`
 sky.material.depthWrite=false
 sky.renderOrder=-2
 const levels=steps.map(step=>{
-  const grid=level(step)
-  for(const mesh of [surface(grid.geo,rockShader,{GRID:1},step),surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)]){
-    mesh.frustumCulled=false
+  const grid=level(step,worldSeed)
+  const rock=surface(grid.geo,rockShader,{GRID:1},step)
+  const water=surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)
+  rock.frustumCulled=water.frustumCulled=false
+  return (x:number,z:number)=>{
+    if(!grid.update(x,z))return
+    water.visible=grid.geo.userData.wet
+    rock.visible=grid.geo.userData.dry
   }
-  return grid
 })
 const keys=new Set<string>()
 type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
@@ -269,7 +286,7 @@ function frame(now:number){
   }
   pose()
   focus.value.set(p.x,p.z)
-  for(const grid of levels)grid.update(p.x,p.z)
+  for(const update of levels)update(p.x,p.z)
   if(phase==='flying')views.update(jet,dt)
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'

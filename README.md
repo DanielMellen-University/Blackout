@@ -2,6 +2,8 @@
 
 Open the game and press Enter to explore Silver Inlet. A and D turn the jet. Release to hold your heading. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
+Each page load generates a new world beyond the familiar inlet. Retry keeps the same geography. Follow the water through the mountains, or cross the ridges to find plains, lakes, dunes and sandstone country. The ground continues generating as you fly.
+
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
 | Keys | Action |

@@ -20,9 +20,19 @@ function relief(x:number,z:number){
     +b*((1-a)*corner(i,j+1)+a*corner(i+1,j+1))
 }
 
-export function fjord(x:number,z:number){
+// One immutable seed per world. Keep the launch basin familiar, then
+// blend into seeded climate fields that continue past the inlet.
+export function climate(x:number,z:number,seed:number){
+  const a=x/12600+(seed&65535), b=z/12600+(seed>>>16)
+  const warp=.19*relief(a*1.8,b*1.8)
+  const dry=ramp(.5+1.55*relief(a+warp,b+17))
+  const high=ramp(.5+1.68*relief(b-warp,a-23))
+  return {dry,high}
+}
+
+export function fjord(x:number,z:number,seed=73){
   const axis=-304+360*sin(z/920)+154*sin(z/421)+690*sin(z/2850)
-  const shelf=abs(x-axis)-562-156*cos(z/602)-104*sin(z/233+x/301)
+  const shelf=3400*ramp((abs(z)-38500)/8500)+abs(x-axis)-562-156*cos(z/602)-104*sin(z/233+x/301)
   // Retain the inlet's existing tidal shelf.
   let shore=38
   if(shelf<400){
@@ -50,18 +60,63 @@ export function fjord(x:number,z:number){
   const gullies=relief(u/245+12,v/158)+.42*relief(x/86,z/73)
   const foothill=235+111*spur+52*gullies+10*relief(v/32,u/41)
   const summit=618+615*mass+834*ridge+154*spur
-  const heights=38+ramp(shelf/816)*foothill+ramp(shelf/2950)*max(0,summit)
+  let heights=38+ramp(shelf/816)*foothill+ramp(shelf/2950)*max(0,summit)
+  // Cross low and high relief with wet and dry climates.
+  const inland=ramp((x*x+z*z-16000000)/65000000)
+  if(inland>0){
+    const {dry,high}=climate(x,z,seed)
+    // Kilometre-scale landforms first. Keep small rock folds off the
+    // valley floors, where the player needs long, level sightlines.
+    const a=.81*x+.586*z+seed%8192, b=.81*z-.586*x+(seed>>>16)
+    const range=relief(a/8400+81,b/6800-24)
+    const basin=relief(a/4870+31,b/5420+4)
+    const spine=relief((a+285*fold)/4850,(b+195*mass)/3590+32)
+    const rolling=ramp((basin+.16)*2)
+    const alpine=2040+2470*range+2020*spine+468*mass+192*ridge+69*spur
+    const bench=.47+.46*basin+.24*spine+.04*fold
+    const mesa=192+175*range+620*ramp((bench-.28)*5)+890*ramp((bench-.68)*6)+42*ridge
+    const dunes=106+72*range+rolling*(62+86*mass+34*sin(a/396+spine*3))
+    const plain=52+49*range+rolling*(262+207*mass+55*ridge+16*spur)
+    const lowland=plain+(dunes-plain)*dry
+    const upland=alpine+(mesa-alpine)*dry
+    let land=lowland+(upland-lowland)*high
+    // One meandering contour widens into lakes in the wetter basins.
+    // Its shoulders flatten well before the channel reaches sea level.
+    const flow=abs(relief((x+382*mass+83*fold)/6400+13,(z+231*spine)/5830+seed%32768))
+    const lake=(1-dry)*ramp((-basin-.16)*3)
+    const channel=flow-.022-.27*lake
+    const valley=ramp((channel+.018)/(.15+.29*high))
+    land=land*valley-36*(1-ramp((channel+.025)/.055))
+    const bank=ramp(shelf/2950)
+    const local=38+(land-38)*bank
+    heights+=inland*(local-heights)
+  }
   return shelf>=400 ? heights : shore+(heights-shore)*ramp((shelf-155)/245)
 }
 
-// Contact on the same diagonal and 10 m lattice as the finest mesh.
-export function ground(x:number,z:number){
-  const i=floor(x/10)*10,j=floor(z/10)*10,u=(x-i)/10,v=(z-j)/10
-  return (1-max(u,v))*fjord(i,j)+min(u,v)*fjord(i+10,j+10)
-    +(u>v?(u-v)*fjord(i+10,j):(v-u)*fjord(i,j+10))
+// Reuse lattice corners across the hull probes and successive 2 m
+// substeps. Exact world keys prevent aliasing when crossing the origin.
+export function createGround(seed:number){
+  const cacheX=new Float64Array(256).fill(NaN),cacheZ=new Float64Array(256),cacheY=new Float64Array(256)
+  function contactHeight(x:number,z:number){
+    const k=(x/10&15)+16*(z/10&15)
+    if(cacheX[k]!==x||cacheZ[k]!==z){
+      cacheX[k]=x
+      cacheZ[k]=z
+      cacheY[k]=fjord(x,z,seed)
+    }
+    return cacheY[k]!
+  }
+
+  // Contact on the same diagonal and 10 m lattice as the finest mesh.
+  return function ground(x:number,z:number){
+    const i=floor(x/10)*10,j=floor(z/10)*10,u=(x-i)/10,v=(z-j)/10
+    return (1-max(u,v))*contactHeight(i,j)+min(u,v)*contactHeight(i+10,j+10)
+      +(u>v?(u-v)*contactHeight(i+10,j):(v-u)*contactHeight(i,j+10))
+  }
 }
 
-export const steps=[10,20,40,80,160,320,640]
+export const steps=[10,20,40,80,160,320,640,1280,2560]
 const radius=32, width=radius*2+1
 // The finer square can sit one coarse cell ahead on either axis.
 function topology(dx:number,dz:number,solid=false){
@@ -75,14 +130,16 @@ function topology(dx:number,dz:number,solid=false){
 }
 const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(0,0,true)]
 
-export function level(step:number){
+export function level(step:number,seed=73){
   const geo=new T.BufferGeometry()
   // Both resolutions move together. Upload one record per vertex and
   // reconstruct the constant vertical component of each slope in the shader.
-  const vertices=new T.InterleavedBuffer(new Float32Array(width*width*10),10).setUsage(T.DynamicDrawUsage)
+  const vertices=new T.InterleavedBuffer(new Float32Array(width*width*12),12).setUsage(T.DynamicDrawUsage)
   const pos=new T.InterleavedBufferAttribute(vertices,3,0)
   const target=new T.InterleavedBufferAttribute(vertices,3,3)
   const slopes=new T.InterleavedBufferAttribute(vertices,4,6)
+  const zones=new T.InterleavedBufferAttribute(vertices,2,10)
+  geo.setAttribute('zones',zones)
   geo.setAttribute('position',pos)
   geo.setAttribute('coarse',target)
   geo.setAttribute('slopes',slopes)
@@ -90,6 +147,7 @@ export function level(step:number){
   // move only the entering strips need fresh height and slope probes.
   const size=width*width
   const xs=new Float64Array(size).fill(NaN),zs=new Float64Array(size)
+  const colors=new Uint16Array(size)
   const heights=new Float32Array(size),normals=new Float32Array(size*2)
   function slot(x:number,z:number){
     return ((z%width+width)%width)*width+(x%width+width)%width
@@ -102,23 +160,31 @@ export function level(step:number){
     if(cx===lastX&&cz===lastZ)return 0
     lastX=cx
     lastZ=cz
-    let count=0,i=0
+    let count=0,i=0,wet=false,dry=false
     for(let b=cz-radius;b<=cz+radius;b++)for(let a=cx-radius;a<=cx+radius;a++,i++){
       const k=slot(a,b),u=a*step,v=b*step
       if(xs[k]!==a||zs[k]!==b){
         count++
         xs[k]=a
         zs[k]=b
-        heights[k]=fjord(u,v)
-        normals[k*2]=fjord(u-8,v)-fjord(u+8,v)
-        normals[k*2+1]=fjord(u,v-8)-fjord(u,v+8)
+        const {dry,high}=climate(u,v,seed)
+        colors[k]=Math.round(dry*255)+256*Math.round(high*255)
+        heights[k]=fjord(u,v,seed)
+        normals[k*2]=fjord(u-8,v,seed)-fjord(u+8,v,seed)
+        normals[k*2+1]=fjord(u,v-8,seed)-fjord(u,v+8,seed)
       }
+      // Coarse targets are a subset of these same samples.
+      if(heights[k]!<=0)wet=true
+      else dry=true
       pos.setXYZ(i,u,heights[k]!,v)
       // Even rows and columns already exist in this traversal.
       const pa=a-(a&1),pb=b-(b&1),m=slot(pa,pb)
+      zones.setXY(i,colors[k]!,colors[m]!)
       target.setXYZ(i,pa*step,heights[m]!,pb*step)
       slopes.setXYZW(i,normals[k*2]!,normals[k*2+1]!,normals[m*2]!,normals[m*2+1]!)
     }
+    geo.userData.wet=wet
+    geo.userData.dry=dry
     vertices.needsUpdate=true
     return count
   }
