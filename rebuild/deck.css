@@ -35,7 +35,8 @@ kbd{letter-spacing:.04em;font-size:12px;color:inherit;border:1px solid #a4caff55
 button{justify-content:center;font:700 .93em system-ui;padding:.92em .55em;min-height:42px}
 button:where(:not(:disabled)):hover{background-color:#233955;border-color:var(--sky)}
 button:disabled{opacity:.52;cursor:default}
-button:focus-visible{outline:3px solid #ecf8ff;outline-offset:3px}
+#manual{width:fit-content}
+button:focus-visible,#manual:focus-visible{outline:3px solid #ecf8ff;outline-offset:3px}
 .primary{width:100%;justify-content:space-between;background:var(--sun);color:var(--night);font-size:1.08em;font-weight:800;border:none;padding:.89em 1.12em}
 .primary:where(:not(:disabled)):hover{background:#ffd091}
 .primary kbd{border-color:#080f2050;background:#fff2}

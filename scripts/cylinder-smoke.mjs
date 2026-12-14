@@ -277,10 +277,30 @@ try{
   }
   await page.keyboard.press('Escape');state=await tick()
   assert(state.detail.endsWith('World 616'))
-  await page.getByRole('button',{name:'How to play'}).click()
-  await page.getByRole('button',{name:/Screen detail/}).click()
+  const beforeGuide=state
+  await page.setViewportSize({width:480,height:270})
+  await page.waitForFunction(()=>document.querySelector('canvas').width===480,null,{polling:25})
+  await page.keyboard.press('h')
+  const guideTitle=page.locator('#manual')
+  assert(await guideTitle.evaluate(title=>{
+    const guide=title.closest('dialog'),a=title.getBoundingClientRect(),b=guide.getBoundingClientRect()
+    return guide.open&&guide.scrollTop===0&&document.activeElement===title&&
+      a.height>0&&a.top>=b.top&&a.bottom<=b.top+guide.clientHeight
+  }),'Keyboard focus must start on the visible guide title, not on an offscreen Back button')
+  await page.keyboard.press('Tab')
+  assert(await page.locator('#flight-sound').evaluate(button=>document.activeElement===button))
+  await page.keyboard.press('Tab')
+  assert(await page.locator('#view-scale').evaluate(button=>document.activeElement===button))
+  await page.keyboard.press('Enter')
+  assert.deepEqual((await tick()).canvas,[393,221])
+  await page.keyboard.press('Escape')
+  state=await tick()
+  assert(await guideTitle.evaluate(title=>!title.closest('dialog').open))
+  assert(!state.live&&state.time===beforeGuide.time&&state.detail===beforeGuide.detail)
+  assert(await page.locator('#play').evaluate(button=>document.activeElement===button))
+  await page.setViewportSize({width:960,height:540})
+  await page.waitForFunction(()=>document.querySelector('canvas').width===787,null,{polling:25})
   assert.deepEqual((await tick()).canvas,[787,442])
-  await page.getByRole('button',{name:'Back'}).click()
   if(await loseGraphics()){
     await deckRecovery.getByText('Waiting for 3D graphics. Your flight is paused.',{exact:true}).waitFor()
     assert(await page.getByRole('button',{name:'Resume flight'}).isDisabled())
@@ -330,7 +350,7 @@ try{
   assert.deepEqual(errors,[])
   await page.close()
   await checkEarlyGraphicsLoss(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery and screen detail.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide and screen detail.')
 }finally{
   await browser?.close()
   await server.close()
