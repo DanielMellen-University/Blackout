@@ -5,7 +5,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, cruise, nitroMax } from './race.ts'
+import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
 import { createGround, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
@@ -150,7 +150,7 @@ type Phase='burst'|'ready'|'pause'|ReturnType<typeof start>['state']
 let p=start(), phase:Phase='ready', last=performance.now()
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
-const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after 5 seconds.'
+const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
 el('location').textContent=place
 const dial=el('dial')

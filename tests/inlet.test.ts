@@ -91,7 +91,7 @@ it('flies across several regions, turns back, and uses the surface for contact',
   jet.y=2500
   advance(jet,new Set(),36,ground)
   expect(jet.z).toBeGreaterThan(6400)
-  advance(jet,new Set(['KeyA']),Math.PI/1.9,ground)
+  advance(jet,new Set(['KeyA']),Math.PI/.95+.215,ground)
   const z=jet.z
   advance(jet,new Set(),1,ground)
   expect(jet.z).toBeLessThan(z)
@@ -109,7 +109,7 @@ it('steers through mirrored turns without forcing roll, responds to reversals an
     const reverse = new Set([direction === 1 ? 'KeyD' : 'KeyA'])
     advance(p, first, .08, flat)
     expect(p.yaw * direction).toBeGreaterThan(0)
-    expect(p.yaw * direction).toBeLessThan(1.9 * .08)
+    expect(p.yaw * direction).toBeLessThan(.95 * .08)
     advance(p, first, .58, flat)
     const heading = p.yaw
     expect(p.bank).toBe(0)
@@ -117,7 +117,7 @@ it('steers through mirrored turns without forcing roll, responds to reversals an
     expect(p.bank).toBe(0)
     expect((p.yaw-heading)*direction).toBeGreaterThan(0)
     expect(p.steer * direction).toBeLessThan(0)
-    advance(p, reverse, .24, flat)
+    advance(p, reverse, .31, flat)
     expect(p.bank).toBe(0)
     expect((p.yaw - heading) * direction).toBeLessThan(0)
     advance(p, reverse, .42, flat)
@@ -136,7 +136,7 @@ it('holds pitch, exchanges speed for height and lets momentum catch the nose', (
   for (const sign of [1,-1]) {
     const p = start()
     p.y = 1600
-    advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .48, flat)
+    advance(p, new Set([sign > 0 ? 'KeyW' : 'KeyS']), .76, flat)
     expect(p.direction.y * sign).toBeLessThan(Math.sin(p.pitch) * sign)
     advance(p, new Set(), .8, flat)
     expect(p.pitch * sign).toBeGreaterThan(.45)
@@ -148,16 +148,16 @@ it('holds pitch, exchanges speed for height and lets momentum catch the nose', (
 
 it('pulls in the rolled direction and loops through vertical at different frame rates', () => {
   const banked = start()
-  advance(banked, new Set(['KeyQ']), .48, flat)
+  advance(banked, new Set(['KeyQ']), 1.11, flat)
   advance(banked, new Set(['KeyW']), .8, flat)
   expect(banked.direction.x).toBeGreaterThan(.35)
   expect(Math.abs(banked.direction.y)).toBeLessThan(.1)
   for (const fps of [30,60,120]) {
     const p = start()
     const pull = new Set(['KeyW'])
-    for (let i=0;i<Math.round(3.46*fps);i++) {
+    for (let i=0;i<Math.round(7.12*fps);i++) {
       advance(p, pull, 1/fps, flat)
-      if (i===Math.round(1.74*fps)) expect(p.direction.z).toBeLessThan(-.97)
+      if (i===Math.round(3.70*fps)) expect(p.direction.z).toBeLessThan(-.97)
     }
     advance(p, new Set(), 1, flat)
     expect(p.state).toBe('flying')
@@ -204,16 +204,16 @@ it('catches narrow ridges under a wing between frames at nitro speed',()=>{
   expect(p.burning).toBe(false)
 })
 
-it('holds a shallow turn for five seconds then eases level on the new heading',()=>{
+it('holds a shallow turn for three seconds then eases level on the new heading',()=>{
   for (const key of ['KeyA','KeyD']) {
     const p=start()
     p.y=2000
-    advance(p,new Set(["KeyE"]),.1,flat)
+    advance(p,new Set(["KeyE"]),.38,flat)
     advance(p,new Set(),1,flat)
     advance(p,new Set([key]),.11,flat)
     const bank=p.bank
     expect(Math.abs(bank)).toBeGreaterThan(.25)
-    advance(p,new Set(),5,flat)
+    advance(p,new Set(),3,flat)
     expect(p.bank).toBeCloseTo(bank,6)
     const heading=p.yaw, pitch=p.pitch
     advance(p,new Set(),.5,flat)
@@ -229,19 +229,19 @@ it('holds a shallow turn for five seconds then eases level on the new heading',(
 it('restarts the leveling delay on both steering and manual roll',()=>{
   const p=start()
   p.y=4000
-  advance(p,new Set(['KeyE']),.1,flat)
+  advance(p,new Set(['KeyE']),.38,flat)
   advance(p,new Set(),1,flat)
   advance(p,new Set(['KeyD']),.09,flat)
-  advance(p,new Set(),4.9,flat)
+  advance(p,new Set(),2.9,flat)
   advance(p,new Set(['KeyA']),.04,flat)
   const bank=p.bank
-  advance(p,new Set(),4.9,flat)
+  advance(p,new Set(),2.9,flat)
   expect(p.bank).toBeCloseTo(bank,6)
   advance(p,new Set(['KeyQ']),.04,flat)
   advance(p,new Set(),1,flat)
   const manual=p.bank
   expect(Math.abs(manual)).toBeGreaterThan(.03)
-  advance(p,new Set(),3.95,flat)
+  advance(p,new Set(),1.95,flat)
   expect(p.bank).toBeCloseTo(manual,6)
   advance(p,new Set(),3,flat)
   expect(Math.abs(p.bank)).toBeLessThan(.01)
@@ -258,7 +258,7 @@ it('steers toward the selected wing upright, sideways, inverted and nose-up',()=
         p.direction.applyQuaternion(p.attitude)
         const wing=new Vector3(sign,0,0).applyQuaternion(p.attitude)
         const up=new Vector3(0,1,0).applyQuaternion(p.attitude)
-        advance(p,new Set([sign>0?'KeyA':'KeyD']),.3,flat)
+        advance(p,new Set([sign>0?'KeyA':'KeyD']),.72,flat)
         expect(p.direction.dot(wing)).toBeGreaterThan(.3)
         expect(new Vector3(0,1,0).applyQuaternion(p.attitude).dot(up)).toBeCloseTo(1,8)
       }
@@ -271,12 +271,12 @@ it('leans into a turn relative to the pilot without redirecting the nose',()=>{
     const p=start()
     p.y=12000
     p.attitude.setFromAxisAngle(new Vector3(0,0,1),roll)
-    advance(p,new Set([sign>0?'KeyA':'KeyD']),.65,flat)
+    advance(p,new Set([sign>0?'KeyA':'KeyD']),.9,flat)
     const local=p.attitude.clone().invert().multiply(p.hullPose)
     const tip=new Vector3(sign,0,0).applyQuaternion(local)
     expect(tip.y).toBeLessThan(-.68)
     expect(tip.y).toBeGreaterThan(-.71)
-    if(roll===0)expect(p.yaw).toBeCloseTo(sign*1.12325291,6)
+    if(roll===0)expect(Math.abs(p.yaw-sign*.95*(.9-.25))).toBeLessThan(.002)
     expect(tip.z).toBeCloseTo(0,8)
     advance(p,new Set([sign>0?'KeyD':'KeyA']),.08,flat)
     expect(p.lean*sign).toBeLessThan(0)
@@ -286,21 +286,21 @@ it('leans into a turn relative to the pilot without redirecting the nose',()=>{
   }
 })
 
-it('eases shallow Q/E rolls only after five seconds and leaves steep rolls alone',()=>{
-  for(const key of ['KeyQ','KeyE']) for(const hold of [.1,.45]){
+it('eases shallow Q/E rolls only after three seconds and leaves steep rolls alone',()=>{
+  for(const key of ['KeyQ','KeyE']) for(const hold of [.35,1]){
     const p=start()
     advance(p,new Set([key]),hold,flat)
     advance(p,new Set(),1,flat)
     const bank=p.bank
-    advance(p,new Set(),4,flat)
+    advance(p,new Set(),2,flat)
     expect(p.bank).toBeCloseTo(bank,6)
     advance(p,new Set(),3,flat)
-    if(hold===.1) expect(Math.abs(p.bank)).toBeLessThan(.01)
+    if(hold===.35) expect(Math.abs(p.bank)).toBeLessThan(.01)
     else expect(p.bank).toBeCloseTo(bank,6)
   }
 })
 
-it('eases steering lean over 2.5 seconds and levels after five without extra yaw',()=>{
+it('eases steering lean over 2.5 seconds and levels after three without extra yaw',()=>{
   for(const key of ['KeyA','KeyD']){
     const p=start()
     advance(p,new Set([key]),.65,flat)
@@ -313,7 +313,7 @@ it('eases steering lean over 2.5 seconds and levels after five without extra yaw
     expect(p.lean/lean).toBeCloseTo(.6,4)
     coast(1.25)
     expect(p.lean/lean).toBeCloseTo(.2,4)
-    coast(2.5)
+    coast(.5)
     expect(p.lean/lean).toBeCloseTo(.2,4)
     coast(1.25)
     expect(p.lean/lean).toBeCloseTo(.1,4)
@@ -325,8 +325,8 @@ it('eases steering lean over 2.5 seconds and levels after five without extra yaw
 
 it('recovers a moderate manual bank and gives fresh roll input priority',()=>{
   const p=start()
-  advance(p,new Set(['KeyQ']),.25,flat)
-  advance(p,new Set(),5,flat)
+  advance(p,new Set(['KeyQ']),.64,flat)
+  advance(p,new Set(),3,flat)
   expect(Math.abs(p.bank)).toBeGreaterThan(.65)
   advance(p,new Set(),3.5,flat)
   expect(Math.abs(p.bank)).toBeLessThan(.01)
@@ -336,4 +336,23 @@ it('recovers a moderate manual bank and gives fresh roll input priority',()=>{
   expect(p.lean/lean).toBeGreaterThan(.97)
   advance(p,new Set(),3,flat)
   expect(Math.abs(p.lean)).toBeLessThan(.003)
+})
+
+it('ramps each stick axis over half a second at different frame rates',()=>{
+  for(const fps of [30,60,120])for(const key of ['KeyA','KeyD','KeyW','KeyS','KeyQ','KeyE']){
+    const p=start()
+    p.y=4000
+    const sign=['KeyA','KeyW','KeyE'].includes(key)?1:-1
+    const keys=new Set([key])
+    for(let frame=1;frame<=fps;frame++){
+      advance(p,keys,1/fps,flat)
+      const input=p.steer+p.pitchRate/.91+p.rollRate/1.75
+      expect(input).toBeCloseTo(sign*Math.min(1,2*frame/fps),6)
+    }
+    const angle=p.bank+p.pitch+p.yaw
+    const rate=key==='KeyA'||key==='KeyD'?.95:key==='KeyW'||key==='KeyS'?.91:1.75
+    expect(angle).toBeCloseTo(sign*rate*.75,2)
+    advance(p,new Set(),.08,flat)
+    expect(Math.abs(p.steer)+Math.abs(p.pitchRate)+Math.abs(p.rollRate)).toBe(0)
+  }
 })

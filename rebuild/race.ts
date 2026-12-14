@@ -4,7 +4,22 @@ import { Quaternion, Vector3 } from 'three'
 const { max, min, hypot, exp } = Math
 export const cruise = 1000, nitroMax = 3000
 const acceleration = 150
-const settleSeconds = 2.5, assistDelay = 5
+const settleSeconds = 2.5
+export const assistDelay = 3
+const turnSpeed = .95, pitchSpeed = .91, rollSpeed = 1.75
+
+// Slide the stick out over half a second. Return through neutral
+// quickly on release or reversal so small corrections stay small.
+function stick(value:number, key:number, dt:number) {
+  if (!key || key*value < 0) {
+    const remaining = Math.abs(value)*.07
+    if (dt < remaining) return value - Math.sign(value)*dt/.07
+    dt -= remaining
+    value = 0
+  }
+  return key*min(1, Math.abs(value)+dt/.5)
+}
+
 function ease(t:number) {
   t=min(1,max(0,t))
   return t*t*(3-2*t)
@@ -39,12 +54,11 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
       }
     }
   }
-  p.rollRate += (roll * 3.5 - p.rollRate) * (1 - exp(-(roll ? 12 : 23) * dt))
+  p.rollRate = stick(p.rollRate / rollSpeed, roll, dt) * rollSpeed
   p.bank += p.rollRate * dt
-  p.pitchRate += (pull * 1.82 - p.pitchRate) * (1 - exp(-(pull ? 20 : 26) * dt))
-  const response = !turn ? 25 : turn * p.steer < 0 ? 13 : 17
-  p.steer += (turn - p.steer) * (1 - exp(-response * dt))
-  const turnRate = p.steer * 1.9 * min(1.25,Math.sqrt(p.speed / cruise))
+  p.pitchRate = stick(p.pitchRate / pitchSpeed, pull, dt) * pitchSpeed
+  p.steer = stick(p.steer, turn, dt)
+  const turnRate = p.steer * turnSpeed * min(1.25,Math.sqrt(p.speed / cruise))
   // Yaw around the jet’s own up axis. Only roll inputs and leveling tilt the wings.
   p.attitude.multiply(rotation.setFromAxisAngle(up, turnRate * dt))
     .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank))
