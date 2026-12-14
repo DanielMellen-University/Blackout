@@ -93,7 +93,7 @@ it('preserves every render attribute while overlapping rows move, wrap and rever
     for(const [i,g] of pairs(moving).entries()){
       const other=expected[i]!
       expect(g.offset.toArray()).toEqual(other.offset.toArray())
-      for(const attribute of ['bed','grade','coarseBed']){
+      for(const attribute of ['bed','grade','coarseBed','parentGrade']){
         const values=g.geometry.getAttribute(attribute)?.array,reference=other.geometry.getAttribute(attribute)?.array
         expect(values?.length).toBe(reference?.length)
         if(values&&reference)expect(values.every((value,k)=>Object.is(value,reference[k]))).toBe(true)

@@ -2,6 +2,7 @@ import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Uint16BufferA
 import { cylinderColumns, cylinderRadius, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
 import type { CylinderStream } from './cylinderStream'
 import type { CylinderTerrain } from './cylinderTerrain'
+import { createCylinderGrades } from './cylinderGrades'
 
 export const cylinderBandRadius=24
 export const cylinderBlendStart=14.5,cylinderBlendEnd=21.8
@@ -277,11 +278,13 @@ export function createCylinderClipmap(){
     if(prepare>=0&&prepare<first)sampleCount+=rings[prepare]!.update(field,u,z,reset,stream)
     for(let i=first;i<rings.length;i++)sampleCount+=rings[i]!.update(field,u,z,reset,stream,i===first)
     sampleCount+=wall.update(field,u,z,reset)
+    grades.refresh()
     ms=performance.now()-begin
   }
+  const grades=createCylinderGrades(rings,wall)
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
   // Lattice, bed, grade and one sliding sample cache per vertex.
-  const bytes=vertices*44+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
+  const bytes=vertices*44+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)+grades.bytes
   return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,dropped,
     farTriangles:(wall.geometry.drawRange.count+(wall.waterGeometry?.drawRange.count??0))/3,
     indices:wall.indexBytes+rings.reduce((n,r)=>n+r.indexBytes,0)}),

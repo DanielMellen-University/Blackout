@@ -2,6 +2,7 @@ import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { cylinderMaterials, climatePalette, terrainGrain } from './cylinderMaterials'
 import { createCylinderSun } from './cylinderSun'
+import { cylinderGradePitch } from './cylinderGrades'
 import { hash } from './terrainNoise'
 import { cylinderAxialFirstFade, cylinderAxialLastFade } from './cylinderAxial'
 import { cylinderReliefCeiling } from './cylinderTerrain'
@@ -238,6 +239,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         attribute vec3 bed;
         #ifndef WALL
           attribute vec4 coarseBed;
+          attribute vec2 parentGrade;
           uniform sampler2D ridgeMap;
           uniform vec2 ridgeOffset;
           uniform float ridgeScale;
@@ -279,6 +281,10 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             float rim=step(${(cylinderBandRadius-.1).toFixed(1)},max(abs(position.x),abs(position.z)));
             float morph=max(rim,smoothstep(${cylinderBlendStart.toFixed(1)},${cylinderBlendEnd.toFixed(1)},width));
             vec4 parent=vec4(R-coarseBed.x,coarseBed.y,R-coarseBed.z,coarseBed.w);
+            if(spacing>=${(cylinderGradePitch-1).toFixed(1)}){
+              vec2 slope=parentGrade/max(vec2(1./127.),1.-abs(parentGrade));
+              gradeAt=mix(gradeAt,slope,morph);
+            }
             vec4 model=mix(vec4(R-elevation,0.,R-waterLevel,0.),parent,morph);
             elevation=mix(elevation,R-length(parent.xy),morph);
             waterLevel=mix(waterLevel,R-length(parent.zw),morph);

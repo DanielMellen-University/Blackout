@@ -104,7 +104,7 @@ it('produces identical clipmap buffers whether worker tiles arrive or the main t
     cached.move(field,u,v,false,stream)
     for(let i=0;i<cached.rings.length;i++){
       const a=cached.rings[i]!.geometry,b=direct.rings[i]!.geometry
-      for(const name of ['index','bed','grade','coarseBed']){
+      for(const name of ['index','bed','grade','coarseBed','parentGrade']){
         const left=name==='index'?a.getIndex():a.getAttribute(name)
         const right=name==='index'?b.getIndex():b.getAttribute(name)
         const label=name+' at '+u+','+v+' ring '+i
