@@ -381,7 +381,18 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float layers=.5+.5*sin(elevation*.027+9.*coarse+5.*veins);
           stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
           stone*=1.+veins*.38+.12*mottle;
-          float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
+          #ifdef WALL
+            float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
+          #else
+            // A face grows exposed along folds and ledges, not along a hard
+            // matching contour on each hill. Green ramps remain climbable.
+            float scarp=smoothstep(.09,.48,slope+.12*mottle+.18*veins+.04*coarse);
+            float strata=layers*(.42+.58*smoothstep(.11,.52,slope));
+            vec3 rockCool=vec3(.055,.070,.087),rockWarm=vec3(.131,.079,.042);
+            stone+=(mix(rockCool,rockWarm,warm))*strata;
+            stone*=1.-.15*smoothstep(.04,.38,-veins-.14*mottle);
+            float cliffs=scarp;
+          #endif
           vec3 color=mix(soil,stone,cliffs);
           #ifdef WALL
             float sand=.41*(1.-smoothstep(8.,137.,elevation-waterLevel+64.*coarse))*(1.-smoothstep(10.,85.,waterLevel));
@@ -405,7 +416,14 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float light=.69+.24*smoothstep(-.17,.17,shines)+.14*smoothstep(.48,.71,shines);
           color=color*light+vec3(.03,.052,.089)*(1.-smoothstep(-.16,.55,shines));
           #ifndef WALL
-            color*=1.+grit*.15+mottle*.19;
+            // The fine grain already follows the surface. Scale its
+            // contrast by material and favor warm light over blue wash.
+            float exposed=cliffs*(1.-snow);
+            vec3 sunTint=vec3(.048,.028,.008),shadowTint=vec3(.009,.020,.052);
+            color=color*(1.-.13*(1.-smoothstep(-.15,.35,shines))*exposed)
+              +sunTint*smoothstep(.29,.76,shines)*exposed
+              +shadowTint*(1.-smoothstep(-.18,.16,shines))*exposed;
+            color*=1.+grit*mix(.09,.24,exposed)+mottle*.23;
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
