@@ -203,8 +203,8 @@ void main(){
       if(pattern==1){
         // Taper the stripe to a point ahead of the canopy and aft of the deck.
         float width=.78-.17*smoothstep(.1,1.6,z)-.61*smoothstep(3.55,6.3,z)-.49*smoothstep(2.7,4.65,-z);
-        // Fold all three color bands around the aft point together.
-        float across=max(x,-z-4.22+.54*x);
+        // Close all three bands before the V-shaped deck seam.
+        float across=max(x,width-z-4.19+1.08*x);
         float edge=across-width;
         if(edge<0.){
           paint=carbon;
