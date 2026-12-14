@@ -1,4 +1,3 @@
-import { createFlightWorld } from './flightWorld'
 import { customize } from './customize'
 import { makeImpact } from './impact'
 import { flightSound } from './flightSound'
@@ -8,7 +7,6 @@ import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
 import { cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
-import { inletAtmosphere, rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
@@ -63,14 +61,21 @@ views.camera.far=isCylinder ? 128000 : v2 ? 260000 : 85000
 views.camera.updateProjectionMatrix()
 const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
-const archipelago=v2 ? await worldChunk(import('./archipelagoArt')) : null
+// Keep the old terrain meshes and shaders available, but don't send
+// them to players who launch the Cylinder.
+const fallback=isCylinder?null:await worldChunk(Promise.all([
+  import('./flightWorld'),
+  v2?import('./archipelagoArt'):null,
+  v2?null:import('./surfaces')
+] as const))
+const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
 const cylinder=isCylinder?(await worldChunk(import('./cylinderWorld'))).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
-const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
+const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
-})
+})??null
 const world=cylinder?.world??oldWorld!
 const daylight=archipelago?.daylight(world.seed)
 const {terrain}=world
@@ -107,20 +112,23 @@ function resize(force=false){
 resize()
 window.addEventListener('resize',()=>resize())
 
-// World-space sky, rock strata and ripples share a sun direction.
-// One repeatable, mipmapped grain field for both stone and water.
-const grain=new Uint8Array(256*256)
-let seed=73
-for(let i=0;i<grain.length;i++){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0
-  grain[i]=seed>>>24
+// Only the flat worlds use this shared stone/water grain field.
+function createFallbackTexture(){
+  const grain=new Uint8Array(256*256)
+  let seed=73
+  for(let i=0;i<grain.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    grain[i]=seed>>>24
+  }
+  const map=new T.DataTexture(grain,256,256,T.RedFormat)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
 }
-const texture=new T.DataTexture(grain,256,256,T.RedFormat)
-texture.wrapS=texture.wrapT=T.RepeatWrapping
-texture.magFilter=T.LinearFilter
-texture.minFilter=T.LinearMipmapLinearFilter
-texture.generateMipmaps=true
-texture.needsUpdate=true
+const texture=isCylinder?null:createFallbackTexture()
 const clock={value:0}
 const focus={value:new T.Vector2()}
 const vertexShader=archipelago?.atlasVertex ?? `
@@ -168,7 +176,7 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
       uniform float clock;
       float noiseAt(vec2 p){return texture2D(grain,p/256.).r-.5;}
       ${archipelago?.paintFragment ?? ''}
-      ${archipelago?.atmosphere ?? inletAtmosphere}
+      ${archipelago?.atmosphere ?? inletArt?.inletAtmosphere ?? ''}
         ${fragmentShader}
       }`
   }))
@@ -191,8 +199,8 @@ const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1
 const levels=(oldWorld?.grids??[]).map(grid=>{
   const step=grid.step
   stats?.watch(grid.geo)
-  const rock=surface(grid.geo,archipelago?.rockShader ?? rockShader,{GRID:1},step)
-  const water=surface(grid.geo,archipelago?.waterShader ?? waterShader,{GRID:1,RIVER:1},step)
+  const rock=surface(grid.geo,archipelago?.rockShader ?? inletArt!.rockShader,{GRID:1},step)
+  const water=surface(grid.geo,archipelago?.waterShader ?? inletArt!.waterShader,{GRID:1,RIVER:1},step)
   rock.frustumCulled=water.frustumCulled=false
   return (x:number,z:number)=>{
     if(!grid.update(x,z))return
