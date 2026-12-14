@@ -342,34 +342,37 @@ it('opens an oblique pass in very dry country without lifting the low launch cor
   const point=(along:number,across:number):[number,number]=>
     [field.launchArc+along*dx+across*dz,along*dz-across*dx]
   const height=(along:number,across:number)=>field.terrain.surface(...point(along,across))
-  const floor=Math.max(height(9340,12680),height(11740,12680))
-  const ridge=Math.min(height(6940,12680),height(14140,12680))
+  const floor=Math.max(height(4800,-12200),height(7200,-12200))
+  const ridge=Math.min(height(2400,-12200),height(9600,-12200))
   expect(ridge-floor).toBeGreaterThan(2500)
-  expect(field.terrain.isWater(...point(11740,12680))).toBe(false)
+  expect(field.terrain.isWater(...point(7200,-12200))).toBe(false)
   let route=-Infinity
   for(let along=0;along<=8300;along+=170)route=Math.max(route,height(along,0))
   expect(field.launchY-route).toBeGreaterThan(180)
 
-  // The side canyon is an actual flight option, not merely a lower height sample.
-  const keys=new Set<string>()
+  // Follow the newly generated right-hand tributary from ordinary
+  // launch. This is a through-route below both shoulders, not a sample
+  // on an isolated depression in the mesh.
+  const keys=new Set(['ShiftLeft'])
   let clearance=Infinity
-  for(let i=0;i<120;i++){
-    if(i===12)keys.add('KeyW')
-    if(i===16)keys.add('KeyA')
-    if(i===26)keys.delete('KeyW')
-    if(i===34)keys.delete('KeyA')
+  for(let i=0;i<63;i++){
+    if(i===7)keys.add('KeyW')
+    if(i===12)keys.add('KeyD')
+    if(i===27)keys.delete('KeyW')
+    if(i===36)keys.delete('KeyD')
     advance(p,keys,1/16,field.terrain,cylinderFlight)
     clearance=Math.min(clearance,field.terrain.agl(p.x,p.y,p.z))
   }
   expect(p.state).toBe('flying')
   expect(clearance).toBeGreaterThan(150)
-  expect(deltaArc(p.x,field.launchArc)*dz-p.z*dx).toBeGreaterThan(12000)
+  expect(deltaArc(p.x,field.launchArc)*dz-p.z*dx).toBeLessThan(-12000)
+  expect(p.y).toBeLessThan(ridge)
 })
 
 it('gives highland lakes coves and uneven rims without moving their water plane',()=>{
-  const field=createCylinderTerrain(73),lake=field.basinAt(24282.663216570516,-91164)
+  const field=createCylinderTerrain(73),lake=field.basinAt(24340,-47741)
   if(!lake)throw Error('missing highland lake')
-  expect(lake.level).toBe(3310)
+  expect(lake.level).toBe(3240)
   const crossings:number[]=[],rims:number[]=[]
   for(let i=0;i<24;i++){
     const u=lake.across*Math.cos(i*Math.PI/12),v=lake.along*Math.sin(i*Math.PI/12)
@@ -394,7 +397,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   const {p,f}=plane(73)
   let low=Infinity,high=-Infinity
   for(let u=-2400;u<=2400;u+=1200)for(let v=-2200;v<=2200;v+=1100){
-    const x=18400+u,z=-287100+v,level=f.height(x,z)
+    const x=98400+u,z=-282100+v,level=f.height(x,z)
     expect(f.terrain.isWater(x,z)).toBe(false)
     low=Math.min(low,level)
     high=Math.max(high,level)
@@ -403,9 +406,9 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   expect(high-low).toBeLessThan(1550)
   expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(cylinderLaunchClearance,6)
 
-  p.x=18400
+  p.x=98400
   p.y=8392
-  p.z=-283600
+  p.z=-278600
   const yaw=3.14,keys=new Set<string>()
   p.attitude.setFromAxisAngle(up,yaw)
   p.hullPose.copy(p.attitude)
