@@ -29,21 +29,41 @@ export function createCylinderPaint(lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
   const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
+  const veil={value:new T.Vector2()}
+  // Never layer the wisps in front of the wall. Use the same directional
+  // backdrop for clear sky and the terminal fog at the axial draw limit.
+  const backdrop=`
+    vec3 skyColor(vec3 d){
+      float open=mix(.15,1.,smoothstep(-.48,.79,d.y));
+      const vec3 warmDirection=normalize(vec3(-.65,.25,.69));
+      float amber=pow(max(0.,dot(d,warmDirection)),9.);
+      vec3 base=mix(haze,zenith,open)+vec3(.15,.069,.018)*amber;
+      #ifndef CLEAR_SKY
+        float ribbon=smoothstep(.03,.22,d.y)*(1.-smoothstep(.55,.89,d.y));
+        vec2 stretch=vec2(.42*d.x+.18*d.z,1.51*d.y+.21*d.z+.14*d.x);
+        float brume=texture2D(grain,stretch+veil+clock*vec2(.0013,.0004)).r;
+        float wisp=.52*ribbon*smoothstep(.525,.69,brume);
+        return mix(base,mix(vec3(.76,.82,.90),vec3(.99,.89,.76),amber*.5),wisp);
+      #else
+        return base;
+      #endif
+    }
+  `
+  const skyDefinitions=lowDetail?{CLEAR_SKY:1}:{}
   const sky=new T.Mesh(new T.SphereGeometry(105000,24,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze},
+    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze,clock,grain,veil},defines:skyDefinitions,
     vertexShader:`
       varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
     `,
     fragmentShader:`
       uniform vec3 zenith,haze;
+      uniform float clock;
+      uniform sampler2D grain;
+      uniform vec2 veil;
       varying vec3 ray;
-      void main(){
-        vec3 d=normalize(ray);
-        float sky=mix(.15,1.,smoothstep(-.48,.79,d.y));
-        float amber=pow(max(0.,dot(d,normalize(vec3(-.65,.25,.69)))),9.);
-        gl_FragColor=vec4(mix(haze,zenith,sky)+vec3(.15,.069,.018)*amber,1.);
-      }
+      ${backdrop}
+      void main(){gl_FragColor=vec4(skyColor(normalize(ray)),1.);}
     `
   }))
   sky.renderOrder=-20
@@ -54,6 +74,8 @@ export function createCylinderPaint(lowDetail=false){
     uniform sampler2D grain;
     uniform vec3 daylight;
     uniform float clock;
+    uniform vec2 veil;
+    ${backdrop}
     varying vec3 world;
     varying vec2 mark,gradeAt;
     varying float elevation,aridity,waterLevel;
@@ -82,18 +104,18 @@ export function createCylinderPaint(lowDetail=false){
       float d=length(ray);
       float aerial=1.-exp(-d*0.000017);
       float mist=smoothstep(3800.,34500.,d)*(1.-smoothstep(590.,5100.,elevation))*.17;
-      float high=smoothstep(-.04,.74,normalize(ray).y);
+      vec3 direction=ray/max(.001,d);
+      float high=smoothstep(-.04,.74,direction.y);
       vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*high);
       rgb=mix(rgb,tint,min(.89,aerial*.80+mist));
       float outer=smoothstep(124000.,204000.,abs(world.z));
-      vec3 sky=mix(haze,zenith,mix(.15,1.,smoothstep(-.48,.79,normalize(ray).y)));
-      return mix(rgb,sky,outer);
+      return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
     }
   `
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
-      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze},
-      defines:{...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
+      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil},
+      defines:{...skyDefinitions,...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
         attribute vec3 bed;
@@ -269,6 +291,7 @@ export function createCylinderPaint(lowDetail=false){
     daylight.value.set(-.48+.28*x,.62,.57+.29*z).normalize()
     zenith.value.setRGB(.28+z*.045,.51+z*.035,.81+x*.04)
     haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
+    veil.value.set(.43+x*.53,.37-z*.49)
   }
   return {surface,sky,seed,clock,origin,dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose()}}
 }
