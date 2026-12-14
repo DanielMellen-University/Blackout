@@ -1,6 +1,6 @@
 import { circumference, cylinderColumns, cylinderRadius, cylinderLaunchYaw, cylinderStartArc, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
 import { hash, ramp } from './terrainNoise'
-import { createTerrainQuery } from './terrainQuery'
+import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
 const {abs,cos,floor,max,min,sin}=Math
 export const cylinderSea=0
@@ -121,7 +121,24 @@ export function createCylinderTerrain(seed:number){
     const wc=(b*ld+(1-b)*lb)/(ld-lc)
     return cylinderRadius-((1-b)*rb+(b-wc)*rd)*cr-rc*wc*cl
   }
-  const terrain=createTerrainQuery(height, height, ()=>cylinderSea)
+  function clearsHull(u:number,y:number,z:number,reach:number){
+    if(y-reach<=cylinderSea)return false
+    const r=cylinderRadius-y
+    if(r<=reach)return false
+    // A hull sphere moves at most 'reach' from the aircraft. Project
+    // that box conservatively into wall coordinates at its inner edge.
+    const span=cylinderRadius*Math.atan2(reach,r-reach)
+    const x0=floor((u-span)/cylinderStep),x1=Math.ceil((u+span)/cylinderStep)
+    const z0=floor((z-reach)/cylinderStep),z1=Math.ceil((z+reach)/cylinderStep)
+    // A triangle's chord can lie very slightly inward of all three
+    // vertices. The 10 mm margin exceeds the chord sag at this spacing.
+    const ceiling=y-reach-.01
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      if(vertex(i,j)>=ceiling)return false
+    }
+    return true
+  }
+  const terrain:TerrainQuery={...createTerrainQuery(height,height,()=>cylinderSea),clearsHull}
   function aridity(arc:number,z:number){
     const dry=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
     const influence=(1-ramp(14000,39000,abs(deltaArc(arc,cylinderStartArc))))*(1-ramp(14000,39000,abs(z)))

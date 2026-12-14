@@ -159,3 +159,66 @@ it('provides two-sided coastal approaches and distinct wet and warm lowlands',()
   expect(b.terrain.isWater(b.launchArc-x,-z)).toBe(false)
   expect(b.aridity(b.launchArc,0)-a.aridity(a.launchArc,0)).toBeGreaterThan(.20)
 })
+
+it('clears only hulls proved above both rendered ground and water',()=>{
+  for(const seed of [73,987654,43819]){
+    const {f}=plane(seed)
+    const t=f.terrain
+    const r=7.6
+    let safelyAbove=0
+    for(let i=-18;i<=18;i++)for(let j=-21;j<=21;j++){
+      const u=f.launchArc+1723.8*i,z=3115.4*j
+      const h=t.surface(u,z)
+      for(const y of [h-.03,h+r,h+9,h+83,h+660,51000]){
+        const clear=t.clearsHull!(u,y,z,r)
+        if(y<=h+r&&clear)throw Error("Ignored contact under the jet")
+        if(!clear)continue
+        safelyAbove++
+        const span=cylinderRadius*Math.atan2(r,cylinderRadius-y-r)
+        for(const x of [-span,-span*.37,0,span*.39,span]){
+          for(const dz of [-r,-r*.44,0,r*.17,r]){
+            if(t.surface(u+x,z+dz)>=y-r)throw Error("Clearance bound failed for "+[seed,u,y,z,x,dz])
+          }
+        }
+      }
+    }
+    expect(safelyAbove).toBeGreaterThan(3000)
+  }
+})
+
+it('keeps exact speed, attitude, and impact results when the fast clearance path is disabled',()=>{
+  const probe=(water:boolean)=>{
+    const {p,f}=plane(73)
+    if(water){
+      p.x=f.launchArc-1370*Math.cos(cylinderLaunchYaw)
+      p.z=1370*Math.sin(cylinderLaunchYaw)
+    }
+    p.y=f.terrain.surface(p.x,p.z)+30
+    p.speed=3000
+    p.attitude.setFromAxisAngle(new Vector3(1,0,0),.41)
+    p.direction.copy(forward).applyQuaternion(p.attitude)
+    p.hullPose.copy(p.attitude)
+    return {p,f}
+  }
+  for(const expectedWater of [true,false]){
+    const fast=probe(expectedWater),slow=probe(expectedWater)
+    const direct=createTerrainQuery(slow.f.height)
+    const keys=new Set(['ShiftLeft'])
+    for(let i=0;i<15&&fast.p.state==='flying';i++){
+      advance(fast.p,keys,.002,fast.f.terrain,cylinderFlight)
+      advance(slow.p,keys,.002,direct,cylinderFlight)
+      expect(fast.p).toEqual(slow.p)
+    }
+    expect(fast.p.impact?.water).toBe(expectedWater)
+  }
+  for(const seed of seeds){
+    const fast=plane(seed),slow=plane(seed)
+    const direct=createTerrainQuery(slow.f.height)
+    for(let i=0;i<62;i++){
+      const keys=new Set(i>42?['KeyW','ShiftLeft']:['ShiftLeft'])
+      advance(fast.p,keys,.075,fast.f.terrain,cylinderFlight)
+      advance(slow.p,keys,.075,direct,cylinderFlight)
+      expect(fast.p).toEqual(slow.p)
+    }
+  }
+})

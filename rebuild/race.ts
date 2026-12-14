@@ -112,6 +112,8 @@ const hull = [
     [side*3.85,-.4,-5.85,.15], [side*2.67,2.35,-5.3,.15]
   ])
 ].map(([x,y,z,r])=>({offset:new Vector3(x,y,z), radius:r!}))
+// Bound every rotated sphere, including its radius, for a broad phase.
+const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 // One allocation-free batch per sweep step, checked in the original hull order.
 export interface FlightSpace {
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
@@ -123,6 +125,7 @@ const xz = new Float64Array(2*hull.length)
 const bottoms = new Float64Array(hull.length)
 const surfaces = new Float64Array(hull.length)
 function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:FlightSpace){
+  if(terrain.clearsHull?.(p.x,p.y,p.z,hullReach))return
   for (let i=0; i<hull.length; i++) {
     const {offset,radius}=hull[i]!
     sample.copy(offset).applyQuaternion(p.hullPose)

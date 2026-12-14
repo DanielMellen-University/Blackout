@@ -42,6 +42,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed()){
     surface:(u:number,v:number)=>field.terrain.surface(u,v),
     agl:(u:number,h:number,v:number)=>field.terrain.agl(u,h,v),
     isWater:(u:number,v:number)=>field.terrain.isWater(u,v),
+    clearsHull:(u:number,h:number,v:number,r:number)=>field.terrain.clearsHull!(u,h,v,r),
     sampleMany:(pairs:Float64Array,results:Float64Array)=>field.terrain.sampleMany(pairs,results)
   }
   function restart(next=randomSeed()){

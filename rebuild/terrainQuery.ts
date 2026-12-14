@@ -9,6 +9,8 @@ export interface TerrainQuery {
   /** Signed vertical clearance at this exact horizontal position. */
   agl(x:number, y:number, z:number): number
   isWater(x:number, z:number): boolean
+  /** True only if an entire hull can be proven above all local surfaces. */
+  clearsHull?(x:number,y:number,z:number,reach:number):boolean
   /** Interleaved x,z pairs in; one surface height per pair out. */
   sampleMany(xz:Float64Array, out:Float64Array): void
 }
