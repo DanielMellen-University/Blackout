@@ -42,10 +42,6 @@ button:focus-visible,#manual:focus-visible{outline:3px solid #ecf8ff;outline-off
 .primary kbd{border-color:#080f2050;background:#fff2}
 .actions{margin-top:.75em;gap:.45em}
 .actions button{flex:1 1 auto;white-space:nowrap}
-#world-link{display:flex;align-items:center;flex-wrap:wrap;gap:.5em .7em;margin-top:.65em}
-#copy-world-link{padding-inline:.85em}
-#world-link-status{color:#c6dbf0}
-#world-link-value{width:100%;min-width:0;padding:.7em .8em;border:1px solid var(--line);border-radius:8px;background:#0e1c32ee;color:inherit;font:inherit}
 h2{font-size:2.35em;line-height:1.03;margin:.28em 0;letter-spacing:-.045em;font-weight:900}
 p{color:#d8e6f8;font-size:.96em;font-weight:500;line-height:1.55;margin:1em 0 1.3em}
 #detail{text-shadow:0 1px 4px #000}

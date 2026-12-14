@@ -112,11 +112,12 @@ try{
   browser=await chromium.launch({...await browserOptions(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,reducedMotion:'no-preference'})
   const errors=[],legacy=[]
+  const copyWorldButton=page.getByRole('button',{name:'Copy world link',exact:true,includeHidden:true})
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('request',request=>{if(/\/assets\/(?:inlet|flightWorld|surfaces|archipelagoArt)-[^/]+\.js/.test(request.url()))legacy.push(request.url())})
   await page.addInitScript(()=>{
-    const smoke=window.cylinderSmoke={clipboard:[],seedDraws:0,audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileSeeds:[],tileReplies:[]}
+    const smoke=window.cylinderSmoke={seedDraws:0,audioContexts:0,canvasWrites:0,hangarPointer:null,holdTiles:false,tileJobs:0,tileSeeds:[],tileReplies:[]}
     const receive=typeof Worker==='function'?Object.getOwnPropertyDescriptor(Worker.prototype,'onmessage'):null
     if(receive?.set){
       const send=Worker.prototype.postMessage
@@ -148,8 +149,6 @@ try{
         constructor(...args){super(...args);smoke.audioContexts++}
       }
     }
-    // Don't read or write the user's clipboard when they run this check.
-    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{smoke.clipboard.push(text)}}})
     addEventListener('pointerdown',e=>{
       if(e.button===0&&e.target instanceof HTMLElement&&e.target.id==='turntable')smoke.hangarPointer=e.pointerId
     },true)
@@ -304,9 +303,7 @@ try{
     for(const deliver of smoke.tileReplies.splice(0))deliver()
   })
   assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),jobsAtPause,'Paused flight kept sending terrain jobs')
-  await page.getByRole('button',{name:'Copy world link'}).click()
-  const current=new URL(server.resolvedUrls.local[0]);current.searchParams.set('seed','73')
-  assert.equal(await page.evaluate(()=>window.cylinderSmoke.clipboard.at(-1)),current.href)
+  assert.equal(await copyWorldButton.count(),0,'Pause must not offer a copy-world action')
   assert.equal((await tick(1000)).time,pause.time)
   if(jobsAtPause)await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.keyboard.press('Escape');state=await tick(16);assert(state.live)
@@ -399,6 +396,7 @@ try{
     for(let i=0;i<42&&await page.locator('#panel').isHidden();i++)state=await tick(62.5)
     assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail.endsWith('World 616'),
       'Graphics recovery replaced the impact report or changed the world')
+    assert.equal(await copyWorldButton.count(),0,'Impact must not offer a copy-world action')
     for(const [width,height,bufferWidth] of [[390,844,319],[1060,360,869],[960,540,787]]){
       await page.setViewportSize({width,height})
       await page.waitForFunction(expected=>document.querySelector('canvas').width===expected,bufferWidth,{polling:25,timeout:15000})
@@ -445,7 +443,7 @@ try{
   await page.close()
   await checkEarlyGraphicsLoss(browser)
   await checkSavedHangarFocus(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed URL, no copy-world action, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
 }finally{
   await browser?.close()
   await server.close()

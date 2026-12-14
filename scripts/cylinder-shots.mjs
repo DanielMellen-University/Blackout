@@ -189,6 +189,7 @@ try{
         if(step===6)await capture(kind+' impact / animation')
       }
       assert.equal(state.title,kind+' impact')
+      assert.equal(await page.getByRole('button',{name:'Copy world link',exact:true,includeHidden:true}).count(),0)
       await capture(kind+' impact / menu')
       await page.locator('#play').click()
       state=await tick(0)
