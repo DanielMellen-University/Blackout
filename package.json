@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "terrain:shots": "node scripts/cap.mjs",
+    "cylinder:shots": "node scripts/cylinder-shots.mjs",
     "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
