@@ -1,4 +1,5 @@
 import type { Scene } from 'three'
+import type { createTerrainAtlas } from './terrainAtlas'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { createGround, inletField, level, steps } from './inlet'
 import { landmarks } from './landmarks'
@@ -10,6 +11,7 @@ interface WorldOptions {
   landmarks?:boolean
   field?:typeof inletField
   faceted?:boolean
+  createGrid?:ReturnType<typeof createTerrainAtlas>['createGrid']
 }
 
 export function createFlightWorld(scene:Scene, seed=randomSeed(), options:WorldOptions={}){
@@ -19,7 +21,7 @@ export function createFlightWorld(scene:Scene, seed=randomSeed(), options:WorldO
   // Gate construction, not just visibility: hidden roofs must never reach the query.
   const sites=options.landmarks ? landmarks(scene,seed,height) : null
   const terrain=createTerrainQuery((x,z)=>height(x,z),sites?.ground)
-  const grids=steps.map(step=>level(step,seed,field,options.faceted))
+  const grids=steps.map(step=>options.createGrid?.(step,field) ?? level(step,seed,field,options.faceted))
   setGroundHeightSampler(terrain.surface)
 
   function restart(next=randomSeed()){

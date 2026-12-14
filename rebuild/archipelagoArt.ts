@@ -1,6 +1,7 @@
 import { Vector2, Vector3 } from 'three'
 export { createArchipelago } from './archipelago'
-export { paintVertex, paintFragment, paintUniforms } from './regionPaint'
+export { paintFragment, paintUniforms } from './regionPaint'
+export { atlasVertex, createTerrainAtlas } from './terrainAtlas'
 
 // All of the surfaces use display-space colours, including the existing
 // livery. Pick the light once per seed, not on a frame or camera change.

@@ -57,7 +57,7 @@ export const paintVertex=varyings+`
     addPaint((code>>4)&15,strength*float(b)/63.);
     addPaint((code>>8)&15,strength*float(63-a-b)/63.);
   }
-  void paintRegions(float blend){
+  void paintRegions(vec2 zones,float blend){
     vent=0.;
     lowTint=vec3(0.);highTint=vec3(0.);
     rockMix=vec4(0.);ecoMix=vec4(0.);

@@ -123,7 +123,8 @@ export function createGround(seed:number,field=inletField(seed)){
 }
 
 export const steps=[10,20,40,80,160,320,640,1280,2560]
-const radius=32, width=radius*2+1
+export const radius=32
+const width=radius*2+1
 // The finer square can sit one coarse cell ahead on either axis.
 function topology(dx:number,dz:number,solid=false){
   const ids:number[]=[]
@@ -135,6 +136,10 @@ function topology(dx:number,dz:number,solid=false){
   return new T.Uint16BufferAttribute(ids,1)
 }
 const indices=[topology(0,0),topology(1,0),topology(0,1),topology(1,1),topology(0,0,true)]
+
+export function clipIndex(step:number,dx:number,dz:number){
+  return indices[step===steps[0]?4:dx+2*dz]!
+}
 
 export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   const geo=new T.BufferGeometry()
@@ -160,7 +165,7 @@ export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   function update(x:number,z:number){
     const cx=2*floor(x/(step*2)),cz=2*floor(z/(step*2))
     const dx=floor(x/step)-cx,dz=floor(z/step)-cz
-    geo.setIndex(indices[step===steps[0]?4:dx+2*dz]!)
+    geo.setIndex(clipIndex(step,dx,dz))
     if(cx===lastX&&cz===lastZ)return 0
     const shiftX=cx-lastX, shiftZ=cz-lastZ
     const overlap=abs(shiftX)<width&&abs(shiftZ)<width

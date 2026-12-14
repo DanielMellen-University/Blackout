@@ -33,6 +33,8 @@ Open `/?terrain=v2` on the dev server or in a production build. The menu and fli
 
 This is a separate seeded field, not new paint over the inlet. It selects a coastal start from the generated world. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
 
+The preview reuses a fixed grid at nine scales. Heights and climate codes wrap in two shared texture pages, one for the two fast inner levels and one for the other seven. Geometry and camera coordinates rebase every 16 km; simulation coordinates stay in world metres.
+
 ## Terrain review
 
 With Node 22.17+ on the 22.x line, run `npm ci` once. Then run:
@@ -55,7 +57,7 @@ Run `npm run terrain:shots -- --regions` for 15 additional fixed views, one per 
 
 Open `/?terrain=v2&biomeMap=1` on the **development server** for a 200 × 200 km climate survey and a marker at the jet. Each pixel samples the dominant region in one kilometre; thin beaches may fall between samples. +Z is up, +X is left. The map recentres near the edge and regenerates on every new world. It reads the climate field, not the colour of the screen. It samples 40,000 points on redraw, so leave it off for timing runs.
 
-In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and any enabled sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The current clipmap updates synchronously, so there is no tile queue to measure. GPU memory is unavailable. The overlay is absent by default and from production builds.
+In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and any enabled sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The preview also reports the raw height-map payload per copy (CPU and GPU), not full driver memory. The current clipmap updates synchronously, so there is no tile queue to measure. GPU memory is unavailable. The overlay is absent by default and from production builds.
 
 ## Random World frame diagnostic
 

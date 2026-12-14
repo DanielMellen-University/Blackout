@@ -1,0 +1,118 @@
+import { Scene, Vector2, Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import { createArchipelago } from '../rebuild/archipelago'
+import { createFlightWorld } from '../rebuild/flightWorld'
+import { level, radius, steps } from '../rebuild/inlet'
+import { createTerrainAtlas, side } from '../rebuild/terrainAtlas'
+import { setGroundHeightSampler } from '../src/world/ground'
+
+type Layer=ReturnType<typeof createTerrainAtlas>['layers'] extends Map<number,infer L> ? L : never
+// Mirror the shader's texelFetch in the test. Read through uniforms, not
+// the population code, to catch a changed row pitch or negative remainder.
+function read(layer:Layer,u:number,v:number){
+  const {z,w}=layer.offset.value
+  const col=(z+u+side)%side,row=(w+v+side)%side+layer.atlasRow.value
+  const data=layer.heightMap.value.image.data as Float32Array
+  const i=(row*side+col)*2
+  return {height:data[i],zone:data[i+1]}
+}
+
+it('wraps every ring without resampling retained texels or changing mesh data',()=>{
+  const field=createArchipelago(73), atlas=createTerrainAtlas(), focus=new Vector2()
+  const grids=steps.map(step=>atlas.createGrid(step,field))
+  const pages=new Set([...atlas.layers.values()].map(l=>l.heightMap.value))
+  expect(pages.size).toBe(2)
+  expect([...pages].reduce((n,t)=>n+t.image.data.byteLength,0)).toBe(atlas.bytes)
+  const pos=grids[0]!.geo.getAttribute('position')
+  const margin=(side-1)/2
+  expect(margin).toBeGreaterThanOrEqual(radius+2)
+  let lastX=Infinity,lastZ=Infinity
+  for(const [x,z] of [[0,0],[19.9,-.1],[20,-20],[-260,210],[-430,345],[-250,-160],
+    [1300,800],[-430,-1100],[15999.8,16000.9],[16000.1,15999.9],[16000.1,15999.9]] as const){
+    atlas.move(x,z,focus)
+    for(const grid of grids){
+      const {step,geo}=grid, layer=atlas.layers.get(step)!
+      const cell=(p:number)=>2*Math.floor(p/(step*2))
+      const kept=(a:number,b:number)=>Math.max(0,side-Math.abs(cell(a)-cell(b)))
+      expect(grid.update(x,z)).toBe(side*side-kept(x,lastX)*kept(z,lastZ))
+      expect(geo.getAttribute('position')).toBe(pos)
+      expect(pos).toHaveProperty('version',0)
+      const corner=layer.offset.value
+      const origin=layer.origin.value
+      expect(corner.x+origin.x).toBe(cell(x)*step)
+      expect(corner.y+origin.y).toBe(cell(z)*step)
+      const sample={height:0,zone:0}
+      for(let j=-margin;j<=margin;j++)for(let i=-margin;i<=margin;i++){
+        field.sample((cell(x)+i)*step,(cell(z)+j)*step,sample)
+        const p=read(layer,i,j)
+        if(p.height!==Math.fround(sample.height)||p.zone!==sample.zone){
+          throw Error('Stale atlas texel at '+[step,x,z,i,j])
+        }
+      }
+    }
+    lastX=x;lastZ=z
+  }
+})
+
+it('preserves every parent target and the exact old cut-out topology',()=>{
+  const atlas=createTerrainAtlas(), focus=new Vector2(), field=createArchipelago(987654)
+  const x=-87734,z=79167 // includes the hot vent's signed climate codes
+  atlas.move(x,z,focus)
+  for(const step of steps){
+    const grid=atlas.createGrid(step,field),cpu=level(step,987654,field,true)
+    grid.update(x,z);cpu.update(x,z)
+    expect(grid.geo.index).toBe(cpu.geo.index)
+    const layer=atlas.layers.get(step)!
+    const p=grid.geo.getAttribute('position')
+    const q=cpu.geo.getAttribute('coarse'), codes=cpu.geo.getAttribute('zones')
+    const {origin,offset}=layer
+    for(let i=0;i<p.count;i++){
+      const u=p.getX(i)&~1,v=p.getZ(i)&~1
+      const target=read(layer,u,v)
+      if(target.height!==q.getY(i)||target.zone!==codes.getY(i)
+        ||u*step+offset.value.x+origin.value.x!==q.getX(i)
+        ||v*step+offset.value.y+origin.value.y!==q.getZ(i)){
+        throw Error('Wrong parent sample on step '+step+' at '+i)
+      }
+    }
+  }
+})
+
+it('rebases coarse rings even without uploads and retains sub-metre camera detail',()=>{
+  const atlas=createTerrainAtlas(),focus=new Vector2()
+  const grid=atlas.createGrid(2560,createArchipelago(0)),layer=atlas.layers.get(2560)!
+  for(const [i,x] of [15999.98,16000.02,48016000.03125,-48016000.03125].entries()){
+    atlas.move(x,-x,focus)
+    atlas.camera(new Vector3(x+.375,68,-x-.125))
+    const count=grid.update(x,-x)
+    if(i===1)expect(count).toBe(0)
+    const {offset,eye}=layer
+    // Both uniforms are single-precision on the GPU. They must subtract
+    // locally, not after adding the large world-space origin back in.
+    const rx=Math.fround(offset.value.x)-Math.fround(eye.value.x)
+    const rz=Math.fround(offset.value.y)-Math.fround(eye.value.z)
+    expect(rx).toBeCloseTo(5120*Math.floor(x/5120)-(x+.375),2)
+    expect(rz).toBeCloseTo(5120*Math.floor(-x/5120)+x+.125,2)
+  }
+})
+
+it('restarts into the new coast in place, with no stale heights, masks or map allocations',()=>{
+  const atlas=createTerrainAtlas()
+  const world=createFlightWorld(new Scene(),73,{field:createArchipelago,createGrid:atlas.createGrid})
+  const layers=[...atlas.layers.values()]
+  const pages=layers.map(l=>l.heightMap.value)
+  try{
+    for(const seed of [987654,43819,73]){
+      world.restart(seed)
+      const source=createArchipelago(seed)
+      for(const [index,grid] of world.grids.entries()){
+        expect(grid.update(0,0)).toBe(side*side)
+        const layer=layers[index]!
+        expect(layer.heightMap.value).toBe(pages[index])
+        expect(read(layer,0,0).height).toBe(Math.fround(source.height(0,0)))
+        expect(grid.geo.userData.wet).toBe(true)
+      }
+      expect(world.terrain.height(0,0)).toBe(source.height(0,0))
+    }
+  }finally{setGroundHeightSampler(null)}
+})

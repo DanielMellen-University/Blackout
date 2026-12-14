@@ -25,8 +25,9 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(params.get('terrainShot'),v2,params.get('survey')==='regions') : null
 // The previous world remains playable unchanged when terrain=v2 is absent.
 const archipelago=v2 ? await import('./archipelagoArt') : null
+const atlas=archipelago?.createTerrainAtlas()
 const world=createFlightWorld(scene,shot?.seed,{
-  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago, faceted:!!archipelago
+  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago, createGrid:atlas?.createGrid
 })
 const daylight=archipelago?.daylight(world.seed)
 const {terrain,updateSites}=world
@@ -65,41 +66,29 @@ texture.generateMipmaps=true
 texture.needsUpdate=true
 const clock={value:0}
 const focus={value:new T.Vector2()}
-const vertexShader = `
+const vertexShader=archipelago?.atlasVertex ?? `
 #ifdef GRID
   attribute vec3 coarse;
   attribute vec2 zones;
-  #ifndef ARCHIPELAGO
-    attribute vec4 slopes;
-  #endif
+  attribute vec4 slopes;
   uniform vec2 focus;
   uniform float spacing;
-#endif
-#ifdef ARCHIPELAGO
-  varying vec3 relative;
 #endif
 varying vec3 world, slope;
 varying float elevation;
 varying vec3 province;
-${archipelago?.paintVertex ?? ''}
 void main(){
   #ifdef GRID
     vec2 d=abs(position.xz-focus);
     float blend=smoothstep(20.,29.,max(d.x,d.y)/spacing);
     world=mix(position,coarse,blend);
     #ifndef RIVER
-      #ifdef ARCHIPELAGO
-        paintRegions(blend);
-      #else
-        vec2 arid=mod(zones,256.)/255.;
-        vec2 uplift=floor(zones/256.)/255.;
-        province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
-          mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
-      #endif
+      vec2 arid=mod(zones,256.)/255.;
+      vec2 uplift=floor(zones/256.)/255.;
+      province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
+        mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
     #endif
-    #ifndef ARCHIPELAGO
-      slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
-    #endif
+    slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
   #else
     slope=normal;
     world=(modelMatrix*vec4(position,1.)).xyz;
@@ -108,14 +97,11 @@ void main(){
   #ifdef RIVER
     world.y=0.;
   #endif
-  #ifdef ARCHIPELAGO
-    relative=world-cameraPosition;
-  #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
 function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step=0){
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step},...daylight?.uniforms,...archipelago?.paintUniforms},
+    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step},...daylight?.uniforms,...archipelago?.paintUniforms,...atlas?.layers.get(step)},
     defines:archipelago ? {...defines,ARCHIPELAGO:1}:defines,
     vertexShader, side:T.DoubleSide, fragmentShader:`
       varying vec3 world, slope;
@@ -141,7 +127,7 @@ const sky=surface(new T.SphereGeometry(3400,48,24),archipelago?.skyShader ?? `
 sky.material.depthWrite=false
 sky.renderOrder=-2
 const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
-  ? (await import('./terrainStats')).createTerrainStats() : null
+  ? (await import('./terrainStats')).createTerrainStats(atlas?.bytes) : null
 const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
   ? (await import('./biomeMap')).createBiomeMap() : null
 const levels=world.grids.map(grid=>{
@@ -283,7 +269,8 @@ function titleView(now:number){
 }
 function updateTerrain(x:number,z:number){
   const begin=stats ? performance.now() : 0
-  focus.value.set(x,z)
+  if(atlas)atlas.move(x,z,focus.value)
+  else focus.value.set(x,z)
   updateSites?.(x,z)
   for(const update of levels)update(x,z)
   stats?.record(begin)
@@ -316,6 +303,7 @@ function frame(now:number){
     showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world')
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
+  atlas?.camera(camera.position)
   sky.position.copy(camera.position)
   // Keep simulation time available to the external flight profiler without a visible clock.
   hud.dataset.flightSeconds=p.time.toFixed(2)
@@ -339,6 +327,7 @@ if(import.meta.env.DEV && shot){
   const camera=shot.camera(innerWidth/innerHeight,views.camera.far)
   jet.mesh.visible=false
   updateTerrain(shot.x,shot.z)
+  atlas?.camera(camera.position)
   sky.position.copy(camera.position)
   renderer.render(scene,camera)
   el('loading').hidden=true
