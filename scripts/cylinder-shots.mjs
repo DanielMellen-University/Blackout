@@ -1,4 +1,4 @@
-// Fixed route captures through the actual Blackout menu and chase camera.
+// Fixed normal and ceiling routes through the actual Blackout menu and cameras.
 import { mkdir,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -7,10 +7,11 @@ import { chromium } from 'playwright-core'
 
 const viewport={width:960,height:540}
 const args=process.argv.slice(2)
-assert(args.length<=8 && args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
-  'Supply up to eight unsigned 32-bit decimal seeds')
-const seeds=args.length?args.map(Number):[987654,3721,43819]
-const output=args.length?join('artifacts/terrain/cylinder','seeds-'+seeds.join('-')):'artifacts/terrain/cylinder'
+const ceiling=args.length===1&&args[0]==='--ceiling'
+assert(ceiling||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
+  'Supply up to eight unsigned 32-bit decimal seeds or --ceiling')
+const seeds=ceiling?[73]:args.length?args.map(Number):[987654,3721,43819]
+const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -30,7 +31,7 @@ try{
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {cylinderFlight,cylinderCeiling}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({...await browserOptions(),args:browserArgs})
@@ -60,6 +61,7 @@ try{
         for(const f of callbacks)f(now)
         return {ready:document.getElementById('loading').hidden,
           hud:!document.getElementById('hud').hidden,
+          time:Number(document.getElementById('hud').dataset.flightSeconds),
           agl:Number(document.getElementById('agl').textContent),
           speed:Number(document.getElementById('velocity').textContent)}
       }
@@ -84,6 +86,7 @@ try{
     }
     const verify=()=>{
       assert.ok(state.hud)
+      assert.equal(state.time,Number(p.time.toFixed(2)))
       assert.equal(state.agl,Math.round(field.terrain.agl(p.x,p.y,p.z)))
       assert.equal(state.speed,Math.round(p.speed))
       assert.equal(p.state,'flying')
@@ -91,17 +94,45 @@ try{
     verify()
     await capture('Launch')
     const controls=new Set()
-    for(let i=1;i<=86;i++){
-      if(i===25){await page.keyboard.down('Shift');controls.add('ShiftLeft')}
-      if(i===34){await page.keyboard.down('w');controls.add('KeyW')}
-      if(i===41){await page.keyboard.up('w');controls.delete('KeyW')}
-      if(i===69){await page.keyboard.down('q');controls.add('KeyQ')}
-      if(i===74){await page.keyboard.up('q');controls.delete('KeyQ')}
-      advance(p,controls,.08,field.terrain,cylinderFlight)
-      state=await tick(80)
-      verify()
-      if(i===24)await capture('Low approach')
-      if(i===86)await capture('Boosted climb')
+    const swap=async (key,code,down)=>{
+      if(down){await page.keyboard.down(key);controls.add(code)}
+      else{await page.keyboard.up(key);controls.delete(code)}
+    }
+    if(ceiling){
+      let peak=p.y
+      for(let i=0;i<752;i++){
+        if(i===3)await swap('Shift','ShiftLeft',true)
+        if(i===4||i===26)await swap('w','KeyW',i===4)
+        if(i===560||i===594)await swap('s','KeyS',i===560)
+        advance(p,controls,.08,field.terrain,cylinderFlight)
+        state=await tick(80)
+        verify()
+        peak=Math.max(p.y,peak)
+        if(i===210)await capture('Climb above 32 km')
+        if(i===343)await capture('Climb above 63 km')
+        if(i===520){
+          await capture('Near ceiling / chase')
+          for(const view of ['orbit','cockpit','chase']){
+            await page.keyboard.press('c')
+            state=await tick(0)
+            verify()
+            if(view!=='chase')await capture('Near ceiling / '+view)
+          }
+        }
+      }
+      assert(peak>69000&&peak<=cylinderCeiling&&p.y>=40000&&p.y<42000)
+      await capture('Recovered to 41 km')
+    }else{
+      for(let i=1;i<=86;i++){
+        if(i===25)await swap('Shift','ShiftLeft',true)
+        if(i===34||i===41)await swap('w','KeyW',i===34)
+        if(i===69||i===74)await swap('q','KeyQ',i===69)
+        advance(p,controls,.08,field.terrain,cylinderFlight)
+        state=await tick(80)
+        verify()
+        if(i===24)await capture('Low approach')
+        if(i===86)await capture('Boosted climb')
+      }
     }
     assert.deepEqual(errors,[])
     await page.close()
@@ -117,7 +148,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>STOCK CHASE · 96 km RADIUS · METRES</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
