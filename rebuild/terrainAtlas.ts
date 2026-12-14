@@ -38,10 +38,12 @@ export function createTerrainAtlas(){
   const near=page(2),small=page(2,compactSide),far=page(steps.length-2)
   let detail=0
   const cells=lattice()
+  const horizonOrigin=new T.Vector2()
   const origin=new T.Vector2(), eye=new T.Vector3()
   const layers=new Map<number,ReturnType<typeof uniforms>>()
   function uniforms(heightMap:T.DataTexture,offset:T.Vector4,row:number){
     return {heightMap:{value:heightMap},offset:{value:offset},atlasRow:{value:row},
+      horizonMap:{value:far.texture},horizonOrigin:{value:horizonOrigin},
       origin:{value:origin},eye:{value:eye},morphBand:{value:new T.Vector2(20,29)}}
   }
   function createGrid(step:number,initial:TerrainField){
@@ -116,6 +118,10 @@ export function createTerrainAtlas(){
   // optional site query continue to use double-precision world metres.
   function move(x:number,z:number,focus:T.Vector2){
     origin.set(floor(x/rebase)*rebase,floor(z/rebase)*rebase)
+    // Common multiple of all the wrapped horizon rings. Keep bilinear
+    // lookup coordinates precise even after a long flight.
+    const period=side*steps[steps.length-1]!
+    horizonOrigin.set(wrap(origin.x,period),wrap(origin.y,period))
     focus.set(x-origin.x,z-origin.y)
   }
   function camera(position:T.Vector3){
@@ -143,6 +149,41 @@ export const atlasVertex=`
       ivec2 texel=(ivec2(offset.zw)+delta+size)%size;
       texel.y+=atlasRow;
       return texelFetch(heightMap,texel,0).rgb;
+    }
+    // Reuse the already resident outer rings as a multiscale horizon.
+    // One bilinear height along the sun at each octave (160 m to 10 km).
+    // texelFetch wraps X and Z independently, never into another atlas row.
+    uniform highp sampler2D horizonMap;
+    uniform vec2 horizonOrigin;
+    uniform vec3 lightDir;
+    varying float sunlit;
+    float hill(vec2 point,int row){
+      const int size=${side};
+      vec2 p=mod(point,float(size));
+      ivec2 a=ivec2(floor(p)), b=(a+1)%size;
+      a.y+=row*size;
+      b.y+=row*size;
+      vec2 f=fract(p);
+      return mix(mix(texelFetch(horizonMap,a,0).r,texelFetch(horizonMap,ivec2(b.x,a.y),0).r,f.x),
+                 mix(texelFetch(horizonMap,ivec2(a.x,b.y),0).r,texelFetch(horizonMap,b,0).r,f.x),f.y);
+    }
+    float daylightAt(vec2 local,float y){
+      float shade=0., stride=${steps[2]}.;
+      vec3 sun=lightDir/length(lightDir.xz);
+      for(int i=0;i<${steps.length-2};i++){
+        float run=4.*stride;
+        vec2 point=local+run*sun.xz;
+        vec2 range=abs(point-focus)/stride;
+        // Outside this band the ring may already contain wrapped data
+        // from the opposite side. Fade before that can happen.
+        float coverage=1.-smoothstep(21.,29.,max(range.x,range.y));
+        if(coverage>0.){
+          float slope=(hill((point+horizonOrigin)/stride,i)-y)/run;
+          shade=max(shade,coverage*smoothstep(-.135,.105,slope-sun.y));
+        }
+        stride*=2.;
+      }
+      return 1.-shade;
     }
     #ifndef RIVER
       varying vec3 bedNormal;
@@ -177,6 +218,7 @@ export const atlasVertex=`
         else bedNormal=mix(gradientAt(here,1),gradientAt(parent,2),blend);
         paintRegions(vec2(a.y,b.y),blend);
       #endif
+      sunlit=daylightAt(local,y);
       relative=vec3(local.x,y,local.y)-eye;
       world=vec3(local.x+origin.x,y,local.y+origin.y);
     #else

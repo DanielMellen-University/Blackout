@@ -16,10 +16,10 @@ export function daylight(seed:number){
     const h=Math.imul(next^(next>>>16),0x9e3779b1)>>>0
     const warm=(h>>>28)/15
     drift.value.set((h>>>8)&255,(h>>>16)&255)
-    lightDir.value.set((h&1?-1:1)*(.51+.27*warm),.82-.32*warm,.57).normalize()
+    lightDir.value.set((h&1?-1:1)*(.65+.18*warm),.61-.23*warm,.51).normalize()
     zenith.value.set(.123+.09*warm,.407+.046*warm,.839-.077*warm)
     skyline.value.set(.763+.155*warm,.896-.054*warm,.987-.15*warm)
-    sunlight.value.set(1.08,.995-.062*warm,.92-.135*warm)
+    sunlight.value.set(1.15,1.055-.069*warm,.928-.135*warm)
   }
   reset(seed)
   return {uniforms:{drift,lightDir,zenith,skyline,sunlight},reset}
@@ -32,6 +32,9 @@ export const atmosphere=`
   uniform vec2 drift;
   uniform vec3 lightDir, zenith, skyline, sunlight;
   varying vec3 relative;
+  #ifdef GRID
+    varying float sunlit;
+  #endif
   #if defined(GRID) && !defined(RIVER)
   varying vec3 bedNormal;
   // Edge-filtered, triangular colour flecks break up the very flat coast.
@@ -55,10 +58,10 @@ export const atmosphere=`
       float dist=length(relative);
       float valley=1.-smoothstep(90.,1850.,world.y);
       float pool=smoothstep(400.,6200.,dist)*(1.-smoothstep(9500.,25500.,dist));
-      float veil=.57*(1.-exp(-.000105*dist))+.26*smoothstep(9500.,42000.,dist)
-        +.19*smoothstep(43000.,73500.,dist)+.165*valley*pool;
+      float veil=.48*(1.-exp(-.000086*dist))+.29*smoothstep(9500.,42000.,dist)
+        +.24*smoothstep(43000.,73500.,dist)+.133*valley*pool;
       veil=min(1.,veil);
-      vec3 mist=mix(vec3(.417,.636,.875),horizon,.13+.48*pow(glow,5.));
+      vec3 mist=mix(vec3(.354,.542,.729),horizon,.13+.48*pow(glow,5.));
       vec3 air=mix(mist,skyColor,smoothstep(3800.,37500.,dist));
     #endif
 `
@@ -139,13 +142,14 @@ export const rockShader=`
   vec3 base=mix(shale,plants,shelf*(1.-highRock));
   float beach=(1.-smoothstep(.5,10.,elevation+4.*wash+2.*fleck))*smoothstep(.61,.95,bed.y);
   base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
-  vec3 shade=base*vec3(.415,.535,.721)+vec3(.047,.077,.148);
+  tone*=sunlit;
+  vec3 shade=base*vec3(.288,.407,.557)+vec3(.025,.043,.083);
   vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
   // Ice catches blue skylight on broken shelves, even in deep shade.
   float snowHeight=world.y+370.*wash+81.*fleck-137.*bed.x+285.*(bed.y-.73);
   float snow=smoothstep(-100.,165.,snowHeight-ecoMix.w)*smoothstep(.53-.23*ice,.85-.11*ice,bed.y+.12*wash);
-  vec3 frost=mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone);
-  vec3 blueIce=mix(vec3(.382,.633,.804),vec3(.878,.967,.998),.69*tone+.31*stone);
+  vec3 frost=mix(vec3(.334,.483,.697),vec3(1.,.993,.979),tone);
+  vec3 blueIce=mix(vec3(.309,.511,.714),vec3(.878,.967,.998),.69*tone+.31*stone);
   // A blue fracture and a paler lip across the low, snow-covered ice.
   // Suppress lines thinner than the sampling footprint at long range.
   float fault=noiseAt(p*vec2(.0026,.0083)+vec2(wash,.6*fold))+.35*wash+.13*fleck;
@@ -186,13 +190,14 @@ export const waterShader=`
   float grazing=1.-clamp(-dot(ray,normal),0.,1.);
   col=mix(col,horizon,.33*pow(grazing,4.)*(1.-.72*shelf));
   float spec=clamp(dot(reflect(ray,normal),lightDir),0.,1.);
-  col+=sunlight*(.23*pow(spec,48.)+.95*pow(spec,438.));
+  col*=mix(vec3(.298,.444,.555),vec3(1.),sunlit);
+  col+=sunlight*sunlit*(.23*pow(spec,48.)+.95*pow(spec,438.));
   float wavelet=noiseAt(sea*vec2(.067,.159)+vec2(.52*wave,1.3*swell));
   float sparkle=smoothstep(.29,.47,wavelet+.20*wave);
   col+=vec3(.093,.149,.153)*sparkle*(1.-smoothstep(500.,2500.,dist));
   float edge=depth+.93*swell+.72*wave;
   float foam=1.-smoothstep(.36-width,1.34+width,edge);
   foam+=.30*(1.-smoothstep(.20+width,1.24+width,abs(edge-3.-1.42*wavelet)))*smoothstep(-.01,.38,swell);
-  col=mix(col,vec3(.925,.993,1.),min(foam,1.));
+  col=mix(col,mix(vec3(.35,.595,.732),vec3(.925,.993,1.),sunlit),min(foam,1.));
   gl_FragColor=vec4(mix(col,air,veil),1.);
 `

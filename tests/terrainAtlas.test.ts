@@ -142,3 +142,31 @@ it('uses the same centred gradient on both sides of every clipmap seam',()=>{
     }
   }
 })
+
+it('samples each sun horizon from the same resident page across negative and long-flight rebases',()=>{
+  const atlas=createTerrainAtlas(),focus=new Vector2(),field=createArchipelago(73)
+  const grids=steps.map(step=>atlas.createGrid(step,field))
+  const outer=atlas.layers.get(steps[2]!)!.heightMap.value
+  const data=outer.image.data as Float32Array
+  const mod=(n:number)=>((n%side)+side)%side
+  for(const [x,z] of [[-15999.7,16000.4],[0,-.01],[48016000.5,-32000001]] as const){
+    atlas.move(x,z,focus)
+    for(const grid of grids)grid.update(x,z)
+    for(const layer of atlas.layers.values())expect(layer.horizonMap.value).toBe(outer)
+    const offset=atlas.layers.get(10)!.horizonOrigin.value
+    for(const [level,step] of steps.slice(2).entries()){
+      // Include the last visible strip: the bilinear taps must stay
+      // resident even after crossing the texture's wrapping point.
+      for(const delta of [-28.99,-.1,0,.73,28.99]){
+        const fx=Math.floor((focus.x+offset.x)/step+delta)
+        const fz=Math.floor((focus.y+offset.y)/step-delta)
+        const tx=Math.floor(x/step+delta)
+        const tz=Math.floor(z/step-delta)
+        for(let j=0;j<=1;j++)for(let i=0;i<=1;i++){
+          const slot=3*((level*side+mod(fz+j))*side+mod(fx+i))
+          expect(data[slot]).toBe(Math.fround(field.height((tx+i)*step,(tz+j)*step)))
+        }
+      }
+    }
+  }
+})
