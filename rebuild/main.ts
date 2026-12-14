@@ -1,14 +1,11 @@
-import { landmarks } from './landmarks'
+import { createFlightWorld } from './flightWorld'
 import { customize } from './customize'
 import { makeImpact } from './impact'
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
-import { setGroundHeightSampler } from '../src/world/ground'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { createGround, level, steps } from './inlet'
-import { createTerrainQuery } from './terrainQuery'
 import { rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
 const place='Random World'
@@ -25,11 +22,8 @@ views.attachToScene(scene)
 const devParams=import.meta.env.DEV ? new URLSearchParams(location.search) : null
 const shot=import.meta.env.DEV && devParams?.has('terrainShot')
   ? (await import('./terrainShots')).terrainShot(devParams.get('terrainShot')) : null
-const worldSeed=shot?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!
-const height=createGround(worldSeed)
-const {ground,update:updateSites}=landmarks(scene,worldSeed,height)
-const terrain=createTerrainQuery(height,ground)
-setGroundHeightSampler(terrain.surface)
+const world=createFlightWorld(scene,shot?.seed)
+const {terrain,updateSites}=world
 const burst=makeImpact(scene)
 const jet = createRacer()
 const hangar=customize(jet.finish)
@@ -142,8 +136,8 @@ sky.material.depthWrite=false
 sky.renderOrder=-2
 const stats=import.meta.env.DEV && devParams?.get('terrainStats')==='1'
   ? (await import('./terrainStats')).createTerrainStats() : null
-const levels=steps.map(step=>{
-  const grid=level(step,worldSeed)
+const levels=world.grids.map(grid=>{
+  const step=grid.step
   stats?.watch(grid.geo)
   const rock=surface(grid.geo,rockShader,{GRID:1},step)
   const water=surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)
@@ -189,6 +183,8 @@ function fly(resume=false){
   phase='flying'
   if(!resume){
     p=start()
+    world.restart()
+    updateTerrain(p.x,p.z)
     jet.mesh.visible=true
     pose()
     views.setMode(views.mode,jet)
@@ -307,7 +303,7 @@ function frame(now:number){
   if(phase==='flying')views.update(jet,dt)
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'
-    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R to retry')
+    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world')
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   sky.position.copy(camera.position)

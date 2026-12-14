@@ -195,5 +195,5 @@ export function level(step:number,seed=73){
     xs.fill(NaN)
     lastX=lastZ=Infinity
   }
-  return {geo,update,reseed}
+  return {step,geo,update,reseed}
 }

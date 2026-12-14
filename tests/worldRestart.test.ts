@@ -2,6 +2,8 @@ import { InstancedMesh, Scene } from 'three'
 import { expect, it } from 'vitest'
 import { createGround, level, steps } from '../rebuild/inlet'
 import { landmarks, site } from '../rebuild/landmarks'
+import { createFlightWorld } from '../rebuild/flightWorld'
+import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
 
 it('refills every terrain and water level at the same location without replacing its buffers',()=>{
   for(const step of steps){
@@ -47,4 +49,33 @@ it('drops the previous roof and cached sites while reusing one landmark mesh',()
     expect(mesh.count).toBeGreaterThan(0)
   }
   expect(sites.ground(x,z)).toBe(roof)
+})
+
+it('keeps the query and camera coherent across restarts, including a repeated seed draw',()=>{
+  const world=createFlightWorld(new Scene(),73)
+  const cameraCache=createGroundHeightCache()
+  const {terrain}=world
+  const x=-12000,z=5000
+  try {
+    expect(terrain.isWater(x,z)).toBe(true)
+    expect(cameraMinYCached(x,z,1,cameraCache)).toBe(1)
+    for(const [draw,expected] of [[987654,987654],[987654,987655],[0xffffffff,0xffffffff],[0xffffffff,0],[73,73]] as const){
+      world.restart(draw)
+      world.updateSites(x,z)
+      const height=createGround(expected)
+      const fresh=landmarks(new Scene(),expected,height)
+      fresh.update(x,z)
+      const surface=Math.max(0,fresh.ground(x,z))
+      expect(terrain.height(x,z)).toBe(height(x,z))
+      expect(terrain.surface(x,z)).toBe(surface)
+      expect(terrain.isWater(x,z)).toBe(surface===0)
+      expect(terrain.agl(x,2000,z)).toBe(2000-surface)
+      const samples=new Float64Array(1)
+      terrain.sampleMany(new Float64Array([x,z]),samples)
+      expect(samples[0]).toBe(surface)
+      expect(cameraMinYCached(x,z,1,cameraCache)).toBe(surface+1)
+    }
+  } finally {
+    setGroundHeightSampler(null)
+  }
 })
