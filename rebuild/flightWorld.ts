@@ -20,7 +20,7 @@ export function createFlightWorld(scene:Scene, seed=randomSeed(), options:WorldO
   let height=createGround(seed,field)
   // Gate construction, not just visibility: hidden roofs must never reach the query.
   const sites=options.landmarks ? landmarks(scene,seed,height) : null
-  const terrain=createTerrainQuery((x,z)=>height(x,z),sites?.ground)
+  const terrain=createTerrainQuery((x,z)=>height(x,z),sites?.ground,(x,z)=>height.water(x,z))
   const grids=steps.map(step=>options.createGrid?.(step,field) ?? level(step,seed,field,options.faceted))
   setGroundHeightSampler(terrain.surface)
 

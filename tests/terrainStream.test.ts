@@ -36,13 +36,13 @@ it('reads the exact field across negative tile boundaries, including coast and h
     const field=createArchipelago(seed)
     const key={step,x:i,z:j}
     const data=fillTile(field,key)
-    const direct={height:0,zone:0}
+    const direct={height:0,zone:0,water:0}
     let mismatches=0
     for(let z=0;z<tileSide;z++)for(let x=0;x<tileSide;x++){
       const u=step*(i*tileSide+x),v=step*(j*tileSide+z)
       field.sample(u,v,direct)
       const n=address(u,v,step)
-      if(n!==z*tileSide+x||data.heights[n]!==direct.height||data.zones[n]!==direct.zone)mismatches++
+      if(n!==z*tileSide+x||data.heights[n]!==direct.height||data.zones[n]!==direct.zone||data.water[n]!==direct.water)mismatches++
     }
     expect(mismatches).toBe(0)
   }
@@ -50,7 +50,7 @@ it('reads the exact field across negative tile boundaries, including coast and h
 
 it('wraps a five by five bank without aliasing opposite edges or retaining an evicted last hit',()=>{
   const bank=tileBank(10)
-  const tile={step:10,epoch:1,seed:1,ms:1,heights:new Float64Array(tileCount),zones:new Float32Array(tileCount)}
+  const tile={step:10,epoch:1,seed:1,ms:1,heights:new Float64Array(tileCount),zones:new Float32Array(tileCount),water:new Float32Array(tileCount)}
   for(let i=-3;i<=1;i++)for(let j=-2;j<=2;j++)bank.install({...tile,x:i,z:j})
   expect(bank.size).toBe(25)
   expect(bank.get(-1,-10)).toMatchObject({x:-1,z:-1})
@@ -61,7 +61,7 @@ it('wraps a five by five bank without aliasing opposite edges or retaining an ev
   bank.clear()
   expect(bank.get(5120,-10)).toBeUndefined()
   expect(bank.size).toBe(0)
-  expect((25*steps.length+3)*tileBytes).toBeLessThan(45_000_000)
+  expect((25*steps.length+3)*tileBytes).toBeLessThan(60_000_000)
 })
 
 it('starts only in flight, covers the forward edge first, and never issues the same request twice',()=>{
@@ -77,7 +77,7 @@ it('starts only in flight, covers the forward edge first, and never issues the s
   expect(pool.map(w=>w.job)).toEqual(initial)
   expect(stream.stats().queued).toBe(222)
   const keys=new Set<string>()
-  const data={heights:new Float64Array(tileCount),zones:new Float32Array(tileCount)}
+  const data={heights:new Float64Array(tileCount),zones:new Float32Array(tileCount),water:new Float32Array(tileCount)}
   for(let n=0;n<225;n++){
     const worker=pool[n%3]!
     const {step,x,z}=worker.job!
@@ -99,7 +99,7 @@ it('never changes the 10 metre triangle query when real worker tiles arrive mid-
   const {stream,pool}=harness()
   const cached=stream.createWorld(73),direct=createArchipelago(73)
   const expected=createGround(73,direct)
-  const point={height:0,zone:0},actual={height:0,zone:0}
+  const point={height:0,zone:0,water:0},actual={height:0,zone:0,water:0}
   stream.tick(-180,-300,550,-800)
   const arrivals=pool.map(w=>[w,w.job!] as const)
   for(const [w,job] of arrivals){
@@ -130,7 +130,7 @@ it('rejects stale worker replies on restart even if the same seed is reused',()=
   stream.createWorld(3721)
   const fresh=stream.createWorld(73)
   stream.tick(500,500,0,1000)
-  const bad={heights:new Float64Array(tileCount).fill(999999),zones:new Float32Array(tileCount)}
+  const bad={heights:new Float64Array(tileCount).fill(999999),zones:new Float32Array(tileCount),water:new Float32Array(tileCount)}
   for(const w of pool)w.finish(bad)
   expect(stream.stats()).toMatchObject({resident:0,inFlight:3,finished:0})
   expect(fresh.height(500,500)).toBe(old.height(500,500))

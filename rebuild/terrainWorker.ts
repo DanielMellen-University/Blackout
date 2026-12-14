@@ -10,7 +10,7 @@ self.onmessage=({data}:MessageEvent<TileJob>)=>{
     seed=data.seed
     field=createArchipelago(seed)
   }
-  const {heights,zones}=fillTile(field,data)
-  self.postMessage({...data,heights,zones,ms:performance.now()-start},
-    {transfer:[heights.buffer,zones.buffer]})
+  const {heights,zones,water}=fillTile(field,data)
+  self.postMessage({...data,heights,zones,water,ms:performance.now()-start},
+    {transfer:[heights.buffer,zones.buffer,water.buffer]})
 }

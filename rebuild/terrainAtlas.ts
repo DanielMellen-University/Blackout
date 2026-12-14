@@ -16,8 +16,10 @@ function wrap(cell:number,size:number){
   return x<0 ? x+size : x
 }
 function page(count:number,size=side){
-  const data=new Float32Array(count*size*size*2)
-  const texture=new T.DataTexture(data,size,size*count,T.RGFormat,T.FloatType)
+  // Keep bed, climate and the water table in one upload per page.
+  const data=new Float32Array(count*size*size*3)
+  const texture=new T.DataTexture(data,size,size*count,T.RGBFormat,T.FloatType)
+  texture.internalFormat='RGB32F'
   texture.minFilter=texture.magFilter=T.NearestFilter
   texture.generateMipmaps=false
   return {data,texture,size}
@@ -83,17 +85,19 @@ export function createTerrainAtlas(){
         const j=cz-margin+row
         const base=(rowOffset+wrap(j,size))*size
         for(let col=start;col<end;col++){
-          const i=cx-margin+col, dst=2*(base+wrap(i,size))
+          const i=cx-margin+col, dst=3*(base+wrap(i,size))
+          point.water=0
           sample(i*step,j*step,point,step)
           data[dst]=point.height
           data[dst+1]=point.zone
+          data[dst+2]=point.water
         }
         count+=end-start
       }
       let wet=false,dry=false
-      const end=(rowOffset+size)*size*2
-      for(let i=rowOffset*size*2;i<end&&!(wet&&dry);i+=2){
-        if(data[i]!<=0)wet=true
+      const end=(rowOffset+size)*size*3
+      for(let i=rowOffset*size*3;i<end&&!(wet&&dry);i+=3){
+        if(data[i]!<=data[i+2]!)wet=true
         else dry=true
       }
       geo.userData.wet=wet
@@ -134,11 +138,11 @@ export const atlasVertex=`
     uniform vec3 eye;
     uniform int atlasRow;
     uniform float spacing;
-    vec2 dataAt(ivec2 delta){
+    vec3 dataAt(ivec2 delta){
       int size=textureSize(heightMap,0).x;
       ivec2 texel=(ivec2(offset.zw)+delta+size)%size;
       texel.y+=atlasRow;
-      return texelFetch(heightMap,texel,0).rg;
+      return texelFetch(heightMap,texel,0).rgb;
     }
     #ifndef RIVER
       varying vec3 bedNormal;
@@ -159,12 +163,13 @@ export const atlasVertex=`
       vec2 d=abs(p-focus);
       float blend=smoothstep(morphBand.x,morphBand.y,max(d.x,d.y)/spacing);
       vec2 local=mix(p,offset.xy+vec2(parent)*spacing,blend);
-      vec2 a=dataAt(here), b=dataAt(parent);
-      elevation=mix(a.x,b.x,blend);
+      vec3 a=dataAt(here), b=dataAt(parent);
+      float bed=mix(a.x,b.x,blend),water=mix(a.z,b.z,blend);
+      elevation=bed-water;
       #ifdef RIVER
-        float y=0.;
+        float y=water;
       #else
-        float y=elevation;
+        float y=bed;
         // The material follows a wider slope than any single facet. Match
         // the exact neighbour spacing at both ends of a level transition.
         if(blend<=0.)bedNormal=gradientAt(here,1);

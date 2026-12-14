@@ -103,23 +103,39 @@ export function inletField(seed:number):TerrainField{
 // Reuse lattice corners across the hull probes and successive 2 m
 // substeps. Exact world keys prevent aliasing when crossing the origin.
 export function createGround(seed:number,field=inletField(seed)){
-  const cacheX=new Float64Array(256).fill(NaN),cacheZ=new Float64Array(256),cacheY=new Float64Array(256)
-  function contactHeight(x:number,z:number){
+  const cacheX=new Float64Array(256).fill(NaN),cacheZ=new Float64Array(256)
+  const bed=new Float64Array(256),water=new Float32Array(256)
+  const point:TerrainSample={height:0,zone:0}
+  function corner(x:number,z:number){
     const k=(x/10&15)+16*(z/10&15)
     if(cacheX[k]!==x||cacheZ[k]!==z){
       cacheX[k]=x
       cacheZ[k]=z
-      cacheY[k]=field.height(x,z)
+      if(field.sample){
+        point.water=0
+        field.sample(x,z,point,10)
+        bed[k]=point.height
+        water[k]=point.water
+      }else bed[k]=field.height(x,z)
     }
-    return cacheY[k]!
+    return k
   }
 
-  // Contact on the same diagonal and 10 m lattice as the finest mesh.
-  return function ground(x:number,z:number){
+  // Interpolate both planes first. Taking the maximum at each corner
+  // instead would build an invisible ramp above the actual shoreline.
+  let lastX=NaN,lastZ=NaN,y=0,line=0
+  function query(x:number,z:number){
+    if(x===lastX&&z===lastZ)return
+    lastX=x;lastZ=z
     const i=floor(x/10)*10,j=floor(z/10)*10,u=(x-i)/10,v=(z-j)/10
-    return (1-max(u,v))*contactHeight(i,j)+min(u,v)*contactHeight(i+10,j+10)
-      +(u>v?(u-v)*contactHeight(i+10,j):(v-u)*contactHeight(i,j+10))
+    const a=corner(i,j),b=corner(i+10,j+10),c=u>v?corner(i+10,j):corner(i,j+10)
+    const s=1-max(u,v),t=min(u,v),r=abs(u-v)
+    y=s*bed[a]!+t*bed[b]!+r*bed[c]!
+    line=s*water[a]!+t*water[b]!+r*water[c]!
   }
+  function ground(x:number,z:number){query(x,z);return y}
+  ground.water=(x:number,z:number)=>{query(x,z);return line}
+  return ground
 }
 
 export const steps=[10,20,40,80,160,320,640,1280,2560]

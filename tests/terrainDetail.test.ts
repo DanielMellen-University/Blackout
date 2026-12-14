@@ -38,7 +38,7 @@ it('keeps two correctly addressed pages and precise 10 m contact during every la
       const p={height:0,zone:0}
       for(let u=-r;u<=r;u++)for(let v=-r;v<=r;v++){
         const j=layer.atlasRow.value+(off.w+v+width)%width
-        const k=2*(width*j+(off.z+u+width)%width)
+        const k=3*(width*j+(off.z+u+width)%width)
         field.sample(origin.x+off.x+u*step,origin.y+off.y+v*step,p)
         if(data[k]!==Math.fround(p.height)||data[k+1]!==p.zone)throw Error('Stale sample at '+[x,z,i,u,v])
       }

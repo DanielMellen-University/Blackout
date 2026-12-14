@@ -2,6 +2,8 @@
 export interface TerrainSample {
   height:number
   zone:number
+  /** Water plane above sea level, in metres. Omitted means open sea at 0. */
+  water?:number
 }
 
 export interface TerrainField {

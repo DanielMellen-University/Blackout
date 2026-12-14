@@ -4,7 +4,7 @@ import type { TerrainField } from './terrainField'
 // boundary, so no duplicated border can become stale after replacement.
 export const tileSide=128
 export const tileCount=tileSide*tileSide
-export const tileBytes=tileCount*(Float64Array.BYTES_PER_ELEMENT+Float32Array.BYTES_PER_ELEMENT)
+export const tileBytes=tileCount*(Float64Array.BYTES_PER_ELEMENT+2*Float32Array.BYTES_PER_ELEMENT)
 
 export interface TileKey {
   step:number
@@ -18,6 +18,7 @@ export interface TileJob extends TileKey {
 export interface TileData {
   heights:Float64Array
   zones:Float32Array
+  water:Float32Array
 }
 export type TileResult=TileJob&TileData&{ms:number}
 
@@ -27,16 +28,19 @@ export function fillTile(field:TerrainField,key:TileKey):TileData{
   // cached one must not alter contact or round the HUD differently.
   const heights=new Float64Array(tileCount)
   const zones=new Float32Array(tileCount)
-  const point={height:0,zone:0}
+  const water=new Float32Array(tileCount)
+  const point={height:0,zone:0,water:0}
   for(let j=0,n=0;j<tileSide;j++){
     const z=(key.z*tileSide+j)*key.step
     for(let i=0;i<tileSide;i++,n++){
+      point.water=0
       field.sample((key.x*tileSide+i)*key.step,z,point)
       heights[n]=point.height
       zones[n]=point.zone
+      water[n]=point.water
     }
   }
-  return {heights,zones}
+  return {heights,zones,water}
 }
 
 export function address(x:number,z:number,step:number){
@@ -61,7 +65,7 @@ export function tileBank(step:number){
     return last
   }
   function install(tile:TileResult){
-    if(tile.step!==step||tile.heights.length!==tileCount||tile.zones.length!==tileCount){
+    if(tile.step!==step||tile.heights.length!==tileCount||tile.zones.length!==tileCount||tile.water.length!==tileCount){
       throw Error('Invalid terrain tile')
     }
     slots[slot(tile.x,tile.z)]=tile

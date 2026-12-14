@@ -131,11 +131,13 @@ export function createTerrainStream(spawn=spawnWorker){
           const i=address(x,z,step)
           out.height=tile.heights[i]!
           out.zone=tile.zones[i]!
+          out.water=tile.water[i]!
           hits++
           return
         }
         misses++
       }
+      out.water=0
       field.sample(x,z,out)
     }
     return {height,sample,climate:field.climate}

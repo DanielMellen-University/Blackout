@@ -15,13 +15,17 @@ export interface TerrainQuery {
 
 // The current landmark sampler already includes terrain under its roofs.
 // Keep it separate from bare height so site placement never samples itself.
-export function createTerrainQuery(height:HeightSampler, solid:HeightSampler=height): TerrainQuery {
-  const surface = (x:number,z:number) => Math.max(0, solid(x,z))
+export function createTerrainQuery(
+  height:HeightSampler & {water?:HeightSampler},
+  solid:HeightSampler=height,
+  water:HeightSampler=height.water??(()=>0)
+): TerrainQuery {
+  const surface = (x:number,z:number) => Math.max(solid(x,z),water(x,z))
   return {
     height,
     surface,
     agl: (x,y,z) => y - surface(x,z),
-    isWater: (x,z) => solid(x,z) <= 0,
+    isWater: (x,z) => solid(x,z) <= water(x,z),
     sampleMany(xz,out) {
       if (xz.length % 2 || out.length < xz.length/2) {
         throw new RangeError('Expected x,z pairs and space for one height per pair')
