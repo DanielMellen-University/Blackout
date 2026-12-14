@@ -26,9 +26,12 @@ function coarseBank(f:CylinderTerrain,u:number,z:number,stride:number){
 it('keeps the fine close-inlet mesh on the seeded shore instead of making lattice teeth',()=>{
   const sections=[
     {seed:73,z:1550,lo:-2692,hi:-2460},
-    {seed:73,z:2500,lo:166,hi:398},
+    {seed:73,z:2500,lo:1368,hi:1600},
     {seed:43819,z:1550,lo:932,hi:1164},
-    {seed:43819,z:2975,lo:2028,hi:2260}
+    {seed:43819,z:2975,lo:2531,hi:2763},
+    {seed:3721,z:1550,lo:-2439,hi:-2207},
+    {seed:3721,z:2500,lo:1190,hi:1422},
+    {seed:2450242805,z:1550,lo:936,hi:1168}
   ]
   for(const {seed,z,lo,hi} of sections){
     const f=createCylinderTerrain(seed)
@@ -40,9 +43,12 @@ it('keeps the fine close-inlet mesh on the seeded shore instead of making lattic
 
 it('keeps the 37 m inlet detail band on the same shoreline as the close mesh',()=>{
   const sections=[
-    {seed:73,z:2500,lo:166,hi:398},
+    {seed:73,z:2500,lo:1368,hi:1600},
     {seed:43819,z:1550,lo:932,hi:1164},
-    {seed:43819,z:2975,lo:2028,hi:2260}
+    {seed:43819,z:2975,lo:2531,hi:2763},
+    {seed:3721,z:1550,lo:-2439,hi:-2207},
+    {seed:3721,z:2500,lo:1190,hi:1422},
+    {seed:2450242805,z:1550,lo:936,hi:1168}
   ]
   for(const {seed,z,lo,hi} of sections){
     const f=createCylinderTerrain(seed)
@@ -59,10 +65,10 @@ it('keeps the 37 m inlet detail band on the same shoreline as the close mesh',()
 it('keeps open-world coasts aligned with sea level beyond the launch province',()=>{
   const sections=[
     // Four regional sea banks, beyond 58 km, with unlike headings.
-    {seed:616,x:-92608.48287,z:58000,du:-.97309153,dz:-.23041891},
-    {seed:616,x:35712.50545,z:118000,du:-.85621190,dz:.51662479},
-    {seed:43819,x:-92923.47565,z:98000,du:.99018624,dz:-.13975409},
-    {seed:1337,x:-46957.02619,z:160000,du:.96284161,dz:.27006673}
+    {seed:616,x:-69466.46354,z:113280,du:-.98720601,dz:.15944995},
+    {seed:616,x:-65279.41359,z:113280,du:.90522227,dz:-.42493840},
+    {seed:43819,x:-57807.22338,z:113280,du:.96548930,dz:.26044272},
+    {seed:1337,x:-87069.61244,z:82830,du:-.81086531,dz:.58523282}
   ]
   for(const {seed,x,z,du,dz} of sections){
     const f=createCylinderTerrain(seed)

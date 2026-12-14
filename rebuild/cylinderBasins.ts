@@ -23,6 +23,18 @@ export interface Basin {
 export function createBasins(seed:number,height:(u:number,z:number)=>number){
   const cacheX=new Int32Array(64).fill(-1),cacheZ=new Float64Array(64)
   const sites:Array<Basin|undefined>=new Array(64)
+  // Don't stamp a reservoir into a cliff. On steep parent relief a
+  // constant-height lip would raise (or cut) an almost vertical outer
+  // wall. Check this only when a candidate enters the bounded cache.
+  function onShelf(lake:Basin){
+    for(let i=0;i<8;i++){
+      const a=1.40*lake.across*cos(i*Math.PI/4)
+      const b=1.40*lake.along*sin(i*Math.PI/4)
+      const h=height(lake.arc+a*lake.cos-b*lake.sin,lake.axial+a*lake.sin+b*lake.cos)
+      if(abs(h-lake.level-550)>.55*hypot(a,b))return false
+    }
+    return true
+  }
   function cell(i:number,j:number){
     const address=hash(i,j,92)&63
     if(cacheX[address]===i&&cacheZ[address]===j)return sites[address]
@@ -44,6 +56,7 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
           const angle=((s>>>22)&1023)*Math.PI/510
           site={arc,axial,across:3900+12*(s&255),along:2600+11*((s>>>8)&255),
             cos:cos(angle),sin:sin(angle),level:5*Math.round((ground+85)/5),shoreStyle:(s>>>16)&63}
+          if(!onShelf(site))site=undefined
         }
       }
     }
@@ -59,7 +72,7 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
     const x=(a*site.cos+b*site.sin)/site.across
     const w=(-a*site.sin+b*site.cos)/site.along
     const d=hypot(x,w)
-    if(d>=1.43)return y
+    if(d>=1.50)return y
     let rim=site.level-180
     if(d>.42){
       // Receding coves, longer shelves and high shoulders replace the
@@ -77,7 +90,9 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
     }
     // The visible basin and the water-mask boundary are inside a
     // complete raised rim, even overlooking an abrupt lower valley.
-    const blend=1-ramp(1.12,1.43,d)
+    // Maximum radius 6960 × 1.50 still fits the smallest cell
+    // margin (0.31 × 34000), so no lip crosses an ownership boundary.
+    const blend=1-ramp(1.05,1.50,d)
     if(d<1.04)out.water=site.level
     return y+(rim-y)*blend
   }

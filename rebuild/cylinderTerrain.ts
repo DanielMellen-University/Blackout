@@ -1,7 +1,7 @@
 import { circumference, cylinderColumns, cylinderRadius, cylinderStartArc, cylinderStep, wrapArc } from './cylinderCoordinates'
 import { createCylinderClimate } from './cylinderClimate'
 import { createBasins } from './cylinderBasins'
-import { createCylinderLandscape } from './cylinderLandscape'
+import { createCylinderGeology } from './cylinderGeology'
 import { hash } from './terrainNoise'
 import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
@@ -63,7 +63,7 @@ export function createCylinderTerrain(seed:number){
     }
     return blendGradients(u-i,v-j,directions[at]!,directions[at+1]!,directions[at+2]!,directions[at+3]!)
   }
-  const relief=createCylinderLandscape(seed,n)
+  const relief=createCylinderGeology(seed,n)
   const basins=createBasins(seed,relief),wet={water:0}
   function raw(u:number,z:number){
     const ground=basins.shape(u,z,relief(u,z),wet)

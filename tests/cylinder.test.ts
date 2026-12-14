@@ -370,9 +370,9 @@ it('opens an oblique pass in very dry country without lifting the low launch cor
 })
 
 it('gives highland lakes coves and uneven rims without moving their water plane',()=>{
-  const field=createCylinderTerrain(73),lake=field.basinAt(24340,-47741)
+  const field=createCylinderTerrain(73),lake=field.basinAt(209780,-123092)
   if(!lake)throw Error('missing highland lake')
-  expect(lake.level).toBe(3240)
+  expect(lake.level).toBe(6870)
   const crossings:number[]=[],rims:number[]=[]
   for(let i=0;i<24;i++){
     const u=lake.across*Math.cos(i*Math.PI/12),v=lake.along*Math.sin(i*Math.PI/12)
@@ -397,7 +397,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   const {p,f}=plane(73)
   let low=Infinity,high=-Infinity
   for(let u=-2400;u<=2400;u+=1200)for(let v=-2200;v<=2200;v+=1100){
-    const x=98400+u,z=-282100+v,level=f.height(x,z)
+    const x=16640+u,z=-210800+v,level=f.height(x,z)
     expect(f.terrain.isWater(x,z)).toBe(false)
     low=Math.min(low,level)
     high=Math.max(high,level)
@@ -406,9 +406,9 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   expect(high-low).toBeLessThan(1550)
   expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(cylinderLaunchClearance,6)
 
-  p.x=98400
+  p.x=16640
   p.y=8392
-  p.z=-278600
+  p.z=-207300
   const yaw=3.14,keys=new Set<string>()
   p.attitude.setFromAxisAngle(up,yaw)
   p.hullPose.copy(p.attitude)
