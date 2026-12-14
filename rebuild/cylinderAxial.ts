@@ -1,5 +1,5 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Uint16BufferAttribute, Vector2 } from 'three'
-import { cylinderColumns, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
+import { cylinderColumns, cylinderRadius, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
 import { cylinderWallAxialCells, cylinderWallStride, splitCylinderWallIndices, type CylinderGrid } from './cylinderClipmap'
 import type { CylinderTerrain } from './cylinderTerrain'
 
@@ -14,11 +14,15 @@ const zones=[
 export const cylinderAxialFirstFade=1320000,cylinderAxialLastFade=2650000
 const widths=[columns,...zones.flatMap(zone=>Array<number>(zone.rows).fill(zone.columns))]
 const rowStart:number[]=[],faces:number[]=[]
+const regular:Array<{first:number,end:number,arc:number}>=[]
 let vertices=0
 for(const count of widths){rowStart.push(vertices);vertices+=count+1}
 for(let j=0;j<widths.length-1;j++){
   const fine=widths[j]!,coarse=widths[j+1]!,jump=fine/coarse
   const src=rowStart[j]!,dst=rowStart[j+1]!
+  // Keep the closest strip's stitching stable as the dense wall rolls
+  // into the extension. Only the much longer faces need reorienting.
+  if(jump===1&&j>=zones[0].rows)regular.push({first:faces.length,end:faces.length+coarse*6,arc:2*(1-Math.cos(2*Math.PI/coarse))})
   for(let i=0;i<coarse;i++){
     // A complete fan stitches two fine spans to one coarse span. No
     // skirts, open T-junctions or camera-facing disk at either end.
@@ -28,6 +32,25 @@ for(let j=0;j<widths.length-1;j++){
   }
 }
 const triangles=Uint16Array.from(faces)
+
+// A fixed diagonal makes a steep oblique ridge look like a row of teeth
+// when the samples are kilometres apart. Take the shorter surface chord
+// between opposite corners. It follows the contour instead of crossing
+// the cliff. The open ends and the transition fans remain unchanged.
+function contourDiagonals(bed:Float32Array,result:Uint16Array){
+  const dry=(k:number)=>bed[3*k]!>bed[3*k+2]!
+  for(const {first,end,arc} of regular)for(let i=first;i<end;i+=6){
+    const a=triangles[i]!,b=triangles[i+1]!,c=a+1,d=b+1
+    const A=bed[3*a]!,B=bed[3*b]!,C=bed[3*c]!,D=bed[3*d]!
+    const ad=(A-D)*(A-D)+arc*(cylinderRadius-A)*(cylinderRadius-D)
+    const bc=(B-C)*(B-C)+arc*(cylinderRadius-B)*(cylinderRadius-C)
+    const turn=ad<bc&&dry(a)&&dry(b)&&dry(c)&&dry(d)
+    result[i+2]=turn?d:c
+    result[i+3]=turn?a:c
+    result[i+4]=turn?d:b
+    result[i+5]=turn?c:d
+  }
+}
 
 /** Two open-ended continuations of the existing 360° terrain mesh. */
 export function createCylinderAxial(wall:CylinderGrid){
@@ -45,6 +68,7 @@ export function createCylinderAxial(wall:CylinderGrid){
     const land=new Uint16BufferAttribute(new Uint16Array(triangles.length),1).setUsage(DynamicDrawUsage)
     const sea=new Uint16BufferAttribute(new Uint16Array(triangles.length),1).setUsage(DynamicDrawUsage)
     const bedValues=bed.array as Float32Array
+    const contours=triangles.slice()
     geometry.setIndex(land)
     waterGeometry.setIndex(sea)
     geometry.setDrawRange(0,0)
@@ -53,7 +77,7 @@ export function createCylinderAxial(wall:CylinderGrid){
     let previous:CylinderTerrain|undefined,block=Infinity
     let cache=new Map<number,Float32Array>()
     let changed=0
-    const grid:CylinderGrid={geometry,waterGeometry,offset,spacing,indexBytes:land.array.byteLength+sea.array.byteLength,update}
+    const grid:CylinderGrid={geometry,waterGeometry,offset,spacing,indexBytes:land.array.byteLength+sea.array.byteLength+contours.byteLength,update}
     function sampleRow(field:CylinderTerrain,row:number,count:number){
       const data=new Float32Array(count*3),stride=cylinderColumns/count
       for(let i=0;i<count;i++)field.renderSample(i*stride,row*cylinderWallStride,data,3*i)
@@ -119,7 +143,8 @@ export function createCylinderAxial(wall:CylinderGrid){
             (height(after,i/count)-height(row-1,i/count))/dz)
         }
       }
-      const sorted=splitCylinderWallIndices(triangles,bedValues,land.array as Uint16Array,sea.array as Uint16Array)
+      contourDiagonals(bedValues,contours)
+      const sorted=splitCylinderWallIndices(contours,bedValues,land.array as Uint16Array,sea.array as Uint16Array)
       geometry.setDrawRange(0,sorted.landCount)
       waterGeometry.setDrawRange(0,sorted.waterCount)
       for(const attribute of [position,bed,grade,land,sea])attribute.needsUpdate=true

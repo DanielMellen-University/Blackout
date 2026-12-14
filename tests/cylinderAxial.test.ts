@@ -3,7 +3,7 @@ import { expect,it } from 'vitest'
 import { createCylinderWorld } from '../rebuild/cylinderWorld'
 import { createCylinderAxial,cylinderAxialLastFade } from '../rebuild/cylinderAxial'
 import { createCylinderClipmap,cylinderWallAxialCells,cylinderWallStride } from '../rebuild/cylinderClipmap'
-import { circumference,cylinderColumns,cylinderStep,wrapArc } from '../rebuild/cylinderCoordinates'
+import { circumference,cylinderColumns,cylinderRadius,cylinderStep,wrapArc } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
 const columns=cylinderColumns/cylinderWallStride,spacing=cylinderWallStride*cylinderStep
@@ -84,6 +84,58 @@ it('keeps distant land, lakes and aridity on the shared lattice after travel and
       }
       expect(errors).toEqual([])
       expect(Math.abs(band.stats().farReach-z)).toBeGreaterThan(cylinderAxialLastFade)
+    }
+  }
+  main.dispose()
+  bands.forEach(band=>band.dispose())
+})
+
+it('cuts distant dry ridges along their short chord without flipping shorelines, fans or the rolling join',()=>{
+  const main=createCylinderClipmap(),bands=createCylinderAxial(main.wall)
+  // Reconstruct each strip from the submitted indices, including the
+  // triangles shared by the two coast passes. Check both winding and
+  // chord length in the projected cylinder, not against a height proxy.
+  const key=(a:number,b:number,c:number)=>a*2**32+b*2**16+c
+  for(const [seed,z] of [[616,.05],[43819,-.09],[2450242805,6500143]] as const){
+    const f=createCylinderTerrain(seed)
+    main.wall.update(f,0,z,false)
+    for(const band of bands){
+      band.update(f,0,z,false)
+      const {geometry,waterGeometry}=band.grid
+      const p=geometry.getAttribute('position'),bed=geometry.getAttribute('bed')
+      const faces=new Set<number>(),row:number[]=[]
+      for(const mesh of [geometry,waterGeometry!]){
+        const ix=mesh.getIndex()!.array
+        for(let i=0;i<mesh.drawRange.count;i+=3)faces.add(key(ix[i]!,ix[i+1]!,ix[i+2]!))
+      }
+      function take(a:number,b:number,c:number){
+        if(!faces.delete(key(a,b,c)))throw new Error('Missing or inverted axial face')
+      }
+      function chord(a:number,b:number){
+        const u=p.getX(a)*spacing/cylinderRadius,v=p.getX(b)*spacing/cylinderRadius
+        const r=cylinderRadius-bed.getX(a),s=cylinderRadius-bed.getX(b)
+        return Math.hypot(r*Math.sin(u)-s*Math.sin(v),r*Math.cos(u)-s*Math.cos(v),spacing*(p.getZ(a)-p.getZ(b)))
+      }
+      for(let i=0;i<p.count;i++)if(p.getX(i)===0)row.push(i)
+      row.push(p.count)
+      let turned=0
+      for(let j=0;j<row.length-2;j++){
+        const first=row[j]!,next=row[j+1]!,count=row[j+2]!-next-1,jump=(next-first-1)/count
+        for(let i=0;i<count;i++){
+          const a=first+jump*i,b=next+i,c=a+jump,d=b+1
+          const dry=jump===1&&j>=6&&[a,b,c,d].every(n=>bed.getX(n)>bed.getZ(n))
+          if(faces.has(key(a,b,d))){
+            if(!dry||chord(a,d)>chord(b,c)+.00001)throw new Error('Wrong diagonal near a bank or ridge')
+            take(a,b,d);take(a,d,c);turned++
+          }else{
+            if(dry&&chord(b,c)>chord(a,d)+.00001)throw new Error('Steep dry diagonal left in place')
+            for(let h=0;h<jump;h++)take(a+h,b,a+h+1)
+            take(c,b,d)
+          }
+        }
+      }
+      expect(turned).toBeGreaterThan(100)
+      expect(faces.size).toBe(0)
     }
   }
   main.dispose()
