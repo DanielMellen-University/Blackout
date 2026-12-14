@@ -105,8 +105,12 @@ export function createCylinderPaint(lowDetail=false){
     vec3 air(vec3 rgb){
       vec3 ray=world-cameraPosition;
       float d=length(ray);
-      float aerial=1.-exp(-d*0.000017);
-      float mist=smoothstep(3800.,34500.,d)*(1.-smoothstep(590.,5100.,elevation))*.17;
+      // Keep the dense air in the basins, not painted across the
+      // mountains. A high camera looks over the near mist, not through it.
+      float upper=smoothstep(1450.,8500.,elevation);
+      float aerial=1.-exp(-d*mix(.000017,.0000128,upper));
+      float eyeLift=smoothstep(1800.,14600.,origin.y);
+      float mist=smoothstep(3800.,34500.,d)*(1.-smoothstep(590.,5100.,elevation))*(.17-.096*eyeLift);
       vec3 direction=ray/max(.001,d);
       float high=smoothstep(-.04,.74,direction.y);
       vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*high);
