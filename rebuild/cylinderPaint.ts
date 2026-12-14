@@ -184,8 +184,8 @@ export function createCylinderPaint(lowDetail=false){
           if(elevation>waterLevel)discard;
           #ifdef LEAN_WALL
             float depth=max(0.,waterLevel-elevation);
-            float shallows=1.-smoothstep(2.,160.,depth);
-            vec3 sea=mix(vec3(.060,.227,.346),vec3(.19,.43,.52),shallows);
+            float shallows=1.-smoothstep(6.,280.,depth);
+            vec3 sea=mix(vec3(.060,.227,.346),vec3(.128,.385,.466),shallows);
             sea=mix(sea,mix(vec3(.080,.271,.319),vec3(.155,.378,.407),shallows),dryCoast());
             sea=mix(sea,vec3(.08,.35,.38),smoothstep(10.,120.,waterLevel)*.65);
             gl_FragColor=vec4(air(sea),1.);
@@ -204,14 +204,25 @@ export function createCylinderPaint(lowDetail=false){
             float distanceToEye=length(world-cameraPosition);
             float clear=1.-smoothstep(3200.,22000.,distanceToEye);
           #endif
-          float coast=1.-smoothstep(1.,58.+29.*wash,depth);
-          float shelf=1.-smoothstep(26.,260.,depth+28.*wash);
+          #ifdef WALL
+            // A distant bank should read as a shallow shelf rather than a
+            // one-pixel white outline. Keep the exact wet/dry boundary.
+            float coast=1.-smoothstep(8.,132.+37.*wash,depth);
+            float shelf=1.-smoothstep(42.,490.,depth+65.*wash);
+          #else
+            float coast=1.-smoothstep(1.,58.+29.*wash,depth);
+            float shelf=1.-smoothstep(26.,260.,depth+28.*wash);
+          #endif
           float dry=dryCoast();
           vec3 deep=mix(vec3(.060,.227,.346),vec3(.074,.242,.302),dry);
           vec3 shelfHue=mix(vec3(.063,.373,.47),vec3(.098,.337,.377),dry);
           vec3 edgeHue=mix(vec3(.045,.615,.596),vec3(.145,.491,.466),dry);
           vec3 sea=mix(deep,shelfHue,shelf*.83);
-          sea=mix(sea,mix(vec3(.19,.43,.52),edgeHue,clear),coast);
+          #ifdef WALL
+            sea=mix(sea,mix(vec3(.128,.385,.466),vec3(.142,.363,.384),dry),coast);
+          #else
+            sea=mix(sea,mix(vec3(.19,.43,.52),edgeHue,clear),coast);
+          #endif
           float lake=smoothstep(10.,120.,waterLevel);
           sea=mix(sea,vec3(.066,.34,.36)+vec3(.075,.274,.19)*coast,lake*.62);
           vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
@@ -251,9 +262,9 @@ export function createCylinderPaint(lowDetail=false){
             vec3 soil=upland(mix(vec3(.26,.445,.315),vec3(.69,.56,.28),warm),warm,elevation);
             vec3 stone=highStone(mix(vec3(.37,.41,.48),vec3(.62,.42,.34),warm),warm,elevation);
             vec3 col=mix(soil,stone,smoothstep(.08,.44,slope));
-            float coast=1.-smoothstep(3.,28.,elevation-waterLevel);
+            float coast=(1.-smoothstep(7.,128.,elevation-waterLevel))*(1.-smoothstep(10.,85.,waterLevel));
             vec3 sand=mix(vec3(.77,.68,.49),vec3(.67,.514,.314),dryCoast());
-            col=mix(col,sand,coast*.72);
+            col=mix(col,sand,coast*.39);
             col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
             float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation);
             float snow=smoothstep(-300.,520.,elevation-snowline)*(1.-smoothstep(.19,.57,slope));
@@ -295,7 +306,11 @@ export function createCylinderPaint(lowDetail=false){
           stone*=1.+veins*.38+.12*mottle;
           float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
           vec3 color=mix(soil,stone,cliffs);
-          float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
+          #ifdef WALL
+            float sand=.41*(1.-smoothstep(8.,137.,elevation-waterLevel+64.*coarse))*(1.-smoothstep(10.,85.,waterLevel));
+          #else
+            float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
+          #endif
           float dry=dryCoast();
           float damp=(1.-smoothstep(1.,17.,elevation-waterLevel+11.*coarse))*dry;
           vec3 shore=mix(vec3(.83,.70,.46),vec3(.807,.662,.423),dry);
