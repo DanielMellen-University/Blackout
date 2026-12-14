@@ -378,9 +378,10 @@ try{
     await page.getByRole('button',{name:'Launch flight'}).click()
     state=await tick()
     assert(state.live)
-    await page.keyboard.down('a')
+    // Same right turn and dive as the 4× land contact capture on 616.
+    await page.keyboard.down('d')
     for(let i=0;i<90&&state.live;i++){
-      if(i===8)await page.keyboard.up('a')
+      if(i===8)await page.keyboard.up('d')
       if(i===22)await page.keyboard.down('s')
       state=await tick(62.5)
     }

@@ -60,7 +60,7 @@ export const cylinderFlight:FlightSpace={
   }
 }
 
-/** Arcade scale used only by the separate cylinder traversal preview. */
+/** Arcade travel through the cylinder without changing indicated airspeed. */
 export const cylinderTraversalScale=4 as const
 export const cylinderTraversalFlight:FlightSpace={...cylinderFlight,travelScale:cylinderTraversalScale}
 

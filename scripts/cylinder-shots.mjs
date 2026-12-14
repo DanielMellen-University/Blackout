@@ -40,7 +40,9 @@ try{
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight,cylinderCeiling,cylinderPace,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {findTraversalStart}=await reference.ssrLoadModule('/rebuild/cylinderTraversalStart.ts')
+  const launch=field=>cylinderPilot(field,findTraversalStart(field))
+  const {cylinderTraversalFlight:cylinderFlight,cylinderCeiling,cylinderPace,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   const terrainBand=descent?(await reference.ssrLoadModule('/rebuild/cylinderClipmap.ts')).cylinderRenderBand:null
   await mkdir(output,{recursive:true})
@@ -96,7 +98,7 @@ try{
     console.log('Graphics preset:',lowQuality?'low':'standard',buffer.join('×'))
     await page.keyboard.press('Enter')
     state=await tick(0)
-    const field=createCylinderTerrain(seed),p=cylinderPilot(field)
+    const field=createCylinderTerrain(seed),p=launch(field)
     const capture=async(label,pilot=p,world=seed)=>{
       const file=pad(frames.length+1)+'.png'
       // A software renderer may still be draining the long axial climb.
@@ -148,8 +150,10 @@ try{
         await hold('s',17)
         await swap('Shift','ShiftLeft',false)
         await fly(14)
-        await hold('d',7)
-        await fly(14)
+        // This world starts closer to the axis in the 4× comparison.
+        // Keep the two original observation times and steer for 320 ms.
+        await hold('d',4)
+        await fly(17)
         await fly(1,1)
         assert(state.agl>23000&&Math.abs(p.yaw)<.03)
         await capture('Down the axis / 10.64 s')
@@ -159,7 +163,7 @@ try{
         await capture('Down the axis / 17.93 s')
       }else{
         await fly(8)
-        await capture('Low pass / 0.64 s')
+        await capture('Departure / 0.64 s')
         await hold('w',8)
         await fly(20)
         await hold('s',8)
@@ -170,9 +174,9 @@ try{
       journeys.push({seed,steps,minAgl,peakSpeed})
     }else if(impacts){
       const kind=scenario===0?'Terrain':'Water'
-      const turn=scenario===0?'a':'d',code=scenario===0?'KeyA':'KeyD'
-      const turnFrames=scenario===0?8:4
-      const dive=scenario===0?22:12
+      // The higher 616 departure needs a longer turn before diving to land.
+      // The lower 73 departure still meets the inlet on a shorter turn.
+      const turn='d',code='KeyD',turnFrames=scenario===0?8:4,dive=scenario===0?22:12
       for(let i=0;i<90&&!p.impact;i++){
         if(i===0||i===turnFrames)await swap(turn,code,i===0)
         if(i===dive)await swap('s','KeyS',true)
@@ -194,7 +198,7 @@ try{
       await page.locator('#play').click()
       state=await tick(0)
       const restart=async(expected,label)=>{
-        const next=createCylinderTerrain(expected),pilot=cylinderPilot(next)
+        const next=createCylinderTerrain(expected),pilot=launch(next)
         assert(state.hud&&state.time===0)
         assert.equal(state.agl,Math.round(next.terrain.agl(pilot.x,pilot.y,pilot.z)))
         assert.equal(state.speed,Math.round(pilot.speed))
@@ -219,13 +223,16 @@ try{
       }
       const steps=async n=>{for(let i=0;i<n;i++)await step()}
       await steps(8)
-      await capture('Low chase before climb')
+      await capture('Chase before climb')
+      // Both seeds already start above the old orbit band. Use matched
+      // inputs for an 11.4 km climb relative to each elevated departure.
+      const departure=p.y
       await swap('w','KeyW',true);await steps(8);await swap('w','KeyW',false)
-      for(let i=0;i<167&&state.agl<2920;i++)await step()
-      assert(state.agl>=2920&&state.agl<3120,'Climb to the fixed wall review band')
+      await steps(20)
+      assert(Math.abs(p.y-departure-8600)<100&&state.agl>12000,'Climb above the near ridges')
       await swap('s','KeyS',true);await steps(8);await swap('s','KeyS',false)
       await steps(5)
-      assert(state.agl>3300&&state.agl<3850&&Math.abs(p.pitch)<.05)
+      assert(Math.abs(p.y-departure-11400)<100&&state.agl>13000&&Math.abs(p.pitch)<.05)
       await capture('Level chase before Orbit')
       await page.keyboard.press('c')
       state=await tick(0)
@@ -283,9 +290,15 @@ try{
       }
       for(let i=0;i<110&&state.agl<25500;i++)await step()
       assert(state.agl>=25500)
-      await swap('s','KeyS',true);await steps(10);await swap('s','KeyS',false)
+      // At full boost the jet moves 20 km per second. Give the descent
+      // a level run-in and a shallower pitch to catch each detail switch.
+      // 43819 needs a longer run-in so both sides of each detail switch
+      // remain visible above the rising shoulders at this travel speed.
+      if(descent&&seed===43819)await steps(20)
+      const diveSteps=descent?5:10
+      await swap('s','KeyS',true);await steps(diveSteps);await swap('s','KeyS',false)
       if(ceiling){
-        for(let i=0;i<220&&p.y>29000;i++)await step()
+        for(let i=0;i<220&&p.y>33100;i++)await step()
         await swap('Shift','ShiftLeft',false)
         await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
         await steps(18)
@@ -315,11 +328,10 @@ try{
         }
         assert(gate===gates.length)
         await swap('Shift','ShiftLeft',false)
-        await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
-        // In the dry valley we level out above a rising shoulder. Cross it
-        // before the recovery shot; keep all six descent gates unchanged.
-        const recoverySteps=seed===43819?60:22
-        for(let i=0;i<recoverySteps;i++){await step();low=Math.min(low,state.agl)}
+        await swap('w','KeyW',true)
+        for(let i=0;i<diveSteps;i++){await step();low=Math.min(low,state.agl)}
+        await swap('w','KeyW',false)
+        for(let i=0;i<22;i++){await step();low=Math.min(low,state.agl)}
         // Recover clear of the next ridge as well as leaving space at
         // the lowest point of this faster pass through a steeper world.
         assert(low>1200&&low<5200&&state.agl>3200&&Math.abs(p.pitch)<.05)
@@ -338,7 +350,7 @@ try{
         advance(p,controls,.08,field.terrain,cylinderFlight)
         state=await tick(80)
         verify()
-        if(i===24)await capture('Low approach')
+        if(i===24)await capture('Approach before boost')
         if(i===86)await capture('Boosted climb')
       }
     }
@@ -356,7 +368,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${landscape?'LANDSCAPE / STOCK CHASE':ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · ${cylinderRadius/1000} km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER · 4× <small>${landscape?'LANDSCAPE / STOCK CHASE':ceiling?'CEILING & RECOVERY':descent?'DESCENT THROUGH DETAIL BANDS':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · ${cylinderRadius/1000} km RADIUS · METRES ${lowQuality?'· LOW GRAPHICS':''}</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
