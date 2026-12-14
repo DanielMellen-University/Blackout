@@ -293,7 +293,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float dry=dryCoast();
           vec3 deep=mix(vec3(.060,.227,.346),vec3(.074,.242,.302),dry);
           vec3 shelfHue=mix(vec3(.063,.373,.47),vec3(.098,.337,.377),dry);
-          vec3 edgeHue=mix(vec3(.045,.615,.596),vec3(.145,.491,.466),dry);
+          #ifndef WALL
+            vec3 edgeHue=mix(vec3(.056,.550,.544),vec3(.143,.470,.447),dry);
+          #endif
           vec3 sea=mix(deep,shelfHue,shelf*.83);
           #ifdef WALL
             sea=mix(sea,mix(vec3(.128,.385,.466),vec3(.142,.363,.384),dry),coast);
@@ -323,7 +325,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             float crest=smoothstep(.68,.98,swell)*smoothstep(-.13,.22,lap)*close*(1.-smoothstep(.38,1.92,fwidth(wave)));
             color+=vec3(.07,.14,.16)*(wash+.22*lap)*clear;
             color+=vec3(.031,.050,.058)*crest*(.55+.45*view);
-            color=mix(color,vec3(.75,.91,.86),max(.62*reef,foam)*(.9-.27*view));
+            color=mix(color,vec3(.72,.87,.82),max(.58*reef,.91*foam)*(.9-.27*view));
           #endif
           gl_FragColor=vec4(air(color),1.);
           #endif
@@ -394,15 +396,23 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             float cliffs=scarp;
           #endif
           vec3 color=mix(soil,stone,cliffs);
+          float dry=dryCoast();
+          vec3 shore=mix(vec3(.83,.70,.46),vec3(.807,.662,.423),dry);
           #ifdef WALL
             float sand=.41*(1.-smoothstep(8.,137.,elevation-waterLevel+64.*coarse))*(1.-smoothstep(10.,85.,waterLevel));
+            float damp=(1.-smoothstep(1.,17.,elevation-waterLevel+11.*coarse))*dry;
+            shore=mix(shore,vec3(.527,.401,.261),damp*.72);
           #else
-            float sand=1.-smoothstep(5.,28.,elevation+13.*coarse);
+            // Dry sand gives way to a darker, narrow wet shore. Keep exposed
+            // coastal cliffs rocky and give inland tarns their own treatment.
+            float bank=elevation-waterLevel;
+            float coastal=1.-smoothstep(10.,85.,waterLevel);
+            float sand=(1.-smoothstep(6.,34.,bank+14.*coarse+7.*mottle))*coastal
+              *(1.-.61*smoothstep(.15,.45,slope));
+            float damp=(1.-smoothstep(1.2,14.6,bank+5.*mottle))*coastal;
+            vec3 wetSand=mix(vec3(.470,.459,.33),vec3(.527,.401,.261),dry);
+            shore=mix(shore,wetSand,damp*.69);
           #endif
-          float dry=dryCoast();
-          float damp=(1.-smoothstep(1.,17.,elevation-waterLevel+11.*coarse))*dry;
-          vec3 shore=mix(vec3(.83,.70,.46),vec3(.807,.662,.423),dry);
-          shore=mix(shore,vec3(.527,.401,.261),damp*.72);
           color=mix(color,shore+vec3(.22,.16,.076)*mottle,sand);
           vec3 wet=mix(vec3(.58,.57,.47)+vec3(.12,.11,.08)*mottle,stone*.79,cliffs);
           color=mix(color,wet,tarnEdge()*.68);
