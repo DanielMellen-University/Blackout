@@ -269,7 +269,7 @@ it('steers toward the selected wing upright, sideways, inverted and nose-up',()=
 it('leans into a turn relative to the pilot without redirecting the nose',()=>{
   for(const roll of [0,Math.PI/2,Math.PI]) for(const sign of [1,-1]){
     const p=start()
-    p.y=3000
+    p.y=12000
     p.attitude.setFromAxisAngle(new Vector3(0,0,1),roll)
     advance(p,new Set([sign>0?'KeyA':'KeyD']),.65,flat)
     const local=p.attitude.clone().invert().multiply(p.hullPose)
@@ -280,7 +280,7 @@ it('leans into a turn relative to the pilot without redirecting the nose',()=>{
     expect(tip.z).toBeCloseTo(0,8)
     advance(p,new Set([sign>0?'KeyD':'KeyA']),.08,flat)
     expect(p.lean*sign).toBeLessThan(0)
-    advance(p,new Set(),1.05,flat)
+    advance(p,new Set(),7.6,flat)
     expect(Math.abs(p.lean)).toBeLessThan(.001)
     expect(p.hullPose.angleTo(p.attitude)).toBeLessThan(.001)
   }
@@ -298,4 +298,42 @@ it('eases shallow Q/E rolls only after five seconds and leaves steep rolls alone
     if(hold===.1) expect(Math.abs(p.bank)).toBeLessThan(.01)
     else expect(p.bank).toBeCloseTo(bank,6)
   }
+})
+
+it('eases steering lean over 2.5 seconds and levels after five without extra yaw',()=>{
+  for(const key of ['KeyA','KeyD']){
+    const p=start()
+    advance(p,new Set([key]),.65,flat)
+    const lean=p.lean
+    const coast=(dt:number)=>advance(p,new Set(),dt,flat)
+    coast(.5)
+    expect(p.lean/lean).toBeGreaterThan(.9)
+    const heading=p.yaw
+    coast(.75)
+    expect(p.lean/lean).toBeCloseTo(.6,4)
+    coast(1.25)
+    expect(p.lean/lean).toBeCloseTo(.2,4)
+    coast(2.5)
+    expect(p.lean/lean).toBeCloseTo(.2,4)
+    coast(1.25)
+    expect(p.lean/lean).toBeCloseTo(.1,4)
+    coast(1.25)
+    expect(p.hullPose.angleTo(p.attitude)).toBeLessThan(.0001)
+    expect(p.yaw).toBeCloseTo(heading,5)
+  }
+})
+
+it('recovers a moderate manual bank and gives fresh roll input priority',()=>{
+  const p=start()
+  advance(p,new Set(['KeyQ']),.25,flat)
+  advance(p,new Set(),5,flat)
+  expect(Math.abs(p.bank)).toBeGreaterThan(.65)
+  advance(p,new Set(),3.5,flat)
+  expect(Math.abs(p.bank)).toBeLessThan(.01)
+  advance(p,new Set(['KeyA']),.5,flat)
+  const lean=p.lean
+  advance(p,new Set(['KeyE']),.01,flat)
+  expect(p.lean/lean).toBeGreaterThan(.97)
+  advance(p,new Set(),3,flat)
+  expect(Math.abs(p.lean)).toBeLessThan(.003)
 })

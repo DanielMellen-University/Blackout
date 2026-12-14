@@ -4,10 +4,15 @@ import { Quaternion, Vector3 } from 'three'
 const { max, min, hypot, exp } = Math
 export const cruise = 1000, nitroMax = 3000
 const acceleration = 150
+const settleSeconds = 2.5, assistDelay = 5
+function ease(t:number) {
+  t=min(1,max(0,t))
+  return t*t*(3-2*t)
+}
 
 export function start() {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
-    attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, direction: new Vector3(0,0,1),
+    attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
@@ -25,7 +30,7 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
     if (p.levelDelay < 0) {
       const { x,y,z,w } = p.attitude
       const tilt = Math.atan2(2*(x*y+w*z), 1-2*(x*x+z*z))
-      if (Math.abs(tilt) > 35*Math.PI/180 || Math.abs(p.pitch) > 1.35) {
+      if (Math.abs(tilt) > 55*Math.PI/180 || Math.abs(p.pitch) > 1.35) {
         p.levelDelay = Infinity
       } else {
         const ease = min(1, -p.levelDelay / .65)
@@ -47,7 +52,26 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
 
   // Lean about the local nose, keeping the steering frame independent.
   // Both the visible wings and contact points follow this same pose.
-  p.lean += (-p.steer * Math.PI / 4 - p.lean) * (1 - exp(-6 * dt))
+  if (turn) {
+    p.lean += (-p.steer * Math.PI / 4 - p.lean) * (1 - exp(-6 * dt))
+    p.releaseLean=p.lean
+    p.releaseAge=0
+  } else {
+    // Unwind most of the steering lean without continuing the turn.
+    // Leave a small bank for the hands-off assist. Manual roll takes
+    // precedence and cancels the remaining lean without a step.
+    if (roll && p.releaseLean) {
+      p.releaseLean=0
+    }
+    if (p.releaseLean) {
+      p.releaseAge+=dt
+      const settle=ease(p.releaseAge/settleSeconds)
+      const level=ease((p.releaseAge-assistDelay)/settleSeconds)
+      p.lean=p.releaseLean*(.8*(1-settle)+.2*(1-level))
+    } else {
+      p.lean*=exp(-2*dt)
+    }
+  }
   p.hullPose.copy(p.attitude).multiply(rotation.setFromAxisAngle(nose,p.lean))
 
   // Momentum follows the nose with a short lag, including on reversal.
@@ -89,7 +113,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
   if (count && p.state === 'flying') {
-    if (keys.has('KeyQ') || keys.has('KeyE') || keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = 5
+    if (keys.has('KeyQ') || keys.has('KeyE') || keys.has('KeyA') || keys.has('KeyD')) p.levelDelay = assistDelay
   }
   for (let i = 0; i < count && p.state === 'flying'; i++) {
     const turn = axis('KeyA', 'KeyD')
