@@ -149,47 +149,52 @@ export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   geo.setAttribute('position',pos)
   geo.setAttribute('coarse',target)
   if(slopes)geo.setAttribute('slopes',slopes)
-  // Wrap the sample cache, never the world coordinates. On a two-cell
-  // move only the entering strips need fresh height and slope probes.
-  const size=width*width
-  const xs=new Float64Array(size).fill(NaN),zs=new Float64Array(size)
-  const colors=new Uint16Array(size)
-  const heights=new Float32Array(size),normals=faceted ? null : new Float32Array(size*2)
-  function slot(x:number,z:number){
-    return ((z%width+width)%width)*width+(x%width+width)%width
-  }
+  // Moves are always by an even number of cells. That preserves the phase
+  // of the coarse targets, so retained vertices can move as whole records.
+  // copyWithin handles the overlapping copy; the entering columns replace
+  // any entries that wrapped across a row boundary.
+  const data=vertices.array
   let lastX=Infinity,lastZ=Infinity
   function update(x:number,z:number){
     const cx=2*floor(x/(step*2)),cz=2*floor(z/(step*2))
     const dx=floor(x/step)-cx,dz=floor(z/step)-cz
     geo.setIndex(indices[step===steps[0]?4:dx+2*dz]!)
     if(cx===lastX&&cz===lastZ)return 0
+    const shiftX=cx-lastX, shiftZ=cz-lastZ
+    const overlap=abs(shiftX)<width&&abs(shiftZ)<width
+    if(overlap){
+      const offset=(shiftZ*width+shiftX)*stride
+      data.copyWithin(max(0,-offset),max(0,offset))
+    }
     lastX=cx
     lastZ=cz
-    let count=0,i=0,wet=false,dry=false
-    for(let b=cz-radius;b<=cz+radius;b++)for(let a=cx-radius;a<=cx+radius;a++,i++){
-      const k=slot(a,b),u=a*step,v=b*step
-      if(xs[k]!==a||zs[k]!==b){
-        count++
-        xs[k]=a
-        zs[k]=b
+    let count=0
+    for(let row=0;row<width;row++){
+      const fillRow=!overlap||row+shiftZ<0||row+shiftZ>=width
+      const begin=fillRow||shiftX<0 ? 0 : width-shiftX
+      const end=fillRow||shiftX>=0 ? width : -shiftX
+      const v=(cz-radius+row)*step
+      for(let col=begin;col<end;col++){
+        const i=row*width+col, u=(cx-radius+col)*step
         const {dry,high}=field.climate(u,v)
-        colors[k]=Math.round(dry*255)+256*Math.round(high*255)
-        heights[k]=field.height(u,v)
-        if(normals){
-          normals[k*2]=field.height(u-8,v)-field.height(u+8,v)
-          normals[k*2+1]=field.height(u,v-8)-field.height(u,v+8)
+        pos.setXYZ(i,u,field.height(u,v),v)
+        zones.setX(i,Math.round(dry*255)+256*Math.round(high*255))
+        // Preceding even rows and columns are already current.
+        const m=i-(col&1)-(row&1)*width
+        target.setXYZ(i,pos.getX(m),pos.getY(m),pos.getZ(m))
+        zones.setY(i,zones.getX(m))
+        if(slopes){
+          slopes.setXY(i,field.height(u-8,v)-field.height(u+8,v),field.height(u,v-8)-field.height(u,v+8))
+          slopes.setZ(i,slopes.getX(m))
+          slopes.setW(i,slopes.getY(m))
         }
       }
-      // Coarse targets are a subset of these same samples.
-      if(heights[k]!<=0)wet=true
+      count+=end-begin
+    }
+    let wet=false,dry=false
+    for(let i=1;i<data.length&&!(wet&&dry);i+=stride){
+      if(data[i]!<=0)wet=true
       else dry=true
-      pos.setXYZ(i,u,heights[k]!,v)
-      // Even rows and columns already exist in this traversal.
-      const pa=a-(a&1),pb=b-(b&1),m=slot(pa,pb)
-      zones.setXY(i,colors[k]!,colors[m]!)
-      target.setXYZ(i,pa*step,heights[m]!,pb*step)
-      if(slopes && normals)slopes.setXYZW(i,normals[k*2]!,normals[k*2+1]!,normals[m*2]!,normals[m*2+1]!)
     }
     geo.userData.wet=wet
     geo.userData.dry=dry
@@ -198,9 +203,7 @@ export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   }
   function reseed(next:number,nextField=inletField(next)){
     field=nextField
-    // The next update must replace every cached height, zone and slope,
-    // even when a restart returns to the very same grid cell.
-    xs.fill(NaN)
+    // Force a full refill even when the new world launches in the same cell.
     lastX=lastZ=Infinity
   }
   return {step,geo,update,reseed}
