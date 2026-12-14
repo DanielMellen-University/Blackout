@@ -86,6 +86,7 @@ sun.position.set(-5,4,7)
 scene.add(sun)
 if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
 let resized=true,frameQueued=false,frameReady=false,graphicsLost=false
+let windowFocused=document.hasFocus()
 function queueFrame(){
   if(!frameReady||frameQueued||graphicsLost)return
   frameQueued=true
@@ -332,7 +333,14 @@ function help(){
 }
 el('help').onclick=help
 el('back').onclick=()=>manual.close()
-window.addEventListener('blur',pause)
+window.addEventListener('blur',()=>{
+  windowFocused=false
+  pause()
+})
+window.addEventListener('focus',()=>{
+  windowFocused=true
+  queueFrame()
+})
 // A lost graphics context must not advance a plane the player cannot see.
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
@@ -486,7 +494,7 @@ function frame(now:number){
     home()
   }
   if(phase==='flying'||phase==='burst'||
-    (phase==='ready'&&!document.hidden&&(!reduceMotion.matches||hangar.dialog.open)))queueFrame()
+    (phase==='ready'&&!document.hidden&&windowFocused&&(!reduceMotion.matches||hangar.dialog.open)))queueFrame()
 }
 if(import.meta.env.DEV && shot){
   // Freeze the ordinary renderer at time zero with the same world flags as free flight.

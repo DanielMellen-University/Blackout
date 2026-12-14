@@ -21,7 +21,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | M | Toggle optional engine and wind sound |
 | Middle drag / wheel | Look around / zoom in external views |
 
-A paused flight or impact screen does not keep requesting graphics frames. With the browser or OS set to reduce motion, the main menu also rests between input and resize events; Customize keeps its live aircraft preview. If the browser temporarily loses graphics, flight pauses so you can resume the same world and position after it recovers.
+A paused flight or impact screen does not keep requesting graphics frames. With the browser or OS set to reduce motion, the main menu also rests between input and resize events; Customize keeps its live aircraft preview. The menu rests whenever the window loses focus and animates again when you come back. If the browser temporarily loses graphics, flight pauses so you can resume the same world and position after it recovers.
 
 Sound starts off. Toggle it with M or in How to play. The game remembers your choice on this browser and fades sound out on pause or impact.
 
