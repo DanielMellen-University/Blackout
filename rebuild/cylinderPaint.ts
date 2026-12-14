@@ -393,7 +393,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float cliffZ=fleck(vec2(mark.x*2272.,elevation/261.))+.34*fleck(vec2(mark.x*6710.,elevation/91.));
           float exposure=abs(dot(face,along));
           float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
-          float layers=.5+.5*sin(elevation*.027+9.*coarse+5.*veins);
+          // Distant and edge-on rock was repeating into tight stripes.
+          // Average out only the unresolved layers; retain close rock detail.
+          float layerPhase=elevation*.027+9.*coarse+5.*veins;
+          float layerDetail=clamp(1.22-.62*fwidth(layerPhase),0.,1.)*clamp(1.26-.000041*dist,.36,1.);
+          float layers=.5+.5*layerDetail*sin(layerPhase);
           stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
           stone*=1.+veins*.38+.12*mottle;
           #ifdef WALL
