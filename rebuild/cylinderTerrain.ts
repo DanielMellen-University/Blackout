@@ -87,8 +87,13 @@ export function createCylinderTerrain(seed:number){
       const shelfWidth=breadth*(690+280*sin(ahead/6260+phase))
       const shore=abs(across-channel-side*.56*bay)-shelfWidth-bay+narrows*.39*shelfWidth
       const flood=24+21*ramp(-.10,.06,coast)
-      const apron=shore>0?ramp(0,1600,shore)*(100+plains*.27+dryBasin*66)+flood*ramp(0,390,shore):
+      const broadApron=shore>0?ramp(0,1600,shore)*(100+plains*.27+dryBasin*66)+flood*ramp(0,390,shore):
           -85*ramp(0,940,-shore)
+      // Use the same shallow slope across the wet line. Starting both
+      // banks with different quadratic ramps made a smooth shoreline
+      // pick up regular teeth when the contact lattice interpolated it.
+      const wetBank=1-ramp(16,38,abs(shore))
+      const apron=broadApron+(shore*.009-broadApron)*wetBank
       const shoulder=max(0,abs(across-channel-side*.4*bay)-(2400+850*sin(ahead/13600+t)+.78*bay))
       const asym=side*(across-channel)<0?.76+warmth*.20:1.15
       const serration=n(U,V,52,16400,32)+.29*n(U,V,109,8350,33)
