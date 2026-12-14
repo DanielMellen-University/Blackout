@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { cylinderSky } from './cylinderSky'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
-import { cylinderMaterials, climatePalette, terrainGrain } from './cylinderMaterials'
+import { cylinderMaterials, climatePalette, terrainGrain, terrainLayers } from './cylinderMaterials'
 import { createCylinderSun, penumbraStart, penumbraEnd } from './cylinderSun'
 import { cylinderGradePitch } from './cylinderGrades'
 import { hash } from './terrainNoise'
@@ -383,9 +383,17 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
             vec3 normal=normalize(up-along*gradeAt.x*R/(R-elevation)-vec3(0.,0.,gradeAt.y));
             float slope=1.-dot(normal,up);
             float lee=clamp(.63*dot(normal,along)+.77*normal.z,-.65,.65);
+            // The outer ring touches the wall at 12 ± 1 cells. Match its
+            // rock and soil here, then fade to the texture-free far field.
+            float range=smoothstep(13.,20.,wallSpan);
+            vec3 weather=vec3(0.);
+            if(wallSpan<20.){
+              ${terrainLayers}
+              weather=(1.-range)*vec3(coarse,mottle,veins);
+            }
             float cliffs,snow;
-            vec3 col=paintLand(slope,lee,smoothstep(13.,20.,wallSpan),
-              length(world-cameraPosition),vec3(0.),cliffs,snow);
+            vec3 col=paintLand(slope,lee,range,
+              length(world-cameraPosition),weather,cliffs,snow);
             float light=dot(normal,sun(up));
             col=habitatLight(col,light,1.);
             gl_FragColor=vec4(air(col),1.);

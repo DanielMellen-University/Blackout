@@ -97,7 +97,7 @@ export const cylinderMaterials=climatePalette+`
   }
 `
 
-export const terrainGrain=`
+export const terrainLayers=`
   // Grain stays registered at the longitude seam and 65,536 m axial
   // rebases: integer turns around x and multiples of 1/64 in y. Skew
   // the projections through height so vertical cliffs do not smear.
@@ -106,23 +106,25 @@ export const terrainGrain=`
     +vec2(.63,-1.)*broadHeight);
   float mottle=fleck(vec2(39.*mark.x-.046875*mark.y,13.*mark.x+.140625*mark.y)
     +vec2(.17,-.29)*(elevation/8920.)+vec2(.21,.12)*coarse);
-  #ifdef WALL
-    float range=smoothstep(13.,20.,wallSpan);
-    float alpine=range*smoothstep(2800.,8050.,elevation+2400.*coarse);
-  #else
-    const float range=0.;
-    float grit=fleck(vec2(1237.*mark.x+1.25*mark.y,384.*mark.x-4.1875*mark.y)
-      +vec2(.43,.86)*(elevation/207.));
-  #endif
   // Project the mineral cuts onto the dominant wall planes. Do not
   // project the same planar noise up a steep face: it forms long spikes.
   float stratum=elevation/3280.+.21*coarse+.11*mottle;
   float cutX=fleck(vec2(mark.y*.234375+.19*stratum,stratum-.03125*mark.y));
   float cutZ=fleck(vec2(mark.x*81.-.13*stratum,.91*stratum+13.*mark.x));
   float veins=mix(cutZ,cutX,smoothstep(.16,.80,abs(dot(normal,along))));
+`
+
+export const terrainGrain=`
+  ${terrainLayers}
   #ifdef WALL
+    float range=smoothstep(13.,20.,wallSpan);
+    float alpine=range*smoothstep(2800.,8050.,elevation+2400.*coarse);
     // Keep the broad rock cuts legible when fine layers mip to grey.
     veins=mix(veins,.39*mottle+.18*coarse,.61*range);
+  #else
+    const float range=0.;
+    float grit=fleck(vec2(1237.*mark.x+1.25*mark.y,384.*mark.x-4.1875*mark.y)
+      +vec2(.43,.86)*(elevation/207.));
   #endif
   float lee=clamp(.63*dot(normal,along)+.77*normal.z,-.65,.65);
   float cliffs,snow;
