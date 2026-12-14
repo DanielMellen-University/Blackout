@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cylinderStep } from '../rebuild/cylinderCoordinates'
+import { cylinderLaunchYaw, cylinderStep } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain, type CylinderTerrain } from '../rebuild/cylinderTerrain'
 
 function crossing(sample:(u:number)=>number,lo:number,hi:number){
@@ -81,4 +81,30 @@ it('keeps open-world coasts aligned with sea level beyond the launch province',(
       expect(Math.abs(analytic-coarse)).toBeLessThan(.30)
     }
   }
+})
+
+it('keeps the mouth open on both banks as the inlet passes to the outer rings',()=>{
+  const dx=Math.sin(cylinderLaunchYaw),dz=Math.cos(cylinderLaunchYaw)
+  const errors:number[]=[]
+  // Search inwards from each bank. The channel may have islands and
+  // several arms, so the middle is not necessarily a water sample.
+  function outerBank(sample:(x:number)=>number){
+    for(let x=18900;x>=-19200;x-=300){
+      if(sample(x)<0)return crossing(sample,x,x+300)
+    }
+    throw Error('The visible channel vanished before reaching the next bank')
+  }
+  for(const seed of [43819,3721,616,2450242805]){
+    const field=createCylinderTerrain(seed)
+    for(let front=18000;front<=42000;front+=1200)for(const side of [-1,1]){
+      const point=(x:number)=>[field.launchArc+front*dx+side*x*dz,front*dz-side*x*dx] as const
+      const analytic=outerBank(x=>field.raw(...point(x)))
+      const ring=outerBank(x=>coarseBank(field,...point(x),128))
+      errors.push(Math.abs(analytic-ring))
+    }
+  }
+  errors.sort((a,b)=>a-b)
+  // A point spanning two elbows may resolve a different branch. Bound
+  // the typical bank over many diagonals, not just one fortunate pose.
+  expect(errors[Math.floor(.95*errors.length)]).toBeLessThan(100)
 })

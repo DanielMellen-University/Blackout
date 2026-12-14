@@ -1,4 +1,5 @@
 import { circumference, cylinderLaunchYaw, cylinderStartArc, deltaArc, wrapArc } from './cylinderCoordinates'
+import { alluvium, bankRise } from './cylinderHydrology'
 import { hash, ramp } from './terrainNoise'
 
 type Field=(arc:number,z:number,around:number,span:number,channel:number)=>number
@@ -99,14 +100,6 @@ function drainage(seed:number){
     if(cell&&cell.i===i&&cell.j===j)return cell
     return cells[key]=catchment(i,j)
   }
-}
-
-// Near a shoreline, a single signed grade keeps the camera, contact
-// surface and the 9 / 37 m meshes on precisely the same bank.
-function alluvium(shore:number,ripple:number){
-  const depth=max(-330,shore*.048)
-  const shelf=ramp(320,3910,shore)*(106+178*ramp(-.42,.55,ripple))
-  return depth+shelf
 }
 
 /**
@@ -237,7 +230,7 @@ export function createCylinderGeology(seed:number,n:Field){
     // a pair of matching walls. Lower spurs turn with the waterline.
     const outcrop=sin(front/5890+phase)+.63*strata
     const width=6240+1840*fault+870*folds+1740*outcrop
-    const apron=ramp(560,5280,bank)*ramp(1230,4300,dist)
+    const apron=bankRise(bank)*ramp(1230,4300,dist)
     const riser=ramp(1600,width+4400,dist)
     const toe=ramp(width-2460,width+1530,dist)
     const coldShelf=ramp(width+280,16170+3070*fan,dist)
