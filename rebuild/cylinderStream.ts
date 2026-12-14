@@ -114,9 +114,10 @@ export function createCylinderStream(spawn=startWorker){
       lastStride=stride;lastX=x;lastZ=wz
     }
     if(!lastTile){misses++;return false}
-    const p=2*(((z-wz*dim)/stride)*cylinderTileSide+(u-ux*dim)/stride)
+    const p=3*(((z-wz*dim)/stride)*cylinderTileSide+(u-ux*dim)/stride)
     out[index]=lastTile.data[p]!
     out[index+1]=lastTile.data[p+1]!
+    out[index+2]=lastTile.data[p+2]!
     hits++
     return true
   }

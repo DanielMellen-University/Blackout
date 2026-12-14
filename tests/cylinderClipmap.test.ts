@@ -9,7 +9,7 @@ function sample(g:CylinderGrid,u:number,z:number,water:boolean){
   const pos=g.geometry.getAttribute('position'),bed=g.geometry.getAttribute('bed')
   const halfX=-pos.getX(0),halfZ=-pos.getZ(0)
   const i=(z+halfZ)*(2*halfX+1)+u+halfX
-  const angle=(g.offset.x+u*g.spacing+(water?0:bed.getZ(i)))/cylinderRadius
+  const angle=(g.offset.x+u*g.spacing+(water?g.geometry.getAttribute('waterShift').getX(i):bed.getZ(i)))/cylinderRadius
   const radius=cylinderRadius-(water?bed.getW(i):bed.getX(i))
   return new Vector3(radius*Math.sin(angle),cylinderRadius-radius*Math.cos(angle),g.offset.y+z*g.spacing)
 }
@@ -58,7 +58,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   expect(bed.array).not.toEqual(original)
   grid.move(a,circumference-.03,16019,true)
   expect(bed.array).toEqual(original)
-  expect(grid.stats().bytes).toBeLessThan(1800000)
+  expect(grid.stats().bytes).toBeLessThan(2200000)
   expect(grid.stats().indices).toBe(825600)
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()

@@ -37,7 +37,7 @@ it('fetches periodic tiles near the player and returns the exact float32 surface
   expect(workers).toHaveLength(0)
   stream.tick(circumference-45,-130,1100,-850)
   expect(workers).toHaveLength(2)
-  const out=new Float32Array(2)
+  const out=new Float32Array(3)
   for(let i=0;i<24;i++){
     const worker=workers[i%2]!,job=worker.next
     if(!job)continue
@@ -47,6 +47,7 @@ it('fetches periodic tiles near the player and returns the exact float32 surface
     expect(stream.sample(x,z,job.stride,out,0)).toBe(true)
     expect(out[0]).toBe(Math.fround(field.vertex(x,z)))
     expect(out[1]).toBe(Math.fround(field.aridity(x*cylinderStep,z*cylinderStep)))
+    expect(out[2]).toBe(Math.fround(field.waterVertex(x,z)))
   }
   expect(stream.stats().hits).toBeGreaterThan(15)
 })
@@ -56,7 +57,7 @@ it('discards older epochs on restart and stops cleanly if a worker fails',()=>{
   stream.restart(73);stream.tick(0,200,1000,0)
   const old=workers[0]!.next!
   stream.restart(43819);stream.restart(73);stream.tick(0,200,1000,0)
-  const data=new Float32Array(cylinderTileSide*cylinderTileSide*2)
+  const data=new Float32Array(cylinderTileSide*cylinderTileSide*3)
   workers[0]!.deliver(data)
   expect(workers[0]!.next!.epoch).not.toBe(old.epoch)
   expect(workers[0]!.next!.seed).toBe(73)
@@ -70,7 +71,7 @@ it('discards older epochs on restart and stops cleanly if a worker fails',()=>{
 it('keeps worker tiles, messages and queues bounded along a high-speed route and repeated restarts',()=>{
   const {stream,workers}=harness()
   stream.restart(73)
-  const tile=new Float32Array(cylinderTileSide*cylinderTileSide*2)
+  const tile=new Float32Array(cylinderTileSide*cylinderTileSide*3)
   for(let n=0;n<340;n++){
     if(n>0&&n%83===0)stream.restart(n)
     stream.tick((circumference-300+370*n)%circumference,1117*n,2400,1100)
@@ -80,7 +81,7 @@ it('keeps worker tiles, messages and queues bounded along a high-speed route and
     expect(stream.stats().queued).toBeLessThanOrEqual(40)
     expect(stream.stats().jobs).toBeLessThanOrEqual(2)
     expect(stream.stats().resident).toBeLessThanOrEqual(120)
-    expect(stream.stats().bytes).toBeLessThanOrEqual(983040)
+    expect(stream.stats().bytes).toBeLessThanOrEqual(1474560)
   }
   stream.dispose()
   expect(stream.stats()).toMatchObject({resident:0,bytes:0,disabled:true,jobs:0})
@@ -105,6 +106,7 @@ it('produces identical clipmap buffers whether worker tiles arrive or the main t
       expect(a.index?.array).toEqual(b.index?.array)
       expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
       expect(a.getAttribute('grade').array).toEqual(b.getAttribute('grade').array)
+      expect(a.getAttribute('waterShift').array).toEqual(b.getAttribute('waterShift').array)
     }
   }
   expect(stream.stats().hits).toBeGreaterThan(1000)

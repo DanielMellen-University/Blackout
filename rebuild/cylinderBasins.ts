@@ -1,0 +1,64 @@
+import { circumference, cylinderStartArc, deltaArc, wrapArc } from './cylinderCoordinates'
+import { hash, ramp } from './terrainNoise'
+
+const cells=16
+const acrossSpan=circumference/cells
+const axialSpan=34000
+const {abs,cos,floor,hypot,sin}=Math
+export interface Basin {
+  arc:number
+  axial:number
+  across:number
+  along:number
+  cos:number
+  sin:number
+  level:number
+}
+
+/** Sparse closed tarns. A band of solid rim surrounds every water mask. */
+export function createBasins(seed:number,height:(u:number,z:number)=>number){
+  const cacheX=new Int32Array(64).fill(-1),cacheZ=new Float64Array(64)
+  const sites:Array<Basin|undefined>=new Array(64)
+  function cell(i:number,j:number){
+    const address=hash(i,j,92)&63
+    if(cacheX[address]===i&&cacheZ[address]===j)return sites[address]
+    cacheX[address]=i
+    cacheZ[address]=j
+    const e=hash(i,j,seed+521)
+    let site:Basin|undefined
+    if((e&255)<167){
+      const arc=(i+.30+.39*((e>>>8)&255)/255)*acrossSpan
+      const axial=(j+.31+.37*((e>>>16)&255)/255)*axialSpan
+      // Don't change the ordinary low launch approach.
+      if(abs(deltaArc(arc,cylinderStartArc))>18000||abs(axial)>18000){
+        const ground=height(arc,axial),s=hash(i,j,seed+875)
+        if(ground>760&&ground<8100){
+          const angle=((s>>>22)&1023)*Math.PI/510
+          site={arc,axial,across:3900+12*(s&255),along:2600+11*((s>>>8)&255),
+            cos:cos(angle),sin:sin(angle),level:5*Math.round((ground+85)/5)}
+        }
+      }
+    }
+    sites[address]=site
+    return site
+  }
+  function choose(arc:number,z:number){return cell(floor(wrapArc(arc)/acrossSpan)&(cells-1),floor(z/axialSpan))}
+  function distance(site:Basin,arc:number,z:number){
+    const a=deltaArc(arc,site.arc),b=z-site.axial
+    return hypot((a*site.cos+b*site.sin)/site.across,(-a*site.sin+b*site.cos)/site.along)
+  }
+  function shape(arc:number,z:number,y:number,out:{water:number}){
+    out.water=0
+    const site=choose(arc,z)
+    if(!site)return y
+    const d=distance(site,arc,z)
+    if(d>=1.43)return y
+    const rim=site.level-180+650*ramp(.42,.97,d)
+    // The visible basin and the water-mask boundary are inside a
+    // complete raised rim, even overlooking an abrupt lower valley.
+    const blend=1-ramp(1.12,1.43,d)
+    if(d<1.04)out.water=site.level
+    return y+(rim-y)*blend
+  }
+  return {shape,choose,distance}
+}

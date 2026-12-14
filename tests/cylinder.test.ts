@@ -202,7 +202,7 @@ it('keeps exact speed, attitude, and impact results when the fast clearance path
   }
   for(const expectedWater of [true,false]){
     const fast=probe(expectedWater),slow=probe(expectedWater)
-    const direct=createTerrainQuery(slow.f.height)
+    const direct=createTerrainQuery(slow.f.height,slow.f.height,slow.f.water)
     const keys=new Set(['ShiftLeft'])
     for(let i=0;i<15&&fast.p.state==='flying';i++){
       advance(fast.p,keys,.002,fast.f.terrain,cylinderFlight)
@@ -213,7 +213,7 @@ it('keeps exact speed, attitude, and impact results when the fast clearance path
   }
   for(const seed of seeds){
     const fast=plane(seed),slow=plane(seed)
-    const direct=createTerrainQuery(slow.f.height)
+    const direct=createTerrainQuery(slow.f.height,slow.f.height,slow.f.water)
     for(let i=0;i<62;i++){
       const keys=new Set(i>42?['KeyW','ShiftLeft']:['ShiftLeft'])
       advance(fast.p,keys,.075,fast.f.terrain,cylinderFlight)
@@ -237,4 +237,47 @@ it('widens the wet basin or keeps the arid valley narrow without erasing the coa
   expect(samples(73)).toBeGreaterThan(800)
   expect(samples(43819)).toBeGreaterThan(130)
   expect(samples(73)).toBeGreaterThan(samples(43819)*2)
+})
+
+it('holds seeded high lakes below a continuous solid rim, not the infinite sea plane',()=>{
+  for(const seed of [73,987654,3721,43819]){
+    const f=createCylinderTerrain(seed)
+    const visited=new Set<number>()
+    for(let x=0;x<circumference;x+=9000)for(let z=-134000;z<137000;z+=10000){
+      const basin=f.basinAt(x,z)
+      if(!basin||visited.has(basin.arc+basin.axial*578.5))continue
+      visited.add(basin.arc+basin.axial*578.5)
+      const {arc,axial,across,along,cos,sin,level}=basin
+      expect(level).toBeGreaterThan(700)
+      expect(f.height(arc,axial)).toBeLessThan(level-164)
+      expect(f.terrain.isWater(arc,axial)).toBe(true)
+      expect(f.terrain.agl(arc,level+82,axial)).toBeCloseTo(82,3)
+      expect(f.water(arc+circumference,axial)).toBeCloseTo(f.water(arc,axial),6)
+      // Probe the full rim, not just a favourable point.
+      for(let i=0;i<24;i++){
+        const angle=i*Math.PI/12
+        const u=across*1.025*Math.cos(angle),v=along*1.025*Math.sin(angle)
+        const x=arc+u*cos-v*sin,z=axial+u*sin+v*cos
+        expect(f.height(x,z)).toBeGreaterThan(level+359)
+        expect(f.terrain.isWater(x,z)).toBe(false)
+      }
+    }
+    expect(visited.size).toBeGreaterThan(5)
+  }
+})
+
+it('collides with the curved water plane before the floor of a high lake',()=>{
+  const f=createCylinderTerrain(73)
+  let site
+  for(let z=-120000;z<=120000&&!site;z+=10500)for(let x=0;x<circumference&&!site;x+=11000)site=f.basinAt(x,z)
+  expect(site).toBeTruthy()
+  const {arc,axial,level}=site!
+  const p=start()
+  p.x=arc;p.y=level+18;p.z=axial;p.speed=1000
+  p.attitude.setFromAxisAngle(new Vector3(1,0,0),.38)
+  p.direction.copy(forward).applyQuaternion(p.attitude)
+  advance(p,new Set(),.08,f.terrain,cylinderFlight)
+  expect(p.state).toBe('impact')
+  expect(p.impact?.water).toBe(true)
+  expect(p.impact?.point.y).toBeCloseTo(level,3)
 })

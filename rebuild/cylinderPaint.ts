@@ -56,7 +56,7 @@ export function createCylinderPaint(){
     uniform float clock;
     varying vec3 world;
     varying vec2 mark,gradeAt;
-    varying float elevation,aridity;
+    varying float elevation,aridity,waterLevel;
     const float R=${cylinderRadius.toFixed(1)};
     vec3 radial(){return normalize(vec3(-world.x,R-origin.y-world.y,0.));}
     vec3 sun(){return normalize(vec3(-.48+.28*tone.x,.62,.57+.29*tone.y));}
@@ -81,21 +81,23 @@ export function createCylinderPaint(){
       side:T.DoubleSide,
       vertexShader:`
         attribute vec4 bed;
+        attribute float waterShift;
         attribute vec2 grade;
         uniform vec2 offset;
         uniform vec3 origin;
         uniform float spacing;
         varying vec3 world;
         varying vec2 mark,gradeAt;
-        varying float elevation,aridity;
+        varying float elevation,aridity,waterLevel;
         const float R=${cylinderRadius.toFixed(1)}, C=${circumference.toFixed(6)};
         void main(){
           vec2 uv=offset+position.xz*spacing;
           // Keep detail fixed to the surface, including at the wrap.
           mark=vec2((uv.x+origin.x)/C,(uv.y+origin.z)/1024.);
-          elevation=bed.x; aridity=bed.y; gradeAt=grade;
+          elevation=bed.x; aridity=bed.y; gradeAt=grade; waterLevel=bed.w;
           #ifdef WATER
-            float r=R-bed.w;
+            uv.x+=waterShift;
+            float r=R-waterLevel;
           #else
             uv.x+=bed.z;
             float r=R-elevation;
@@ -107,17 +109,18 @@ export function createCylinderPaint(){
       `,
       fragmentShader:context+(water?`
         void main(){
-          if(elevation>0.)discard;
+          if(elevation>waterLevel)discard;
           vec3 up=radial();
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
-          float depth=max(0.,-elevation);
+          float depth=max(0.,waterLevel-elevation);
           float wash=fleck(mark*vec2(166.,1.)+clock*vec2(.014,-.011));
           float lap=fleck(mark*vec2(890.,7.)+clock*vec2(-.023,.04));
           float distanceToEye=length(world-cameraPosition);
           float clear=1.-smoothstep(3200.,22000.,distanceToEye);
           float coast=1.-smoothstep(1.,58.+34.*wash,depth);
           vec3 sea=mix(vec3(.060,.227,.346),mix(vec3(.19,.43,.52),vec3(.056,.70,.68),clear),coast);
+          sea=mix(sea,vec3(.066,.37,.38)+vec3(.021,.32,.24)*coast,smoothstep(10.,120.,waterLevel)*.67);
           vec3 spec=vec3(.28,.49,.58)*pow(view,3.);
           float g=pow(max(.0,dot(reflect(-sun(),up),look)),94.);
           float reef=(1.-smoothstep(1.5,5.8,abs(depth-7.8+20.3*wash)))
@@ -129,7 +132,7 @@ export function createCylinderPaint(){
         }
       `:`
         void main(){
-          if(elevation<0.)discard;
+          if(elevation<waterLevel)discard;
           vec3 up=radial();
           vec3 face=normalize(cross(dFdx(world),dFdy(world)));
           if(dot(face,up)<0.)face=-face;

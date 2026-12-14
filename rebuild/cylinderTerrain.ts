@@ -1,4 +1,5 @@
 import { circumference, cylinderColumns, cylinderRadius, cylinderLaunchYaw, cylinderStartArc, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
+import { createBasins } from './cylinderBasins'
 import { hash, ramp } from './terrainNoise'
 import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
@@ -33,7 +34,7 @@ export function createCylinderTerrain(seed:number){
   const gulf=1-ramp(.25,.72,warmth)
   const dryBasin=ramp(.43,.80,warmth)
   const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
-  function raw(u:number,z:number){
+  function relief(u:number,z:number){
     const bend=n(u,z,17,29500,1),sway=n(u,z,31,27100,2)
     const U=u+4400*bend,V=z+4700*sway
     const coast=.185+n(U,V,11,48100,3)+.39*n(U,V,27,21900,7)
@@ -98,28 +99,48 @@ export function createCylinderTerrain(seed:number){
     return y+(profile-y)*mix
   }
 
+  const basins=createBasins(seed,relief),wet={water:0}
+  function raw(u:number,z:number){
+    return basins.shape(u,z,relief(u,z),wet)
+  }
+
   // Bounded, allocation-free contact cache. Entries use canonical
   // angular columns and exact axial rows, not truncated world metres.
   const capacity=8192,mask=capacity-1
   const cachedX=new Int32Array(capacity).fill(-1)
-  const cachedZ=new Float64Array(capacity),cachedH=new Float64Array(capacity)
-  function vertex(i:number,j:number){
+  const cachedZ=new Float64Array(capacity),cachedH=new Float64Array(capacity),cachedW=new Float64Array(capacity)
+  function addressOf(i:number,j:number){
     const k=i&(cylinderColumns-1)
     const address=hash(k,j,431)&mask
     if(cachedX[address]!==k||cachedZ[address]!==j){
       cachedX[address]=k
       cachedZ[address]=j
       cachedH[address]=raw(k*cylinderStep,j*cylinderStep)
+      cachedW[address]=wet.water
     }
-    return cachedH[address]!
+    return address
   }
+  const vertex=(i:number,j:number)=>cachedH[addressOf(i,j)]!
+  const waterVertex=(i:number,j:number)=>cachedW[addressOf(i,j)]!
 
-  function height(u:number,z:number){
+  let lastU=Infinity,lastV=Infinity,lastH=0,lastW=0
+  function query(u:number,z:number){
+    if(u===lastU&&z===lastV)return
+    lastU=u;lastV=z
     const arc=wrapArc(u)/cylinderStep,jz=z/cylinderStep
     const i=floor(arc),j=floor(jz),a=arc-i,b=jz-j
-    const ra=cylinderRadius-vertex(i,j),rb=cylinderRadius-vertex(i+1,j)
-    const rc=cylinderRadius-vertex(i,j+1),rd=cylinderRadius-vertex(i+1,j+1)
-    if(a===0)return cylinderRadius-(ra+(rc-ra)*b)
+    const ha=vertex(i,j),wa=waterVertex(i,j)
+    const hb=vertex(i+1,j),wb=waterVertex(i+1,j)
+    const hc=vertex(i,j+1),wc=waterVertex(i,j+1)
+    const hd=vertex(i+1,j+1),wd=waterVertex(i+1,j+1)
+    lastH=chord(a,b,ha,hb,hc,hd)
+    lastW=(wa||wb||wc||wd)?chord(a,b,wa,wb,wc,wd):cylinderSea
+  }
+  const height=(u:number,z:number)=>{query(u,z);return lastH}
+  const water=(u:number,z:number)=>{query(u,z);return lastW}
+  function chord(a:number,b:number,ha:number,hb:number,hc:number,hd:number){
+    const ra=cylinderRadius-ha,rb=cylinderRadius-hb,rc=cylinderRadius-hc,rd=cylinderRadius-hd
+    if(a===0)return ha+(hc-ha)*b
     // Intersect the actual chord triangles with the radial ray, rather
     // than interpolating relief in a flat chart and moving the result.
     const d=cylinderStep/cylinderRadius
@@ -144,11 +165,12 @@ export function createCylinderTerrain(seed:number){
     // vertices. The 10 mm margin exceeds the chord sag at this spacing.
     const ceiling=y-reach-.01
     for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
-      if(vertex(i,j)>=ceiling)return false
+      const key=addressOf(i,j)
+      if(cachedH[key]!>=ceiling||cachedW[key]!>=ceiling)return false
     }
     return true
   }
-  const terrain:TerrainQuery={...createTerrainQuery(height,height,()=>cylinderSea),clearsHull}
+  const terrain:TerrainQuery={...createTerrainQuery(height,height,water),clearsHull}
   function aridity(arc:number,z:number){
     const dry=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
     const influence=(1-ramp(14000,39000,abs(deltaArc(arc,cylinderStartArc))))*(1-ramp(14000,39000,abs(z)))
@@ -156,7 +178,7 @@ export function createCylinderTerrain(seed:number){
   }
   const launchArc=wrapArc(cylinderStartArc)
   const launchY=235+max(cylinderSea,height(launchArc,0))
-  return {raw,vertex,height,terrain,aridity,launchArc,launchY}
+  return {raw,vertex,waterVertex,height,water,basinAt:basins.choose,terrain,aridity,launchArc,launchY}
 }
 
 export type CylinderTerrain=ReturnType<typeof createCylinderTerrain>
