@@ -14,6 +14,60 @@ async function browserOptions(){
   }
   return {channel:'chrome'}
 }
+async function checkEarlyGraphicsLoss(browser){
+  const boot=await browser.newPage({viewport:{width:640,height:360},reducedMotion:'reduce'})
+  const errors=[]
+  boot.on('pageerror',e=>errors.push(e.message))
+  let release
+  const deferred=new Promise(resolve=>{release=resolve})
+  const isCylinderChunk=url=>/\/assets\/cylinderWorld-[^/?]+\.js(?:\?|$)/.test(url)
+  try{
+    await boot.route(isCylinderChunk,async route=>{await deferred;await route.continue()})
+    await boot.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        const gl=get.call(this,type,...args)
+        if(type==='webgl2'&&gl&&!window.cylinderStartupGraphics){
+          const ext=gl.getExtension('WEBGL_lose_context')
+          window.cylinderStartupGraphics={supported:!!ext,lost:()=>gl.isContextLost(),
+            lose:()=>ext?.loseContext(),restore:()=>ext?.restoreContext(),lossEvent:false}
+          this.addEventListener('webglcontextlost',()=>{window.cylinderStartupGraphics.lossEvent=true})
+        }
+        return gl
+      }
+    })
+    await boot.goto(server.resolvedUrls.local[0]+'?seed=73',{waitUntil:'commit'})
+    await boot.waitForFunction(()=>!!window.cylinderStartupGraphics,null,{polling:25,timeout:20000})
+    if(!await boot.evaluate(()=>window.cylinderStartupGraphics.supported)){
+      console.log('Startup graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
+      return
+    }
+    assert(await boot.locator('#loading').isVisible())
+    await boot.evaluate(()=>window.cylinderStartupGraphics.lose())
+    await boot.waitForFunction(()=>window.cylinderStartupGraphics.lost()&&window.cylinderStartupGraphics.lossEvent,null,{polling:25,timeout:12000})
+    const loaded=boot.waitForResponse(r=>isCylinderChunk(r.url()),{timeout:15000})
+    release()
+    assert((await loaded).ok())
+    await boot.getByText('Waiting for 3D graphics',{exact:true}).waitFor()
+    assert(await boot.locator('#loading').isVisible())
+    assert(await boot.locator('#play').isDisabled())
+    assert(await boot.locator('#loading-retry').isVisible())
+    assert(await boot.locator('#loading-retry').evaluate(e=>e===document.activeElement))
+    await boot.keyboard.press('r')
+    assert(await boot.locator('#hud').isHidden(),'Flight started without graphics')
+    await boot.evaluate(()=>window.cylinderStartupGraphics.restore())
+    await boot.waitForFunction(()=>document.getElementById('loading').hidden,null,{polling:25,timeout:18000})
+    assert(!(await boot.locator('#play').isDisabled()))
+    assert((await boot.locator('#detail').textContent()).startsWith('World 73 selected'))
+    await boot.getByRole('button',{name:'Launch flight'}).click()
+    await boot.waitForFunction(()=>!document.getElementById('hud').hidden,null,{polling:25,timeout:15000})
+    assert.deepEqual(errors,[])
+  }finally{
+    release()
+    await boot.close()
+  }
+}
+
 let browser
 try{
   browser=await chromium.launch({...await browserOptions(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -209,7 +263,9 @@ try{
     console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
   }
   assert.deepEqual(errors,[])
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work and screen detail.')
+  await page.close()
+  await checkEarlyGraphicsLoss(browser)
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup graphics recovery and screen detail.')
 }finally{
   await browser?.close()
   await server.close()

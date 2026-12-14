@@ -94,7 +94,7 @@ const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
 scene.add(sun)
 if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
-let resized=true,frameQueued=false,frameReady=false,graphicsLost=false
+let resized=true,frameQueued=false,frameReady=false,graphicsLost=renderer.getContext().isContextLost()
 let windowFocused=document.hasFocus()
 function queueFrame(){
   if(!frameReady||frameQueued||graphicsLost)return
@@ -374,23 +374,52 @@ window.addEventListener('focus',()=>{
   queueFrame()
 })
 // A lost graphics context must not advance a plane the player cannot see.
-canvas.addEventListener('webglcontextlost',event=>{
-  event.preventDefault()
+function holdGraphics(){
   graphicsLost=true
   keys.clear()
   pause()
   if(phase==='pause')el('detail').textContent='Waiting for graphics to return. Flight is paused.'
+  const loading=el('loading')
+  if(!loading.hidden&&!loading.hasAttribute('data-load-error')){
+    loading.dataset.waitingForGraphics=''
+    el('stage').textContent='Waiting for 3D graphics'
+    const help=el('loading-help')
+    help.textContent='Reload Blackout if graphics don’t return.'
+    help.hidden=false
+    const retry=el('loading-retry')
+    retry.hidden=false
+    retry.onclick=()=>location.reload()
+    retry.focus()
+  }
   playButton.setAttribute('disabled','')
   el('restart').setAttribute('disabled','')
+}
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  holdGraphics()
 })
 canvas.addEventListener('webglcontextrestored',()=>{
   graphicsLost=false
+  const loading=el('loading')
+  if(loading.hasAttribute('data-waiting-for-graphics')&&!loading.hasAttribute('data-load-error')){
+    delete loading.dataset.waitingForGraphics
+    el('stage').textContent='Preparing '+place
+    el('loading-help').hidden=true
+    el('loading-retry').hidden=true
+  }
   playButton.removeAttribute('disabled')
   el('restart').removeAttribute('disabled')
   if(phase==='pause')el('detail').textContent=pauseReadout()
   last=performance.now()
   resize(true)
 })
+// WebGL already exists while the world module is being fetched. Catch a
+// loss during that gap, before the app’s listeners could receive it.
+if(renderer.getContext().isContextLost())holdGraphics()
+else if(graphicsLost){
+  graphicsLost=false
+  resize(true)
+}
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)pause()
   else queueFrame()
