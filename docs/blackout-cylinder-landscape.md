@@ -8,9 +8,11 @@ Open a seed link on this build and press **Launch**. The seed selects the first 
 
 | URL suffix | What to look for in Chase |
 | --- | --- |
-| `/?seed=616` | Follow the broad blue inlet between cold slopes, then climb to see the shore behind the headland. |
+| `/?seed=616` | A broad blue inlet opens toward a snow-covered range. |
 | `/?seed=43819` | Compare the tight bend, warm banks and high sandstone walls with the wider inlet. |
-| `/?seed=2450242805` | Leave the branching channel, climb under boost and turn toward the open axis. You should see the far wall curve overhead and the terrain continue toward the centre of the view. |
+| `/?seed=2450242805` | Copper cliffs frame a fork in the river. Above them the far wall curves overhead. |
+
+**To see the curve:** Try `616` or `2450242805`. Press Enter, pull up with W and release. Let the jet climb above the ridges, then ease the nose down with S and nudge D to bring the bright opening toward the centre. You don’t need boost. Watch the terrain as you fly: holding a level course from launch can take you straight into rising ground. To retry the same flight, reload the seed link instead of pressing R.
 
 The same number can produce different terrain on older builds. The separate `/?terrain=flat` and `/?terrain=v2` options load the previous archipelago; `/?terrain=classic` loads the original inlet. These worlds do not use the cylinder generator or its seed-link handling.
 
@@ -19,7 +21,7 @@ The same number can produce different terrain on older builds. The separate `/?t
 - **Land and water.** A seeded network of basins and tributaries cuts across folded highlands. Some channels join, some open into bays, and others start as high dry passes. Gently graded banks keep the waterline close to the same place at different viewing distances. High lakes sit inside their own rims. The water levels are fixed, not a flow simulation.
 - **Climate.** Broad regions blend between tundra, maritime, prairie, steppe, badlands and dunes. Elevation, slope and exposure affect the rock, soil and snow within each region. A climate transition changes the material, not the collision surface.
 - **Lighting.** The light direction follows the local curve of the habitat. Nearby slopes, water and the aircraft share a soft shadow field built from the distant terrain grid. The distant wall uses simpler shading. The open axis looks warm toward the light and cooler looking back.
-- **Distance.** Coarser geometry continues in both axial directions. Rows wholly outside the camera view can be skipped without changing the sampled world. The axial fade starts at 1,320 km and ends at 2,650 km; peaks can block a view much sooner. This is not a promise of full-resolution detail at those distances.
+- **Distance.** Coarser geometry continues in both axial directions. Rows wholly outside the camera view can be skipped without changing the sampled world. Several hundred kilometres away, expect broad silhouettes rather than individual rock faces or exact shorelines. Peaks can block the view before the axial fade begins at 1,320 km. The fade ends at 2,650 km.
 
 The active field starts in `rebuild/cylinderTerrain.ts` and uses `cylinderGeology.ts`. The older `cylinderLandscape.ts` is retained for comparison, not used by normal flight. Contact and altitude above ground (AGL) use the fine grid even when the view switches to a coarser one. Over water, AGL measures to the surface rather than the bed. The 34 km terrain limit and 38 km flight ceiling are measured from the shell, not from the ground below the jet.
 
