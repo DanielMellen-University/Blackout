@@ -32,7 +32,7 @@ function harness(){
 }
 
 it('reads the exact field across negative tile boundaries, including coast and hot rock',()=>{
-  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[43819,10,44,-84],[3721,2560,-1,-1]]){
+  for(const [seed,step,i,j] of [[73,10,-1,0],[73,20,0,-1],[987654,10,-12,26],[3721,2560,-1,-1]]){
     const field=createArchipelago(seed)
     const key={step,x:i,z:j}
     const data=fillTile(field,key)
@@ -45,6 +45,8 @@ it('reads the exact field across negative tile boundaries, including coast and h
       if(n!==z*tileSide+x||data.heights[n]!==direct.height||data.zones[n]!==direct.zone||data.water[n]!==direct.water)mismatches++
     }
     expect(mismatches).toBe(0)
+    if(seed===987654)expect(data.zones.some(zone=>zone<0)).toBe(true)
+    if(step===2560)expect(data.heights.some(y=>y<0)).toBe(true)
   }
 })
 

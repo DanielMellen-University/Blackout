@@ -23,13 +23,13 @@ it('repeats height in millimetres and climate across six seeded 100 km regions',
     }
     return hash>>>0
   })
-  expect(digests).toEqual([4052442560,597061516,2894940836,930994457,4259571754,4018972937])
+  expect(digests).toEqual([1605134581,4150656472,2882038563,3850127264,1872596066,2125978332])
 })
 
 it('spans open sea, low country and high ridges without exceeding the vertical envelope',()=>{
   for(const seed of seeds){
     const field=createArchipelago(seed)
-    let sea=0, plains=0, peaks=0, lowest=Infinity, highest=-Infinity
+    let sea=0, plains=0, peaks=0, plateaus=0, towers=0, lowest=Infinity, highest=-Infinity
     for(let x=-100000;x<=100000;x+=1250)for(let z=-100000;z<=100000;z+=1250){
       const y=field.height(x,z)
       lowest=Math.min(y,lowest)
@@ -37,16 +37,24 @@ it('spans open sea, low country and high ridges without exceeding the vertical e
       if(y<=0)sea++
       else if(y<300)plains++
       else if(y>1800)peaks++
+      if(y>=3000&&y<=7000)plateaus++
+      if(y>=12000)towers++
     }
     expect(lowest).toBeGreaterThan(-400)
-    expect(highest).toBeLessThan(4500)
+    expect(lowest).toBeLessThan(-180)
+    expect(highest).toBeGreaterThan(15000)
+    expect(highest).toBeLessThan(45000)
+    expect(plateaus).toBeGreaterThan(790)
+    expect(towers).toBeGreaterThan(5)
+    expect(towers).toBeLessThan(4500)
     expect(sea).toBeGreaterThan(2000)
+    expect(sea).toBeLessThan(10000)
     expect(plains).toBeGreaterThan(1000)
-    expect(peaks).toBeGreaterThan(100)
+    expect(peaks).toBeGreaterThan(2300)
   }
 })
 
-it('restarts on a fresh coast, clears the first 6 km at full speed and samples the actual mesh',()=>{
+it('restarts over a fresh valley, clears the first 6 km at full speed and samples the actual mesh',()=>{
   const scene=new Scene()
   const world=createFlightWorld(scene,73,{field:createArchipelago,faceted:true})
   const cache=createGroundHeightCache()
@@ -57,8 +65,9 @@ it('restarts on a fresh coast, clears the first 6 km at full speed and samples t
       world.restart(seed)
       expect(world.seed).toBe(seed)
       const {terrain}=world
-      expect(terrain.height(0,0)).toBeLessThan(0)
-      expect(cameraMinYCached(0,0,2,cache)).toBe(2)
+      expect(terrain.height(0,0)).toBeGreaterThan(0)
+      expect(terrain.agl(0,138,0)).toBeGreaterThan(40)
+      expect(cameraMinYCached(0,0,2,cache)).toBe(terrain.height(0,0)+2)
       const jet=start()
       jet.speed=3000
       for(let frame=0;frame<25;frame++)advance(jet,new Set(['ShiftLeft']),.08,terrain)
@@ -67,14 +76,50 @@ it('restarts on a fresh coast, clears the first 6 km at full speed and samples t
       for(const [x,z] of [[0,0],[850.6,951.2],[-851.2,951.6],[2345.3,3101.85],[-9998,5056]] as const){
         world.grids[0]!.update(x,z)
         mesh.geometry.computeBoundingSphere()
-        ray.set(new Vector3(x,5500,z),new Vector3(0,-1,0))
+        ray.set(new Vector3(x,45000,z),new Vector3(0,-1,0))
         const y=ray.intersectObject(mesh)[0]!.point.y
         expect(terrain.height(x,z)).toBeCloseTo(y,3)
-        expect(terrain.agl(x,5500,z)).toBeCloseTo(5500-Math.max(0,y),3)
+        expect(terrain.agl(x,45000,z)).toBeCloseTo(45000-Math.max(0,y),3)
         expect(cameraMinYCached(x,z,2,cache)).toBeCloseTo(Math.max(0,y)+2,3)
       }
       expect(scene.children).toHaveLength(0)
     }
+  }finally{setGroundHeightSampler(null)}
+})
+
+it('keeps the first six kilometres clear of the real ground, without a level floor',()=>{
+  for(let i=0;i<16;i++){
+    const field=createArchipelago(Math.imul(i,0x9e3779b1)>>>0)
+    let lowest=Infinity,highest=-Infinity
+    for(let z=0;z<=6000;z+=10){
+      const y=field.height(0,z)
+      lowest=Math.min(lowest,y)
+      highest=Math.max(highest,y)
+    }
+    expect(highest-lowest).toBeGreaterThan(5)
+    expect(highest).toBeLessThanOrEqual(98)
+  }
+})
+
+it('retains metre-scale AGL, camera clearance and collision at an extreme summit',()=>{
+  const world=createFlightWorld(new Scene(),987654,{field:createArchipelago,faceted:true})
+  const {terrain}=world
+  try{
+    const x=-55500,z=-20500,y=terrain.height(x,z)
+    expect(y).toBeGreaterThan(30000)
+    expect(terrain.agl(x,y+42,z)).toBeCloseTo(42,5)
+    expect(cameraMinYCached(x,z,2,createGroundHeightCache())).toBeCloseTo(y+2,4)
+    const grid=world.grids[0]!
+    grid.update(x,z)
+    const mesh=new Mesh(grid.geo)
+    const ray=new Raycaster(new Vector3(x,y+200,z),new Vector3(0,-1,0))
+    // At 34 km a Float32 vertex represents heights in ~4 mm increments.
+    expect(Math.abs(ray.intersectObject(mesh)[0]!.point.y-y)).toBeLessThan(.003)
+    const jet=start()
+    Object.assign(jet,{x,y,z})
+    advance(jet,new Set(),.002,terrain)
+    expect(jet.state).toBe('impact')
+    expect(jet.impact?.water).toBe(false)
   }finally{setGroundHeightSampler(null)}
 })
 

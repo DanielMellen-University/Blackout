@@ -137,3 +137,42 @@ export function outcrop(x:number,z:number,u:number,v:number,seed:number,y:number
   const ledge=ramp(.12,.67,step)-step
   return y+rock*(91*ledge+46*seam+12*vein+36*run-74*gully)
 }
+
+// Raise wide continental cores, not individual vertices. These are
+// separate, much coarser folds than the kilometre-scale escarpments.
+export function plate(x:number,z:number,seed:number){
+  const a=.616*x-.788*z,b=.788*x+.616*z
+  return ramp(.135,.799,noise(a/97200,b/70300,seed+85)
+    +.181*noise(b/34600,a/48600,seed+86))
+}
+
+export function highlands(x:number,z:number,seed:number,c:number,rise:number,
+  y:number,plain:number,mass:number){
+  const shore=ramp(.008,.264,c)
+  const a=.615*x-.788*z,b=.788*x+.615*z
+  const terrace=noise(a/43200,b/35600,seed+81)+.28*noise(b/12600,a/17300,seed+82)
+  const lower=ramp(-.31,.04,terrace),upper=ramp(.13,.49,terrace)
+  // A broad drainage network cuts passes through the shelves. Its floor
+  // keeps the local relief of the rolling plain, not a fixed elevation.
+  const river=noise((x+z*.12)/15700,z/20800,seed+83)
+  const cut=noise(z/6400,x/4690,seed+84)
+  const slope=Math.abs(river+.167*cut)
+  const floor=ramp(.043,.407,slope)
+  const platform=(1570*lower+3060*upper)*(1+.16*cut+.14*terrace)
+  const foothill=rise*630+430*(noise(a/3350,b/2700,seed+90)+.46)*lower
+  const relief=(y-plain)*1.18+Math.max(0,platform+foothill)
+  const bottom=plain+(y-plain)*(1-shore)+shore*floor*relief
+  // Lift the entire basin above low passes under the rarest ranges.
+  // The low-frequency field, not tiny variations in the shoreline or
+  // channels, controls the tallest peaks and their shoulders.
+  if(mass<=.15)return bottom
+  const h=ramp(.15,1,mass)
+  const bend=noise(a/24300,b/29300,seed+87)
+  const axis=noise((a+5750*bend)/26300,b/71400,seed+88)
+  const crown=1-ramp(.004,.72,Math.abs(axis-.16*bend))
+  const fold=noise(a/12100,b/10300,seed+89)
+  const ridge=1-ramp(.012,.81,Math.abs(fold+.22*axis))
+  const spine=1-Math.abs(noise(a/8000,b/15700,seed+91))
+  const peak=10500+9850*crown+4430*ridge*crown+2110*spine*spine
+  return bottom+h*(680+h*peak)
+}

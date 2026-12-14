@@ -57,7 +57,7 @@ it('wraps every ring without resampling retained texels or changing mesh data',(
 
 it('preserves every parent target and the exact old cut-out topology',()=>{
   const atlas=createTerrainAtlas(), focus=new Vector2(), field=createArchipelago(987654)
-  const x=-87734,z=79167 // includes the hot vent's signed climate codes
+  const x=-15134,z=33307 // includes the hot vent's signed climate codes
   atlas.move(x,z,focus)
   for(const step of steps){
     const grid=atlas.createGrid(step,field),cpu=level(step,987654,field,true)
@@ -97,7 +97,7 @@ it('rebases coarse rings even without uploads and retains sub-metre camera detai
   }
 })
 
-it('restarts into the new coast in place, with no stale heights, masks or map allocations',()=>{
+it('restarts into a new valley in place, with no stale heights, masks or map allocations',()=>{
   const atlas=createTerrainAtlas()
   const world=createFlightWorld(new Scene(),73,{field:createArchipelago,createGrid:atlas.createGrid})
   const layers=[...atlas.layers.values()]
@@ -111,7 +111,15 @@ it('restarts into the new coast in place, with no stale heights, masks or map al
         const layer=layers[index]!
         expect(layer.heightMap.value).toBe(pages[index])
         expect(read(layer,0,0).height).toBe(Math.fround(source.height(0,0)))
-        expect(grid.geo.userData.wet).toBe(true)
+        let wet=false,dry=false
+        for(let i=-(side-1)/2;i<=(side-1)/2;i++)for(let j=-(side-1)/2;j<=(side-1)/2;j++){
+          if(read(layer,i,j).height!<=0)wet=true
+          else dry=true
+        }
+        expect(grid.geo.userData.wet).toBe(wet)
+        expect(grid.geo.userData.dry).toBe(dry)
+        if(index===0)expect(wet).toBe(false)
+        if(index===layers.length-1)expect(wet).toBe(true)
       }
       expect(world.terrain.height(0,0)).toBe(source.height(0,0))
     }

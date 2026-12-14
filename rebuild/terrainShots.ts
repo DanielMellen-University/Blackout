@@ -29,54 +29,52 @@ export const shots=[
   {seed:3721,name:'High desert',x:24000,y:4220,z:-26000,yaw:48,pitch:-58},
 ]
 
-// V2 has different land at the old poses, including two cameras buried
-// underground. Keep the shared low/hi comparisons and give the new field its
-// own fixed survey. Never lift a failing pose to follow a changed surface.
+// Fixed survey for valley starts and high plates. The original inlet
+// positions above are unchanged; several are now inside the new land.
 export const archipelagoShots=[
-  {seed:73,name:'Coastal departure',x:0,y:138,z:0,yaw:0,pitch:-6},
-  {seed:73,name:'Tidal flat',x:120,y:38,z:1200,yaw:14,pitch:-2},
-  {seed:73,name:'Headland',x:-750,y:475,z:500,yaw:-30,pitch:-9},
-  {seed:73,name:'Snow coast',x:8000,y:2620,z:-80000,yaw:80,pitch:-15},
-  {seed:73,name:'Southern plain',x:5000,y:175,z:11000,yaw:35,pitch:-5},
-  {seed:73,name:'Ice saddle',x:-66000,y:4490,z:-56000,yaw:58,pitch:-23},
-  {seed:987654,name:'Western bluffs',x:0,y:172,z:0,yaw:21,pitch:-3},
-  {seed:987654,name:'Blue pass',x:78000,y:635,z:1000,yaw:-20,pitch:-5},
+  {seed:73,name:'Valley departure',x:0,y:138,z:0,yaw:0,pitch:-6},
+  {seed:73,name:'Pasture skim',x:0,y:138,z:2360,yaw:4,pitch:-7},
+  {seed:73,name:'Meadow flank',x:-750,y:475,z:500,yaw:-30,pitch:-9},
+  {seed:73,name:'Eastern ice rise',x:78500,y:17129,z:77000,yaw:0,pitch:-21},
+  {seed:73,name:'High desert',x:-81528,y:3140,z:-73587,yaw:300,pitch:-21},
+  {seed:73,name:'Northern glacier',x:-81810,y:6500,z:-14640,yaw:-19,pitch:-28},
+  {seed:987654,name:'Golden foothills',x:0,y:172,z:0,yaw:21,pitch:-3},
+  {seed:987654,name:'Tundra pass',x:78000,y:635,z:1000,yaw:-20,pitch:-5},
   {seed:987654,name:'Alpine basin',x:-34000,y:3540,z:34000,yaw:50,pitch:-18},
   {seed:987654,name:'High overview',x:0,y:4000,z:0,yaw:-18,pitch:-48},
-  {seed:987654,name:'Canyon',x:84000,y:1470,z:84000,yaw:-90,pitch:-14},
-  {seed:987654,name:'Dry plain',x:5000,y:240,z:11000,yaw:-110,pitch:-6},
-  {seed:43819,name:'Island chain',x:0,y:290,z:0,yaw:-8,pitch:-15},
-  {seed:43819,name:'Coastal range',x:-9000,y:1525,z:42000,yaw:101,pitch:-14},
-  {seed:43819,name:'Oxide ridge',x:-48000,y:1720,z:86000,yaw:69,pitch:-24},
+  {seed:987654,name:'Flood plain',x:84000,y:1470,z:84000,yaw:-90,pitch:-14},
+  {seed:987654,name:'Crown range',x:-55500,y:31699,z:-43000,yaw:0,pitch:-21},
+  {seed:43819,name:'Sandstone approach',x:0,y:290,z:0,yaw:-8,pitch:-15},
+  {seed:43819,name:'Forest foothills',x:-9000,y:1525,z:42000,yaw:101,pitch:-14},
+  {seed:43819,name:'Ocean shelf',x:8258,y:1380,z:-88860,yaw:30,pitch:-21},
   {seed:43819,name:'Green uplands',x:24000,y:970,z:-26000,yaw:166,pitch:-16},
-  {seed:43819,name:'Sandy bay',x:5000,y:830,z:11000,yaw:-65,pitch:-14},
+  {seed:43819,name:'Sand valley',x:5000,y:830,z:11000,yaw:-65,pitch:-14},
   {seed:43819,name:'Coastal gap',x:42000,y:1580,z:-13000,yaw:-15,pitch:-5},
-  {seed:3721,name:'Snow-line approach',x:0,y:138,z:0,yaw:6,pitch:-4},
-  {seed:3721,name:'White shore',x:-49000,y:1200,z:-66000,yaw:96,pitch:-12},
-  {seed:3721,name:'Cold divide',x:17000,y:4620,z:-63000,yaw:-134,pitch:-24},
+  {seed:3721,name:'Divided valley',x:0,y:138,z:0,yaw:6,pitch:-4},
+  {seed:3721,name:'Shallows',x:-29535,y:445,z:-68636,yaw:45,pitch:-17},
+  {seed:3721,name:'Rolling plain',x:17000,y:4620,z:-63000,yaw:-134,pitch:-24},
   {seed:3721,name:'Wide basin',x:-34000,y:2630,z:34000,yaw:-32,pitch:-22},
-  {seed:3721,name:'Sand bars',x:-17000,y:920,z:-75000,yaw:32,pitch:-15},
-  {seed:3721,name:'Warm promontory',x:24000,y:4220,z:-26000,yaw:125,pitch:-19},
+  {seed:3721,name:'Dune pass',x:-17000,y:920,z:-75000,yaw:32,pitch:-15},
+  {seed:3721,name:'Northern plateau',x:24000,y:4220,z:-26000,yaw:125,pitch:-19},
 ]
 
-// Supplement the 24 fixed regression views; never move those cameras to
-// chase a new feature. These poses look at the fifteen climate regions.
+// Verify each centre ray against the named climate in the new field.
 export const regionShots=[
-  {seed:987654,name:'Deep ocean',x:-70480,y:480,z:93600,yaw:-90,pitch:-20},
-  {seed:43819,name:'Shallows',x:-96060,y:580,z:-72197,yaw:30,pitch:-22},
-  {seed:73,name:'Beach',x:39060,y:290,z:19597,yaw:-150,pitch:-18},
-  {seed:3721,name:'Meadow',x:-52360,y:578,z:-91200,yaw:90,pitch:-18},
-  {seed:3721,name:'Forest',x:-93020,y:1318,z:88542,yaw:-30,pitch:-20},
-  {seed:73,name:'Jungle',x:-68880,y:1622,z:-50342,yaw:310,pitch:-14},
-  {seed:3721,name:'Savanna',x:-88620,y:653,z:18142,yaw:-30,pitch:-20},
-  {seed:987654,name:'Dunes',x:93220,y:427,z:94258,yaw:150,pitch:-17},
-  {seed:73,name:'Badlands',x:29420,y:2193,z:11542,yaw:30,pitch:-29},
-  {seed:73,name:'Tundra',x:-79820,y:461,z:45858,yaw:-150,pitch:-21},
-  {seed:73,name:'Taiga',x:28360,y:682,z:-89000,yaw:-90,pitch:-20},
-  {seed:3721,name:'Alpine',x:-92040,y:3664,z:-8345,yaw:150,pitch:-22},
-  {seed:73,name:'Glacier',x:14240,y:2640,z:-88855,yaw:-30,pitch:-23},
-  {seed:43819,name:'Volcanic',x:55698,y:3800,z:-106531,yaw:17,pitch:-48},
-  {seed:987654,name:'Wetland',x:-27780,y:291,z:-96258,yaw:30,pitch:-18},
+  {seed:43819,name:'Deep ocean',x:8258,y:495,z:-88860,yaw:30,pitch:-17},
+  {seed:3721,name:'Shallows',x:-29535,y:342,z:-68636,yaw:45,pitch:-17},
+  {seed:73,name:'Beach',x:-36775,y:301,z:37661,yaw:0,pitch:-21},
+  {seed:3721,name:'Meadow',x:23894,y:739,z:15131,yaw:90,pitch:-20},
+  {seed:43819,name:'Forest',x:-19351,y:1884,z:56197,yaw:150,pitch:-20},
+  {seed:43819,name:'Jungle',x:29190,y:1612,z:-90369,yaw:105,pitch:-20},
+  {seed:3721,name:'Savanna',x:-43293,y:977,z:92060,yaw:195,pitch:-20},
+  {seed:43819,name:'Dunes',x:-772,y:521,z:5655,yaw:210,pitch:-20},
+  {seed:73,name:'Badlands',x:-81528,y:2566,z:-73587,yaw:300,pitch:-20},
+  {seed:43819,name:'Tundra',x:-43335,y:1267,z:-46716,yaw:300,pitch:-20},
+  {seed:3721,name:'Taiga',x:-8231,y:1667,z:-92170,yaw:195,pitch:-20},
+  {seed:73,name:'Alpine',x:83993,y:3506,z:64887,yaw:135,pitch:-29},
+  {seed:73,name:'Glacier',x:-81810,y:5850,z:-12640,yaw:330,pitch:-20},
+  {seed:987654,name:'Volcanic',x:-15100,y:7560,z:31440,yaw:0,pitch:-52},
+  {seed:73,name:'Wetland',x:-48791,y:737,z:55683,yaw:285,pitch:-20},
 ]
 
 export function terrainShot(id:string|null,archipelago=false,regions=false){

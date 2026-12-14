@@ -31,7 +31,7 @@ Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap]
 
 Launch flight from the normal menu on the dev server or in a production build. No URL parameter is needed. Older `/?terrain=v2` links still work. To fly the original inlet instead, open `/?terrain=classic`.
 
-This is a separate seeded field, not new paint over the inlet. It selects a coastal start from the generated world. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
+This is a separate seeded field, not new paint over the inlet. It picks a real valley in the generated world, with six kilometres of clear flight ahead at launch altitude. The ground rises beyond the approach, so climb or turn to follow the valley. A new seed moves the start; no runway is cut into the land. The terrain mesh, collisions, AGL and camera all use the same seed and metre scale. Water remains at sea level. The clipmap's far plane stays at 85 km.
 
 Near 1,500 m/s or 1,200 m above the ground, the two fine squares collapse into their parent rings in sequence. Only compact central patches remain. The inner 100 m keeps the 10 m triangles for contact and AGL, even at full boost; replacing them outright with 40 m terrain can move a steep slope by tens of metres. Both camera and flight queries always use the same fine surface.
 
@@ -47,7 +47,7 @@ npm run terrain:shots
 
 The command starts its own loopback Vite server, captures 24 fixed views across four seeds, and shuts down. Open `artifacts/terrain/v2/contact-sheet.png` to compare them. The same folder contains the individual 960 × 540 PNGs and `poses.json` with world coordinates, angles and seeds. Generated files are ignored by Git. To revisit one frame manually on the dev server, use `/?terrainShot=3` (1–24). Shots use the ordinary terrain and water renderer, without the jet or menus, at time zero. Camera positions are absolute, not adjusted to follow terrain changes.
 
-For the old inlet run `npm run terrain:shots -- --classic`. Its 24 captures remain in `artifacts/terrain/` and do not overwrite the new field. The older `--v2` option still captures the default field. Compare views 1, 2, 5, 9, 10, 12, 16, 17 and 22 at the exact same positions in both worlds. The other poses survey the new coastline and interior. Open `/?terrainShot=9` to revisit the new alpine view in development.
+For the old inlet run `npm run terrain:shots -- --classic`. Its 24 captures remain in `artifacts/terrain/` and do not overwrite the new field. The older `--v2` option still captures the default field. Compare views 1, 9, 10, 16, 17 and 22 at the exact same positions in both worlds. The previous low inlet views 2, 5 and 12 would now be underground. The new fixed survey covers valley flight, shelf coasts and elevated plateaus; view 12 looks at a rare mountain above 30 km. Open `/?terrainShot=9` to revisit the new alpine view in development.
 
 Buildings and their rooftop collisions are off by default. To inspect the old sites, open `/?landmarks=1` in free flight or add `&landmarks=1` to a dev capture URL. This restores the mesh and the same rooftop heights for collision, camera clearance and AGL. Remove the flag and reload to return to bare terrain and water.
 
