@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cylinderSky } from './cylinderSky'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
 import { cylinderMaterials, climatePalette, terrainGrain } from './cylinderMaterials'
 import { createCylinderSun, penumbraStart, penumbraEnd } from './cylinderSun'
@@ -77,9 +78,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     else jetShadow.value.set(.37*fade,soft,jetShadow.value.z,jetShadow.value.w)
   }
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
-  const veil={value:new T.Vector2()}, shell=createCylinderShellAtlas(wall)
-  // Never layer the wisps in front of the wall. Use the same directional
-  // backdrop for clear sky and the terminal fog at the axial draw limit.
+  const shell=createCylinderShellAtlas(wall)
+  // Both passes share the same illumination at the axial draw limit.
   const backdrop=`
     // The same diffuse response from the closest shelf to the far
     // wall. Keep cold skylight in the lee, with broad warm faces and a
@@ -90,27 +90,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       vec3 lit=base*(fill+beam*key)+vec3(.038,.055,.086)*(1.-beam);
       return lit-.59*max(lit-.866,vec3(0.));
     }
-    vec3 skyColor(vec3 d){
-      float open=mix(.15,1.,smoothstep(-.48,.79,d.y));
-      const vec3 warmDirection=normalize(vec3(-.65,.25,.69));
-      float amber=pow(max(0.,dot(d,warmDirection)),9.);
-      vec3 base=mix(haze,zenith,open)+vec3(.15,.069,.018)*amber;
-      // Only a narrow cone parallel to the infinite axis misses the
-      // habitat. Converge on daylight, not a blue disk or a solid cap.
-      base=mix(vec3(.84,.909,.97),base,smoothstep(.005,.083,length(d.xy)));
-      #ifndef CLEAR_SKY
-        // Keep thin cloud light in the open axial distance, not overhead
-        // where the opposite wall already supplies the sky silhouette.
-        float axial=smoothstep(.62,.96,abs(d.z));
-        float ribbon=smoothstep(.03,.22,d.y)*(1.-smoothstep(.55,.89,d.y));
-        vec2 stretch=vec2(.49*d.x+.23*d.z,1.26*d.y+.21*d.z+.18*d.x);
-        float brume=texture2D(grain,stretch+veil+clock*vec2(.0013,.0004)).r;
-        float wisp=.069*axial*ribbon*smoothstep(.56,.72,brume);
-        return mix(base,mix(vec3(.76,.82,.90),vec3(.99,.89,.76),amber*.5),wisp);
-      #else
-        return base;
-      #endif
-    }
+    ${cylinderSky}
     vec3 clearAir(vec3 rgb, vec3 d, float travel, float altitude){
       // Weak extinction across the habitat, a little more looking down
       // its axis. Neither covers the silhouette at 100 km.
@@ -121,18 +101,24 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       float low=smoothstep(15500.,154000.,travel)*(.077*axial+.026*(1.-smoothstep(380.,6600.,altitude)));
       float high=smoothstep(-.10,.74,d.y);
       vec3 tint=mix(haze,mix(zenith,vec3(.69,.78,.96),.57),.63*high);
-      // A little more separation between successive axial layers, never
-      // enough to obscure the distant outline of the whole cylinder.
-      float remote=smoothstep(160000.,565000.,travel)*mix(.025,.091,axial);
-      float distant=smoothstep(480000.,1780000.,travel)*.235;
-      return mix(rgb,tint,broad+low+remote+distant);
+      #ifdef LOCAL_SURFACE
+        // The near rings never reach the axial light or the end fade.
+        return mix(rgb,tint,broad+low);
+      #else
+        // A little more separation between successive axial layers, never
+        // enough to obscure the distant outline of the whole cylinder.
+        float remote=smoothstep(160000.,565000.,travel)*mix(.025,.091,axial);
+        // Change the distant scattering colour, not its strength.
+        tint=mix(tint,axialLight(d),smoothstep(100000.,350000.,travel));
+        float distant=smoothstep(480000.,1780000.,travel)*.235;
+        return mix(rgb,tint,broad+low+remote+distant);
+      #endif
     }
   `
-  const skyDefinitions=lowDetail?{CLEAR_SKY:1}:{}
   const sky=new T.Mesh(new T.SphereGeometry(105000,24,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze,clock,grain,veil,origin,
+    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze,origin,
       shellMap:{value:shell.texture},shellSize:{value:shell.size},
-      shellOffset:{value:wall.offset},shellSpacing:{value:wall.spacing}},defines:skyDefinitions,
+      shellOffset:{value:wall.offset},shellSpacing:{value:wall.spacing}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -142,9 +128,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     `,
     fragmentShader:`
       uniform vec3 zenith,haze,origin;
-      uniform float clock,shellSpacing;
-      uniform sampler2D grain,shellMap;
-      uniform vec2 veil,shellSize,shellOffset;
+      uniform float shellSpacing;
+      uniform sampler2D shellMap;
+      uniform vec2 shellSize,shellOffset;
       varying vec3 ray;
       const float R=${cylinderRadius.toFixed(1)},C=${circumference.toFixed(6)};
       ${backdrop}
@@ -193,7 +179,6 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     uniform sampler2D grain;
     uniform vec3 daylight;
     uniform float clock;
-    uniform vec2 veil;
     uniform vec4 jetShadow;
     ${backdrop}
     varying vec3 world;
@@ -230,15 +215,19 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       float d=length(ray);
       vec3 direction=ray/max(.001,d);
       rgb=clearAir(rgb,direction,d,elevation);
-      float outer=smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(world.z));
-      return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
+      #ifdef WALL
+        float outer=smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(world.z));
+        return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
+      #else
+        return rgb;
+      #endif
     }
   `
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
-      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,veil,jetShadow,
+      uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,daylight,zenith,haze,jetShadow,
         ridgeMap:{value:sunlight.texture},ridgeOffset:{value:wall.offset},ridgeScale:{value:sunlight.scale}},
-      defines:{...skyDefinitions,...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
+      defines:{...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{LOCAL_SURFACE:1})},
       side:T.DoubleSide,
       vertexShader:`
         attribute vec3 bed;
@@ -454,7 +443,6 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
     daylight.value.set(-.48+.28*x,.62,.57+.29*z).normalize()
     zenith.value.setRGB(.28+z*.045,.51+z*.035,.81+x*.04)
     haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
-    veil.value.set(.43+x*.53,.37-z*.49)
   }
   function refreshWall(){
     if(!shell.refresh(daylight.value))return false
