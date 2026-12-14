@@ -40,7 +40,7 @@ try {
       const end = performance.now()
       if(frame.draws){
         frame.cpu = end-begin
-        frame.game = parseFloat(document.querySelector('#timer').textContent)
+        frame.game = Number(document.querySelector('#hud').dataset.flightSeconds)
         const previous = rows.at(-1)
         if(previous){
           previous.interval = t-previous.t

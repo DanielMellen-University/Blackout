@@ -152,14 +152,13 @@ const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
-el('location').textContent=place
-const dial=el('dial')
+const hud=el('hud'), dial=el('dial')
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 
 function showPanel(title:string,detail:string){
   const ready=phase==='ready'
   keys.clear()
-  el('hud').hidden=true
+  hud.hidden=true
   deck.hidden=false
   plan.hidden=!ready
   el('customize').hidden=!ready
@@ -184,7 +183,7 @@ function fly(resume=false){
     views.setMode(views.mode,jet)
   }
   deck.hidden=true
-  el('hud').hidden=false
+  hud.hidden=false
   canvas.focus()
   last=performance.now()
 }
@@ -280,7 +279,7 @@ function frame(now:number){
     if(p.impact){
       phase='burst'
       keys.clear()
-      el('hud').hidden=true
+      hud.hidden=true
       jet.mesh.visible=false
       burst.begin(p.impact,p.direction,ground)
     }
@@ -296,10 +295,9 @@ function frame(now:number){
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   sky.position.copy(camera.position)
-  el('timer').textContent=fmt(p.time)
-  el('mode').textContent=views.mode
+  // Keep simulation time available to the external flight profiler without a visible clock.
+  hud.dataset.flightSeconds=p.time.toFixed(2)
   el('agl').textContent=String(Math.round(p.y-Math.max(0,ground(p.x,p.z))))
-  el('guide').textContent=String((360-Math.round(p.yaw*180/Math.PI)%360)%360).padStart(3,'0')+'°'
   clock.value=p.time
   el('velocity').textContent=String(Math.round(p.speed))
   el('knots').textContent=Math.round(p.speed*1.944)+' KT'
