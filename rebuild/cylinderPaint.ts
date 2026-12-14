@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { circumference, cylinderRadius } from './cylinderCoordinates'
+import { cylinderMaterials, climatePalette, terrainGrain } from './cylinderMaterials'
 import { createCylinderSun } from './cylinderSun'
 import { hash } from './terrainNoise'
 import { cylinderAxialFirstFade, cylinderAxialLastFade } from './cylinderAxial'
@@ -141,6 +142,7 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       varying vec3 ray;
       const float R=${cylinderRadius.toFixed(1)},C=${circumference.toFixed(6)};
       ${backdrop}
+      ${climatePalette}
       vec3 backing(vec3 d,vec3 sky){
         // Fill a full wrapped cylinder behind both terrain passes using
         // the already sampled far field. No depth or doubled triangles.
@@ -158,13 +160,11 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
         float wrapped=mod(chart+.5*C,C)-.5*C;
         vec2 cell=vec2(wrapped,axial-shellOffset.y)/shellSpacing;
         vec4 cellPaint=texture2D(shellMap,.5+cell/shellSize);
-        float warm=smoothstep(.37,.78,cellPaint.g),altitude=${cylinderReliefCeiling.toFixed(1)}*cellPaint.r;
-        vec3 land=mix(vec3(.29,.46,.32),vec3(.64,.50,.29),warm);
-        float high=smoothstep(550.,4100.,altitude);
-        land=mix(land,mix(vec3(.27,.40,.43),vec3(.68,.48,.31),warm),high*.88);
-        float snow=smoothstep(2560.+1840.*warm,4440.+2200.*warm,altitude);
-        land=mix(land,vec3(.78,.83,.88),snow);
-        land=habitatLight(land,cellPaint.a*2.-1.,1.);
+        float altitude=${cylinderReliefCeiling.toFixed(1)}*cellPaint.r;
+        Ground p=climate(cellPaint.g);
+        vec3 land=mix(p.plain,p.stone,smoothstep(.11,.85,altitude/p.snow));
+        float snow=.66*smoothstep(.98,1.53,altitude/p.snow);
+        land=habitatLight(mix(land,vec3(.675,.770,.807),snow),cellPaint.a*2.-1.,1.);
         vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
         float wetted=smoothstep(.46,.57,cellPaint.b);
         vec3 surface=mix(land,water,wetted);
@@ -216,23 +216,6 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
       return daylight.x*along+daylight.y*up+vec3(0.,0.,daylight.z);
     }
     float fleck(vec2 t){return texture2D(grain,t).r-.5;}
-    vec3 upland(vec3 soil,float warm,float altitude){
-      vec3 high=mix(vec3(.237,.386,.349),vec3(.717,.515,.286),warm);
-      return mix(soil,high,.77*smoothstep(630.,3780.,altitude));
-    }
-    float drySnowOffset(float dry,float slope,float altitude){
-      // Broad dry uplands keep exposed soil and stone even when nearby
-      // wet country at the same height holds snow. The tallest crests stay cold.
-      return 1660.*smoothstep(.43,.69,dry)*(1.-smoothstep(.14,.44,slope))
-        *(1.-smoothstep(6500.,10000.,altitude));
-    }
-    vec3 highStone(vec3 base,float warm,float altitude){
-      vec3 high=mix(vec3(.369,.458,.565),vec3(.727,.485,.353),warm);
-      return mix(base,high,.75*smoothstep(1050.,4300.,altitude));
-    }
-    float tarnEdge(){
-      return smoothstep(60.,280.,waterLevel)*(1.-smoothstep(9.,59.,elevation-waterLevel));
-    }
     float dryCoast(){
       return smoothstep(.56,.80,aridity)*(1.-smoothstep(10.,100.,waterLevel));
     }
@@ -399,31 +382,19 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           #endif
         }
       `:`
+        ${cylinderMaterials}
         void main(){
           if(elevation<waterLevel)discard;
           vec3 up=radial();
           #ifdef LEAN_WALL
             vec3 along=vec3(up.y,-up.x,0.);
             vec3 normal=normalize(up-along*gradeAt.x*R/(R-elevation)-vec3(0.,0.,gradeAt.y));
-            float slope=1.-dot(normal,up),warm=smoothstep(.37,.78,aridity);
-            vec3 soil=upland(mix(vec3(.26,.445,.315),vec3(.69,.56,.28),warm),warm,elevation);
-            vec3 stone=highStone(mix(vec3(.37,.41,.48),vec3(.62,.42,.34),warm),warm,elevation);
-            vec3 col=mix(soil,stone,smoothstep(.08,.44,slope));
-            float coast=(1.-smoothstep(7.,128.,elevation-waterLevel))*(1.-smoothstep(10.,85.,waterLevel));
-            vec3 sand=mix(vec3(.77,.68,.49),vec3(.67,.514,.314),dryCoast());
-            col=mix(col,sand,coast*.39);
-            col=mix(col,mix(vec3(.55,.55,.47),stone*.83,smoothstep(.07,.32,slope)),tarnEdge()*.64);
-            float dist=length(world-cameraPosition),range=smoothstep(13.,20.,wallSpan);
-            float snowline=mix(2980.,5280.,warm)+drySnowOffset(aridity,slope,elevation)
-              +range*mix(2170.,3720.,warm);
-            float snow=smoothstep(-600.,1640.,elevation-snowline)*(1.-smoothstep(.13,.47,slope));
-            snow*=1.-.39*smoothstep(147000.,439000.,dist);
-            col=mix(col,stone*.82,.66*range*smoothstep(2800.,8050.,elevation));
+            float slope=1.-dot(normal,up);
+            float lee=clamp(.63*dot(normal,along)+.77*normal.z,-.65,.65);
+            float cliffs,snow;
+            vec3 col=paintLand(slope,lee,smoothstep(13.,20.,wallSpan),
+              length(world-cameraPosition),vec3(0.),cliffs,snow);
             float light=dot(normal,sun(up));
-            // Blue shade on the sheltered side keeps far snow from
-            // reading as a flat white sheet when viewed from above.
-            vec3 powder=mix(vec3(.63,.74,.84),vec3(.91,.91,.86),smoothstep(-.38,.76,light));
-            col=mix(col,powder,snow);
             col=habitatLight(col,light,1.);
             gl_FragColor=vec4(air(col),1.);
           #else
@@ -434,122 +405,9 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float dist=length(world-cameraPosition);
           float facet=mix(.31,.055,smoothstep(1150.,11000.,dist));
           face=normalize(mix(normal,face,facet));
-          float slope=1.-dot(face,up);
-          // The chart spans the full circumference but Z repeats in 1,024 m
-          // units. Use equal physical wavelengths, and integer repeats
-          // within each 65,536 m Z rebase. This avoids stretched bands.
-          float coarse=fleck(mark*vec2(21.,.03125));
-          float mottle=fleck(mark*vec2(102.,.171875)+vec2(.21,.79));
-          float grit=fleck(mark*vec2(2180.,3.703125));
-          float warm=smoothstep(.37,.78,aridity+coarse*.16);
-          vec3 soil=mix(vec3(.33,.49,.304),vec3(.66,.48,.269),warm);
-          soil=mix(soil,mix(vec3(.16,.36,.28),vec3(.76,.68,.32),warm),smoothstep(-.40,.32,coarse+.18*mottle)*.79);
-          // A cool alpine step and a dry ochre upland at comparable
-          // elevations. Shift the transition with the terrain grain
-          // to avoid a continuous colour band around the wall.
-          soil=upland(soil,warm,elevation+680.*coarse+440.*mottle);
-          vec3 stone=highStone(mix(vec3(.35,.39,.47),vec3(.60,.38,.28),warm),warm,elevation+810.*coarse+540.*mottle);
-          // Project weathered stone into the face as well as along the
-          // floor. A vertical bluff should not stretch the grass grain.
-          #ifdef WALL
-            // At 2.36 km between samples, the old 30 m rock pattern
-            // mipmapped to grey. Fold kilometre-scale exposed strata
-            // over the adjoining mountains, using the same four reads.
-            float seam=elevation/12100.;
-            float fold=.41*coarse+.13*mottle;
-            float cliffX=fleck(vec2(mark.y*.03125+.39*seam,seam+fold))
-              +.42*fleck(vec2(mark.y*.09375+fold,elevation/5930.));
-            float cliffZ=fleck(vec2(mark.x*10.-.32*seam,seam-.76*fold))
-              +.42*fleck(vec2(mark.x*31.+fold,elevation/4880.));
-          #else
-            // Oblique large-scale weathering breaks long vertical bands
-            // on steep inland peaks. The finer material remains visible
-            // close up. Integer wrap periods keep both projections fixed.
-            float seam=elevation/1080.;
-            float fold=.68*coarse+.26*mottle;
-            float cliffX=fleck(vec2(mark.y*.390625+.43*seam+fold,seam+.64*fold))
-              +.34*fleck(vec2(mark.y*19.+fold,elevation/87.));
-            float cliffZ=fleck(vec2(mark.x*237.-.34*seam+fold,seam-.39*fold))
-              +.34*fleck(vec2(mark.x*6710.+fold,elevation/91.));
-          #endif
-          float exposure=abs(dot(face,along));
-          float veins=mix(cliffZ,cliffX,smoothstep(.23,.84,exposure));
-          #ifdef WALL
-            float range=smoothstep(13.,20.,wallSpan);
-            veins*=mix(.34,1.,range);
-          #endif
-          // Distant and edge-on rock was repeating into tight stripes.
-          // Average out only the unresolved layers; retain close rock detail.
-          float layerPhase=elevation*.027+9.*coarse+5.*veins;
-          float layerDetail=clamp(1.22-.62*fwidth(layerPhase),0.,1.)*clamp(1.26-.000041*dist,.36,1.);
-          float layers=.5+.5*layerDetail*sin(layerPhase);
-          stone=mix(stone,stone*.76+vec3(.08,.047,.042),layers*.45);
-          #ifdef WALL
-            float alpine=range*smoothstep(2800.,8050.,elevation+2400.*coarse);
-            stone=mix(stone,mix(vec3(.259,.346,.443),vec3(.554,.353,.261),warm),.72*alpine);
-            stone*=1.+veins*.44+.11*mottle+.085*coarse;
-            float cliffs=smoothstep(.09,.39,slope+.073*mottle+.19*veins);
-            cliffs=mix(cliffs,1.,.76*alpine);
-          #else
-            // Keep crisp weathering beside the jet. From above, broader
-            // folds should be more legible than the repeated fine bands.
-            float closeRock=min(1.,3.5*facet);
-            stone*=1.+veins*(.10+.28*closeRock)+.17*mottle+.24*coarse*(1.-closeRock);
-            // A face grows exposed along folds and ledges, not along a hard
-            // matching contour on each hill. Green ramps remain climbable.
-            float scarp=smoothstep(.09,.48,slope+.12*mottle+.18*veins+.04*coarse);
-            float strata=layers*(.42+.58*smoothstep(.11,.52,slope));
-            vec3 rockCool=vec3(.055,.070,.087),rockWarm=vec3(.131,.079,.042);
-            stone+=(mix(rockCool,rockWarm,warm))*strata;
-            stone*=1.-.15*smoothstep(.04,.38,-veins-.14*mottle);
-            float cliffs=scarp;
-          #endif
-          vec3 color=mix(soil,stone,cliffs);
-          float dry=dryCoast();
-          vec3 shore=mix(vec3(.83,.70,.46),vec3(.807,.662,.423),dry);
-          #ifdef WALL
-            float sand=.41*(1.-smoothstep(8.,137.,elevation-waterLevel+64.*coarse))*(1.-smoothstep(10.,85.,waterLevel));
-            float damp=(1.-smoothstep(1.,17.,elevation-waterLevel+11.*coarse))*dry;
-            shore=mix(shore,vec3(.527,.401,.261),damp*.72);
-          #else
-            // Dry sand gives way to a darker, narrow wet shore. Keep exposed
-            // coastal cliffs rocky and give inland tarns their own treatment.
-            float bank=elevation-waterLevel;
-            float coastal=1.-smoothstep(10.,85.,waterLevel);
-            float sand=(1.-smoothstep(6.,34.,bank+14.*coarse+7.*mottle))*coastal
-              *(1.-.61*smoothstep(.15,.45,slope));
-            float damp=(1.-smoothstep(1.2,14.6,bank+5.*mottle))*coastal;
-            vec3 wetSand=mix(vec3(.470,.459,.33),vec3(.527,.401,.261),dry);
-            shore=mix(shore,wetSand,damp*.69);
-          #endif
-          color=mix(color,shore+vec3(.22,.16,.076)*mottle,sand);
-          vec3 wet=mix(vec3(.58,.57,.47)+vec3(.12,.11,.08)*mottle,stone*.79,cliffs);
-          color=mix(color,wet,tarnEdge()*.68);
-          const vec3 wind=normalize(vec3(.63,.02,.77));
-          float lee=clamp(dot(face,wind.x*along+wind.y*up+vec3(0.,0.,wind.z)),-.65,.65);
-          float snowline=mix(2990.,5280.,warm)+1230.*coarse+450.*mottle+610.*lee
-            +drySnowOffset(aridity+.12*coarse,slope,elevation);
-          float snow=smoothstep(-290.,540.,elevation-snowline+120.*veins)*(1.-smoothstep(.18,.51,slope+.15*veins));
-          #ifdef WALL
-            // Broad wind-sculpted tongues of snow, rather than a flat
-            // white triangle when the central-difference grade of a
-            // crest happens to be shallow. Let dry escarpments show.
-            float scourLine=snowline+mix(2170.,3720.,warm)+3250.*veins
-              +1460.*coarse+770.*lee;
-            float powderCover=smoothstep(-840.,2180.,elevation-scourLine)
-              *(1.-smoothstep(.085,.47,slope+.315*veins+.145*coarse-.083*lee));
-            snow=mix(snow,powderCover*.93,range);
-            snow*=1.-.39*smoothstep(147000.,439000.,dist);
-          #endif
-          float shines=dot(face,sun(up));
-          // Separate sunlit powder from cold gullies without replacing
-          // ridge shading or putting a bright outline on the snow line.
-          float lift=smoothstep(-.38,.76,shines+.22*coarse+.18*mottle);
-          vec3 powder=mix(vec3(.62,.736,.83),vec3(.94,.925,.88),lift);
-          float scour=smoothstep(.14,.36,slope)*smoothstep(.01,.31,-.74*veins-.17*mottle);
-          vec3 crust=mix(vec3(.51,.661,.766),vec3(.646,.699,.695),warm);
-          powder=mix(powder,crust,.29*scour);
-          color=mix(color,powder,snow);
+          // Use the continuous terrain grade for material masks; only light gets hard facets.
+          float slope=1.-dot(normal,up);
+          ${terrainGrain}
           #ifdef WALL
             color+=range*(.075*veins+.039*coarse)*vec3(.91,.965,1.);
             color*=1.-.052*alpine;
