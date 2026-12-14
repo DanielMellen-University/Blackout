@@ -11,21 +11,25 @@ export const cylinderSea=0
 export const cylinderReliefCeiling=30000
 const headingX=sin(cylinderLaunchYaw),headingZ=cos(cylinderLaunchYaw)
 const spatialPeriod=2*Math.PI
-function gradient(i:number,j:number,seed:number,a:number,b:number){
-  const d=hash(i,j,seed)&15
+function gradient(d:number,a:number,b:number){
   const x=(d&1)?-a:a, y=(d&2)?-b:b
   return d&4?(x+y)*.7071067811865476:d&8?x:y
 }
 function eased(t:number){return t*t*t*(t*(6*t-15)+10)}
+function blendGradients(a:number,b:number,p:number,q:number,r:number,s:number){
+  const x=eased(a),y=eased(b)
+  const m=gradient(p,a,b)*(1-x)+gradient(q,a-1,b)*x
+  const n=gradient(r,a,b-1)*(1-x)+gradient(s,a-1,b-1)*x
+  return (m+(n-m)*y)*1.4142135623730951
+}
 // A gradient lattice on the unrolled surface: the first and last
 // sectors share gradients, not merely colours or matching endpoints.
 export function wrappedNoise(arc:number,z:number,period:number,axialSpan:number,seed:number){
   const u=wrapArc(arc)*period/circumference,v=z/axialSpan
   const i=floor(u),j=floor(v),a=u-i,b=v-j
-  const x=eased(a),y=eased(b),next=i+1===period?0:i+1
-  const m=gradient(i,j,seed,a,b)*(1-x)+gradient(next,j,seed,a-1,b)*x
-  const n=gradient(i,j+1,seed,a,b-1)*(1-x)+gradient(next,j+1,seed,a-1,b-1)*x
-  return (m+(n-m)*y)*1.4142135623730951
+  const next=i+1===period?0:i+1
+  return blendGradients(a,b,hash(i,j,seed)&15,hash(next,j,seed)&15,
+    hash(i,j+1,seed)&15,hash(next,j+1,seed)&15)
 }
 
 export function createCylinderTerrain(seed:number){
@@ -39,7 +43,24 @@ export function createCylinderTerrain(seed:number){
   const gulf=1-ramp(.25,.72,warmth)
   const dryBasin=ramp(.43,.80,warmth)
   const dividedMesa=ramp(.80,.97,warmth)
-  const n=(u:number,z:number,period:number,span:number,k:number)=>wrappedNoise(u,z,period,span,seed+k)
+  // A field usually samples many adjacent vertices within each octave's
+  // cell. Cache only the four integer directions, never the blend.
+  const bands=64,cellX=new Int32Array(bands).fill(-1),cellZ=new Float64Array(bands)
+  const rightX=new Int32Array(bands),directions=new Uint8Array(4*bands)
+  function n(arc:number,z:number,period:number,span:number,k:number){
+    if(k<0||k>=bands)return wrappedNoise(arc,z,period,span,seed+k)
+    const u=wrapArc(arc)*period/circumference,v=z/span
+    const i=floor(u),j=floor(v),next=i+1===period?0:i+1,at=4*k
+    if(cellX[k]!==i||cellZ[k]!==j||rightX[k]!==next){
+      cellX[k]=i;cellZ[k]=j;rightX[k]=next
+      const bandSeed=seed+k
+      directions[at]=hash(i,j,bandSeed)&15
+      directions[at+1]=hash(next,j,bandSeed)&15
+      directions[at+2]=hash(i,j+1,bandSeed)&15
+      directions[at+3]=hash(next,j+1,bandSeed)&15
+    }
+    return blendGradients(u-i,v-j,directions[at]!,directions[at+1]!,directions[at+2]!,directions[at+3]!)
+  }
   function relief(u:number,z:number){
     const bend=n(u,z,17,29500,1),sway=n(u,z,31,27100,2)
     const U=u+4400*bend,V=z+4700*sway

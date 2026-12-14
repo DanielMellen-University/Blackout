@@ -431,3 +431,17 @@ it('packs visual height, moisture and water without changing any canonical sampl
     }
   }
 })
+it('keeps the final terrain stable when noise cells are visited in different orders',()=>{
+  const positions=[[-.01,102.7],[circumference-.01,102.7],[49159,80231],[-193031,-93750914.21],
+    [128214,115882115.83],[271.9,198.15],[182779.3,-73200.2]] as const
+  for(const seed of [0,73,43819,4294967295]){
+    const field=createCylinderTerrain(seed)
+    const read=(u:number,z:number)=>[field.raw(u,z),field.aridity(u,z),
+      field.terrain.surface(u,z),field.terrain.isWater(u,z)]
+    const first=positions.map(([u,z])=>read(u,z))
+    for(const [i,[u,z]] of [...positions.entries()].reverse()){
+      field.raw(u+45033,z+127066)
+      expect(read(u,z)).toEqual(first[i])
+    }
+  }
+})
