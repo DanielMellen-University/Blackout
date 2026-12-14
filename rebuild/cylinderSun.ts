@@ -21,9 +21,11 @@ export function createCylinderSun(wall:CylinderGrid){
   function update(sun:Vector3){
     const dx=sun.x/sun.z,step=Math.floor(dx),weight=dx-step
     const drop=wall.spacing*sun.y/sun.z
-    // Start far enough upstream that even the highest possible summit
-    // outside the sweep cannot influence the central patch.
-    const rows=Math.min(middle,reach+Math.ceil(cylinderReliefCeiling/drop))
+    // A single summit can reach at most ceiling/drop rows. When a
+    // cliff runs along the light, each neighbouring column also feeds
+    // the filtered horizon. Warm up eight rows beyond that distance to
+    // keep the leading fade out of the moving shadow texture.
+    const rows=Math.min(middle,reach+8+Math.ceil(cylinderReliefCeiling/drop))
     front.fill(0)
     for(let j=rows;j>=-reach;j--){
       const row=(middle+j)*(columns+1)

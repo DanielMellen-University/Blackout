@@ -29,6 +29,19 @@ it('casts downsun from a ridge, not onto the summit or the sunward slope',()=>{
   light.dispose();map.dispose()
 })
 
+it('does not leave a moving shadow band where a long cliff meets the sweep',()=>{
+  const map=createCylinderClipmap(),wall=map.wall,light=createCylinderSun(wall)
+  const position=wall.geometry.getAttribute('position'),bed=wall.geometry.getAttribute('bed')
+  // A straight wall parallel to Z has the same shadow at every row.
+  for(let i=0;i<position.count;i++)if(position.getX(i)===-1)bed.setX(i,.77*cylinderReliefCeiling)
+  light.update(new Vector3(-.33,.8,1).normalize())
+  const data=light.texture.image.data as Uint8Array,side=light.texture.image.width
+  const foot=Array.from({length:side},(_,j)=>data[j*side+(side-1)/2]!)
+  expect(foot[0]).toBeGreaterThan(0)
+  expect(new Set(foot).size).toBe(1)
+  light.dispose();map.dispose()
+})
+
 it('keeps projected ridge heights attached to the terrain across both chart rebases',()=>{
   const map=createCylinderClipmap(),light=createCylinderSun(map.wall)
   const field=createCylinderTerrain(73),sun=new Vector3(-.48,.62,.57).normalize()
