@@ -244,6 +244,16 @@ void main(){
         paint=mix(paint,flare,band(crest,.44));
         paint=mix(paint,amber,band(crest,.1));
       }
+      if(pattern==8){
+        // A closed deck badge, clear of both the glass and the rear seam.
+        float badge=x/.46+abs(z+1.92)/1.40;
+        paint=mix(paint,carbon,1.-smoothstep(.93,1.,badge));
+        paint=mix(paint,flare,1.-smoothstep(.68,.75,badge));
+        paint=mix(paint,amber,band(badge-.84,.034));
+        float chevron=z+1.91+.53*x;
+        paint=mix(paint,carbon,band(chevron,.12)*band(badge,.67));
+        paint=mix(paint,pearl,band(chevron+.204,.04)*band(badge,.69));
+      }
       if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
@@ -309,6 +319,19 @@ void main(){
         }
         if(t>.76+.18*v)paint=carbon;
         paint=mix(paint,flare,band(t-.76-.18*v,.026));
+      }else if(pattern==8){
+        // One long, closed ribbon per foil. The pigment ends inboard
+        // rather than being cut off by the shape of the wing or fin.
+        float span=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
+        float t=clamp(span,0.,1.);
+        float taper=smoothstep(.0,.21,t)*(1.-smoothstep(.71,1.,t));
+        float sweep=v-.32-.345*t-.067*sin(3.141593*t);
+        float width=(wing?.25:.209)*(1.-.28*t)*taper;
+        paint=mix(pearl,slate,.17+.34*smoothstep(.27,1.,t));
+        if(v<.126||v>.936)paint=mix(paint,carbon,.68);
+        paint=mix(paint,carbon,band(sweep,width));
+        paint=mix(paint,flare,band(sweep+.024,width*.54));
+        paint=mix(paint,amber,band(sweep-width*.78,.018*taper));
       }else{
         paint=wing?pearl:flare;
         if(wing && v<.28)paint=slate;
