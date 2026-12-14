@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
+import type { TerrainQuery } from './terrainQuery'
 
 // World +Z is the launch heading. In the rear view +X is the pilot's left.
 const { max, min, hypot, exp } = Math
@@ -111,13 +112,25 @@ const hull = [
     [side*3.85,-.4,-5.85,.15], [side*2.67,2.35,-5.3,.15]
   ])
 ].map(([x,y,z,r])=>({offset:new Vector3(x,y,z), radius:r!}))
+// One allocation-free batch per sweep step, checked in the original hull order.
 const sample = new Vector3()
-function contact(p:ReturnType<typeof start>, terrain:(x:number,z:number)=>number){
-  for (const {offset,radius} of hull) {
+const xz = new Float64Array(2*hull.length)
+const bottoms = new Float64Array(hull.length)
+const surfaces = new Float64Array(hull.length)
+function contact(p:ReturnType<typeof start>, terrain:TerrainQuery){
+  for (let i=0; i<hull.length; i++) {
+    const {offset,radius}=hull[i]!
     sample.copy(offset).applyQuaternion(p.hullPose)
-    const x=p.x+sample.x, z=p.z+sample.z, h=terrain(x,z)
-    if (p.y+sample.y-radius<=max(0,h)) {
-      p.impact={point:new Vector3(x,max(0,h),z),water:h<=0}
+    xz[2*i]=p.x+sample.x
+    xz[2*i+1]=p.z+sample.z
+    bottoms[i]=p.y+sample.y-radius
+  }
+  terrain.sampleMany(xz,surfaces)
+  for (let i=0; i<hull.length; i++) {
+    const h=surfaces[i]!
+    if (bottoms[i]!<=h) {
+      const x=xz[2*i]!, z=xz[2*i+1]!
+      p.impact={point:new Vector3(x,h,z),water:terrain.isWater(x,z)}
       p.state='impact'
       p.burning=false
       return
@@ -125,7 +138,7 @@ function contact(p:ReturnType<typeof start>, terrain:(x:number,z:number)=>number
   }
 }
 
-export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: (x:number,z:number)=>number) {
+export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: TerrainQuery) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.

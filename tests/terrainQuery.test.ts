@@ -1,6 +1,7 @@
 import { Scene } from 'three'
 import { expect, it } from 'vitest'
 import { createGround } from '../rebuild/inlet'
+import { advance, start } from '../rebuild/race'
 import { landmarks, site } from '../rebuild/landmarks'
 import { cameraMinY, setGroundHeightSampler } from '../src/world/ground'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
@@ -68,4 +69,22 @@ it('gives the camera floor and instrument the same surface, including on a shore
   } finally {
     setGroundHeightSampler(null)
   }
+})
+
+it('batches the hull once per sweep and takes the first contact in hull order',()=>{
+  const jet=start(), query=createTerrainQuery(()=>-35)
+  let batches=0
+  query.sampleMany=(xz,out)=>{
+    batches++
+    expect(xz.length).toBe(out.length*2)
+    expect(out.length).toBeGreaterThan(1)
+    out.fill(0)
+    out[0]=138
+    out[1]=150
+  }
+  query.isWater=()=>false
+  advance(jet,new Set(),.08,query)
+  expect(batches).toBe(1)
+  expect(jet.impact?.point.toArray()).toEqual([jet.x,138,jet.z])
+  expect(jet.impact?.water).toBe(false)
 })

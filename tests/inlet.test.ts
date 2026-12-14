@@ -121,19 +121,19 @@ it('matches collapsed edges to the next grid across positive and negative shifts
 it('flies across several regions, turns back, and uses the surface for contact',()=>{
   const jet=start()
   jet.y=2500
-  advance(jet,new Set(),36,ground)
+  advance(jet,new Set(),36,terrain)
   expect(jet.z).toBeGreaterThan(6400)
-  advance(jet,new Set(['KeyA']),Math.PI/.95+.215,ground)
+  advance(jet,new Set(['KeyA']),Math.PI/.95+.215,terrain)
   const z=jet.z
-  advance(jet,new Set(),1,ground)
+  advance(jet,new Set(),1,terrain)
   expect(jet.z).toBeLessThan(z)
   expect(jet.state).toBe('flying')
   jet.y=ground(jet.x,jet.z)+1
-  advance(jet,new Set(),.01,ground)
+  advance(jet,new Set(),.01,terrain)
   expect(jet.state).toBe('impact')
 })
 
-const flat = () => 0
+const flat = createTerrainQuery(()=>0)
 it('steers through mirrored turns without forcing roll, responds to reversals and settles after release', () => {
   for (const direction of [1, -1]) {
     const p = start()
@@ -222,7 +222,7 @@ it('detects a rolled wing touching water and clears the contact on retry',()=>{
   const p=start()
   p.y=5
   p.attitude.setFromAxisAngle(new Vector3(0,0,1),Math.PI/2)
-  advance(p,new Set(),.01,()=>-40)
+  advance(p,new Set(),.01,createTerrainQuery(()=>-40))
   expect(p.impact?.water).toBe(true)
   expect(p.impact?.point.x).toBeCloseTo(.1)
   expect(start().impact).toBeNull()
@@ -231,7 +231,7 @@ it('detects a rolled wing touching water and clears the contact on retry',()=>{
 it('catches narrow ridges under a wing between frames at nitro speed',()=>{
   const p=start()
   p.speed=2400
-  advance(p,new Set(['ShiftLeft']),.08,(x,z)=>x>6 && z>21 && z<24 ? 140 : -30)
+  advance(p,new Set(['ShiftLeft']),.08,createTerrainQuery((x,z)=>x>6 && z>21 && z<24 ? 140 : -30))
   expect(p.impact?.water).toBe(false)
   expect(p.z).toBeLessThan(28)
   expect(p.burning).toBe(false)

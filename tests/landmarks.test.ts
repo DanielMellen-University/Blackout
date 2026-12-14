@@ -3,6 +3,7 @@ import {expect,it} from 'vitest'
 import {createGround} from '../rebuild/inlet'
 import {landmarks,site} from '../rebuild/landmarks'
 import {advance,start} from '../rebuild/race'
+import {createTerrainQuery} from '../rebuild/terrainQuery'
 
 it('keeps structures on land and outside the launch basin',()=>{
   const terrain=createGround(73)
@@ -38,7 +39,7 @@ it('restores the same rooftops after travel and catches high speed contact',()=>
   expect(scene.children[0]).toBeInstanceOf(InstancedMesh)
   const jet=start()
   Object.assign(jet,{x,y:roof-1,z:z-120,speed:3000})
-  advance(jet,new Set(['ShiftLeft']),.08,ground)
+  advance(jet,new Set(['ShiftLeft']),.08,createTerrainQuery(terrain,ground))
   expect(jet.impact?.water).toBe(false)
   expect(jet.impact?.point.y).toBe(roof)
 })

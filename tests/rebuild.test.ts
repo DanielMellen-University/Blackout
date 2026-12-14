@@ -3,17 +3,19 @@ import { Region } from '../rebuild/livery'
 import { createRacer } from '../rebuild/racer'
 import { expect, it } from 'vitest'
 import { advance, cruise, start } from '../rebuild/race'
+import { createTerrainQuery } from '../rebuild/terrainQuery'
 
 it('launches directly into unrestricted flight and restarts after contact',()=>{
   const p=start()
   expect(p.speed).toBe(cruise)
-  advance(p,new Set(),8,()=>0)
+  const sea=createTerrainQuery(()=>0)
+  advance(p,new Set(),8,sea)
   expect(p.z).toBeGreaterThan(7900)
   expect(p.state).toBe('flying')
-  advance(p,new Set(),.08,()=>200)
+  advance(p,new Set(),.08,createTerrainQuery(()=>200))
   expect(p.state).toBe('impact')
   const stopped=p.time
-  advance(p,new Set(),1,()=>0)
+  advance(p,new Set(),1,sea)
   expect(p.time).toBe(stopped)
   expect(start().time).toBe(0)
 })

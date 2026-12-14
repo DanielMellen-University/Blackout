@@ -279,7 +279,7 @@ function frame(now:number){
   }
   resized=false
   if(phase==='flying'){
-    advance(p,keys,dt,ground)
+    advance(p,keys,dt,terrain)
     phase=p.state
     if(p.impact){
       phase='burst'
