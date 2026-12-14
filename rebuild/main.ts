@@ -1,3 +1,4 @@
+import { landmarks } from './landmarks'
 import { customize } from './customize'
 import { makeImpact } from './impact'
 import * as T from 'three'
@@ -21,7 +22,7 @@ views.camera.far=85000
 views.camera.updateProjectionMatrix()
 views.attachToScene(scene)
 const worldSeed=crypto.getRandomValues(new Uint32Array(1))[0]!
-const ground=createGround(worldSeed)
+const {ground,update:updateSites}=landmarks(scene,worldSeed,createGround(worldSeed))
 setGroundHeightSampler((x,z) => Math.max(0, ground(x,z)))
 const burst=makeImpact(scene)
 const jet = createRacer()
@@ -286,6 +287,7 @@ function frame(now:number){
   }
   pose()
   focus.value.set(p.x,p.z)
+  updateSites(p.x,p.z)
   for(const update of levels)update(p.x,p.z)
   if(phase==='flying')views.update(jet,dt)
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
