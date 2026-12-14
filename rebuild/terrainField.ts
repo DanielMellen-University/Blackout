@@ -1,0 +1,12 @@
+/** One vertex in metres, with a packed surface code for its field’s shader. */
+export interface TerrainSample {
+  height:number
+  zone:number
+}
+
+export interface TerrainField {
+  height(x:number,z:number):number
+  climate(x:number,z:number):{dry:number,high:number}
+  /** Optional fused path. It must use the same height as the flight query. */
+  sample?(x:number,z:number,out:TerrainSample):void
+}

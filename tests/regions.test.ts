@@ -30,3 +30,18 @@ it('represents all 15 regions in each seeded 200 km square with exact packed wei
     expect(seen.size).toBe(15)
   }
 })
+
+it('sends the map’s climate blend and the flight surface in one vertex sample',()=>{
+  const out={height:0,zone:0}
+  for(const seed of [0,73,3721,0xffffffff]){
+    const field=createArchipelago(seed)
+    for(let i=-24;i<=24;i++)for(let j=-24;j<=24;j++){
+      const x=i*3621.75,z=j*3830.125
+      field.sample(x,z,out)
+      const sample=field.inspect(x,z)
+      if(out.height!==field.height(x,z)||out.zone!==sample.mix||sample.height!==out.height){
+        throw Error('Visible field disagrees with climate or flight at '+[x,z,seed])
+      }
+    }
+  }
+})

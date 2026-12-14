@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { createArchipelago } from '../rebuild/archipelago'
 import { daylight } from '../rebuild/archipelagoArt'
 import { createFlightWorld } from '../rebuild/flightWorld'
+import type { TerrainSample } from '../rebuild/terrainField'
 import { level } from '../rebuild/inlet'
 import { advance, start } from '../rebuild/race'
 import { cameraMinYCached, createGroundHeightCache, setGroundHeightSampler } from '../src/world/ground'
@@ -95,7 +96,10 @@ it('reuses daylight uniforms on restart and reproduces the original light for a 
 it('streams the same triangles and climate with one height probe instead of five per new sample',()=>{
   let calls=0
   const source=createArchipelago(73)
-  const counted={...source,height:(x:number,z:number)=>{calls++;return source.height(x,z)}}
+  const counted={...source,
+    sample(x:number,z:number,out:TerrainSample){calls++;source.sample(x,z,out)},
+    height(x:number,z:number){calls++;return source.height(x,z)}
+  }
   const lean=level(10,73,counted,true)
   const full=level(10,73,source)
   expect(lean.geo.hasAttribute('slopes')).toBe(false)

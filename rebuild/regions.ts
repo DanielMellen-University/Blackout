@@ -56,16 +56,19 @@ function single(id:number){return id+4096*63}
 export function regionMix(y:number,dry:number,high:number,sea:number,odd:number){
   if(y<=-42)return single(region.ocean)
   if(y<=0)return single(region.shoal)
-  if(y<=9)return single(region.beach)
+  if(y<=1)return single(region.beach)
   const t=airTemperature(sea,y)
   const ridge=.55*high+.45*ramp(100,1470,y)
   const volcanic=ramp(.43,.66,odd)*ramp(.18,.62,high)*ramp(18,250,y)
-  let a=region.volcanic as number,b=0,c=0
-  let wa=volcanic*1.36,wb=0,wc=0,fourth=0
+  // Between the surf and the lower hills, sand blends into the local
+  // climate instead of changing material on a fixed height contour.
+  const inland=ramp(1,18,y)
+  let a:number=inland<1?region.beach:region.volcanic,b=0,c=0
+  let wa=inland<1?1-inland:volcanic*1.36,wb=0,wc=0,fourth=0
   for(let i=0;i<profiles.length;i++){
     const [id,temp,arid,rugged]=profiles[i]!
     const dt=(t-temp)/9.5,dd=(dry-arid)/.25,dr=(ridge-rugged)/.34
-    let w=potential(dt*dt+dd*dd+dr*dr)
+    let w=potential(dt*dt+dd*dd+dr*dr)*inland
     if(id===region.glacier)w*=ramp(540,1430,y)
     if(id===region.alpine)w*=ramp(235,965,y)
     if(id===region.wetland)w*=1-ramp(110,420,y)

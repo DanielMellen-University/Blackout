@@ -1,5 +1,6 @@
 import { Vector2, Vector3 } from 'three'
 export { createArchipelago } from './archipelago'
+export { paintVertex, paintFragment, paintUniforms } from './regionPaint'
 
 // All of the surfaces use display-space colours, including the existing
 // livery. Pick the light once per seed, not on a frame or camera change.
@@ -78,7 +79,6 @@ export const rockShader=`
   float tone=.10+.23*smoothstep(-.25,.06,exposure)+.31*smoothstep(.04,.38,exposure)
     +.30*smoothstep(.40,.79,exposure)+.06*max(0.,exposure);
   float shelf=smoothstep(.64,.945,n.y);
-  float high=smoothstep(.24,.86,province.z);
 
   // Paint cliffs in their own plane. A top-down wash alone turns into
   // vertical smears on the side of a steep range. These weights belong to
@@ -97,9 +97,6 @@ export const rockShader=`
     pigment(wallX/40.+.44*warp),pigment(p/36.+.63*warp),pigment(wallZ/40.+.44*warp)));
   float grit=pigment((world.xz+vec2(-.9,.7)*world.y)/11.4+.52*warp.yx);
   float tint=smoothstep(-.39,.41,wash+.38*fleck+.125*brush);
-  // Sea air greens the foothills; sun-baked ridges still expose red stone.
-  float dry=smoothstep(.57,.82,province.y+.12*wash+.04*fleck
-    -.15*(1.-smoothstep(35.,275.,world.y)));
   // Irregular bedding planes, not evenly spaced contour lines. Only
   // coherent bands survive the pixel footprint at a distance.
   float fold=noiseAt(p/1450.+vec2(.04,-.23)*world.y/220.);
@@ -110,28 +107,34 @@ export const rockShader=`
   float stone=smoothstep(-.75,.61,wash+.45*fleck+.59*brush);
   vec3 granite=mix(vec3(.218,.265,.358),vec3(.624,.637,.671),.16+.58*stone+.26*shelf);
   granite*=1.-.135*bedding;
-  vec3 meadow=mix(vec3(.143,.398,.260),vec3(.577,.726,.33),tint);
-  meadow=mix(granite,meadow,shelf);
-  vec3 alpine=mix(vec3(.099,.353,.241),vec3(.497,.701,.329),tint);
-  alpine=mix(granite,alpine,shelf*(1.-smoothstep(390.,1490.,world.y+wash*280.)));
-  vec3 sand=mix(vec3(.815,.598,.337),vec3(.954,.798,.536),tint);
-  sand=mix(vec3(.597,.395,.301),sand,.17+.83*shelf);
-
+  float dune=rockMix.x, red=rockMix.y, mountain=rockMix.z, ice=rockMix.w;
+  float basalt=ecoMix.x, marsh=ecoMix.y, canopy=ecoMix.z;
   float layer=(world.y+.034*world.x+.021*world.z+38.*wash+13.*fleck)/90.;
   float band=.5+.5*sin(layer*6.2831853);
   float bands=mix(.5,band,1.-smoothstep(.14,.58,fwidth(layer)));
-  vec3 mesas=mix(vec3(.622,.271,.208),vec3(.943,.558,.327),.69*tint+.31*bands);
-  mesas=mix(mesas,sand,.57*shelf);
-  vec3 base=mix(mix(meadow,alpine,high),mix(sand,mesas,high),dry);
-  float beach=(1.-smoothstep(1.,13.,world.y+3.*wash))*smoothstep(.61,.95,n.y);
+  float grove=smoothstep(-.15,.25,fleck+.23*wash+.17*grit);
+  tint=clamp(tint+.13*grit+.12*brush,0.,1.);
+  vec3 plants=mix(lowTint,highTint,mix(tint,.54*tint+.46*grove,canopy));
+  plants=mix(plants,vec3(.366,.399,.59),marsh*.27*(1.-grove));
+  float wind=(.91*world.x-.37*world.z)/19.+.82*wash+.36*fleck;
+  float ripple=sin(wind*6.2831853)*(1.-smoothstep(.08,.5,fwidth(wind)));
+  plants*=1.+.045*ripple*dune;
+  vec3 redStone=mix(vec3(.602,.252,.171),vec3(.934,.552,.30),.52*tint+.48*bands);
+  vec3 shale=mix(granite,redStone,red);
+  shale=mix(shale,vec3(.608,.368,.221),.83*dune);
+  shale=mix(shale,mix(vec3(.13,.127,.164),vec3(.348,.305,.318),stone),basalt);
+  float highRock=smoothstep(360.,1450.,world.y+280.*wash)*mountain;
+  vec3 base=mix(shale,plants,shelf*(1.-highRock));
+  float beach=(1.-smoothstep(.5,10.,world.y+4.*wash+2.*fleck))*smoothstep(.61,.95,n.y);
   base=mix(base,vec3(.965,.872,.649)*(.98+.075*wash+.046*fleck),beach);
   vec3 shade=base*vec3(.415,.535,.721)+vec3(.047,.077,.148);
   vec3 col=mix(shade,base*sunlight+vec3(.033,.031,.025),tone);
-  // Snow gathers on ledges, breaking up below the crest. Preserve bare
-  // stone on the steepest walls right up to the top.
+  // Ice catches blue skylight on broken shelves, even in deep shade.
   float snowHeight=world.y+370.*wash+81.*fleck-137.*n.x+285.*(n.y-.73);
-  float snow=smoothstep(1630.,1880.,snowHeight-745.*dry)*smoothstep(.52,.85,n.y+.12*wash);
-  col=mix(col,mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone),snow);
+  float snow=smoothstep(-100.,165.,snowHeight-ecoMix.w)*smoothstep(.53-.23*ice,.85-.11*ice,n.y+.12*wash);
+  vec3 frost=mix(vec3(.455,.60,.815),vec3(1.,.993,.979),tone);
+  vec3 blueIce=mix(vec3(.382,.633,.804),vec3(.878,.967,.998),.69*tone+.31*stone);
+  col=mix(col,mix(frost,blueIce,ice*.72),snow);
   float edge=pow(max(0.,1.-abs(dot(n,ray))),4.);
   col+=edge*.075*sunlight*max(.0,exposure);
   col*=.99+.079*fleck+.064*wash+.065*brush+.033*grit;

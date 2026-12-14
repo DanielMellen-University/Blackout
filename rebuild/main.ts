@@ -80,17 +80,22 @@ const vertexShader = `
 #endif
 varying vec3 world, slope;
 varying float elevation;
-  varying vec3 province;
+varying vec3 province;
+${archipelago?.paintVertex ?? ''}
 void main(){
   #ifdef GRID
     vec2 d=abs(position.xz-focus);
     float blend=smoothstep(20.,29.,max(d.x,d.y)/spacing);
     world=mix(position,coarse,blend);
     #ifndef RIVER
-      vec2 arid=mod(zones,256.)/255.;
-      vec2 uplift=floor(zones/256.)/255.;
-      province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
-        mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
+      #ifdef ARCHIPELAGO
+        paintRegions(blend);
+      #else
+        vec2 arid=mod(zones,256.)/255.;
+        vec2 uplift=floor(zones/256.)/255.;
+        province=vec3(smoothstep(16e6,81e6,dot(world.xz,world.xz)),
+          mix(arid.x,arid.y,blend),mix(uplift.x,uplift.y,blend));
+      #endif
     #endif
     #ifndef ARCHIPELAGO
       slope=mix(vec3(slopes.x,16.,slopes.y),vec3(slopes.z,16.,slopes.w),blend);
@@ -110,7 +115,7 @@ void main(){
 }`
 function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step=0){
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step},...daylight?.uniforms},
+    uniforms:{grain:{value:texture},clock,focus,spacing:{value:step},...daylight?.uniforms,...archipelago?.paintUniforms},
     defines:archipelago ? {...defines,ARCHIPELAGO:1}:defines,
     vertexShader, side:T.DoubleSide, fragmentShader:`
       varying vec3 world, slope;
@@ -119,6 +124,7 @@ function surface(geometry:T.BufferGeometry,fragmentShader:string,defines={},step
       uniform sampler2D grain;
       uniform float clock;
       float noiseAt(vec2 p){return texture2D(grain,p/256.).r-.5;}
+      ${archipelago?.paintFragment ?? ''}
       ${archipelago?.atmosphere ?? inletAtmosphere}
         ${fragmentShader}
       }`

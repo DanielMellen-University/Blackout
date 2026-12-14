@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { TerrainField, TerrainSample } from './terrainField'
 
 const {sin,cos,abs,floor,max,min} = Math
 function ramp(t:number){
@@ -95,7 +96,7 @@ export function fjord(x:number,z:number,seed=73){
 }
 
 // Generated fields share the same rendering and contact triangulation.
-export function inletField(seed:number){
+export function inletField(seed:number):TerrainField{
   return {height:(x:number,z:number)=>fjord(x,z,seed),climate:(x:number,z:number)=>climate(x,z,seed)}
 }
 
@@ -153,6 +154,7 @@ export function level(step:number,seed=73,field=inletField(seed),faceted=false){
   // of the coarse targets, so retained vertices can move as whole records.
   // copyWithin handles the overlapping copy; the entering columns replace
   // any entries that wrapped across a row boundary.
+  const point:TerrainSample={height:0,zone:0}
   const data=vertices.array
   let lastX=Infinity,lastZ=Infinity
   function update(x:number,z:number){
@@ -176,9 +178,15 @@ export function level(step:number,seed=73,field=inletField(seed),faceted=false){
       const v=(cz-radius+row)*step
       for(let col=begin;col<end;col++){
         const i=row*width+col, u=(cx-radius+col)*step
-        const {dry,high}=field.climate(u,v)
-        pos.setXYZ(i,u,field.height(u,v),v)
-        zones.setX(i,Math.round(dry*255)+256*Math.round(high*255))
+        if(field.sample){
+          field.sample(u,v,point)
+          pos.setXYZ(i,u,point.height,v)
+          zones.setX(i,point.zone)
+        }else{
+          const {dry,high}=field.climate(u,v)
+          pos.setXYZ(i,u,field.height(u,v),v)
+          zones.setX(i,Math.round(dry*255)+256*Math.round(high*255))
+        }
         // Preceding even rows and columns are already current.
         const m=i-(col&1)-(row&1)*width
         target.setXYZ(i,pos.getX(m),pos.getY(m),pos.getZ(m))

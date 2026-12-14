@@ -1,5 +1,6 @@
 // Pure seeded field. A world only stores a translation to a real stretch of
 // coast. The launch view never carves a channel into the terrain.
+import type { TerrainSample } from './terrainField'
 import { airTemperature, anomaly, primaryRegion, regionMix, seaTemperature } from './regions'
 import { hash, noise, ramp, ridges, warp } from './terrainNoise'
 
@@ -19,9 +20,16 @@ export function createArchipelago(seed:number){
     return ramp(-.32,.48,noise(x/20500,z/20500,seed+11)
       +.38*noise(z/8250,x/8250,seed+12)+.16*noise(x/3330,z/3330,seed+13))
   }
-  function relief(x:number,z:number){
+  function dryness(x:number,z:number){
+    return ramp(-.48,.52,noise(x/39500,z/39500,seed+28)+.31*noise(z/13100,x/13100,seed+29))
+  }
+  function relief(x:number,z:number,vertex?:TerrainSample){
     const c=continent(x,z)
-    if(c<=0)return 395*c/(.41-c)
+    if(c<=0){
+      const y=395*c/(.41-c)
+      if(vertex)vertex.zone=regionMix(y,0,0,0,0)
+      return y
+    }
     const rise=uplift(x,z)
     const {u,v}=warp(x,z,seed+14)
     const rolling=120+72*noise(u/6200,v/6200,seed+18)+28*noise(v/1830,u/1830,seed+19)
@@ -29,16 +37,20 @@ export function createArchipelago(seed:number){
     const plain=ramp(0,.08,c)*max(5,rolling)+135*ramp(.05,.85,c)
     const spine=ridges((.8*u+.6*v)/8100,(.8*v-.6*u)/5250,seed+22)
     const range=rise*(320+rise*3700*spine)
-    return plain+ramp(.005,.195,c)*range
+    const y=plain+ramp(.005,.195,c)*range
+    if(vertex)vertex.zone=regionMix(y,dryness(x,z),rise,seaTemperature(x,z,seed),anomaly(x,z,seed))
+    return y
   }
   const [ox,oz]=coastalStart(seed,continent,relief)
   function climate(x:number,z:number){
-    return {dry:ramp(-.48,.52,noise(x/39500,z/39500,seed+28)+.31*noise(z/13100,x/13100,seed+29)),
-      high:uplift(x,z)}
+    return {dry:dryness(x,z),high:uplift(x,z)}
   }
   return {
     height(x:number,z:number){return relief(ox+x,oz+z)},
     climate(x:number,z:number){return climate(ox+x,oz+z)},
+    sample(x:number,z:number,out:TerrainSample){
+      out.height=relief(ox+x,oz+z,out)
+    },
     inspect(x:number,z:number){
       x+=ox
       z+=oz
