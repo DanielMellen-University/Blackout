@@ -92,16 +92,20 @@ function queueFrame(){
   frameQueued=true
   requestAnimationFrame(now=>{frameQueued=false;frame(now)})
 }
-function resize(){
+let surfaceWidth=-1,surfaceHeight=-1,surfaceRatio=0
+function resize(force=false){
   if(graphicsLost)return
+  const width=innerWidth,height=innerHeight,ratio=Math.min(devicePixelRatio,reducedPixels ? .82 : 1.5)
+  if(!force&&width===surfaceWidth&&height===surfaceHeight&&ratio===surfaceRatio)return
+  surfaceWidth=width;surfaceHeight=height;surfaceRatio=ratio
   resized=true
-  renderer.setPixelRatio(Math.min(devicePixelRatio,reducedPixels ? .82 : 1.5))
-  renderer.setSize(innerWidth,innerHeight,false)
-  views.resize(innerWidth,innerHeight)
+  // Setting the ratio and size separately clears the canvas twice.
+  renderer.setDrawingBufferSize(width,height,ratio)
+  views.resize(width,height)
   queueFrame()
 }
 resize()
-window.addEventListener('resize',resize)
+window.addEventListener('resize',()=>resize())
 
 // World-space sky, rock strata and ripples share a sun direction.
 // One repeatable, mipmapped grain field for both stone and water.
@@ -368,7 +372,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
   el('restart').removeAttribute('disabled')
   if(phase==='pause')el('detail').textContent=pauseReadout()
   last=performance.now()
-  resize()
+  resize(true)
 })
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)pause()
