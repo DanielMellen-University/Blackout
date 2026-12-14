@@ -82,9 +82,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   const chord=coarse.array as Float32Array
   const gradients=new Float32BufferAttribute(new Float32Array(2*count),2)
   const slope=gradients.array as Float32Array
-  const packed=[new Float32Array(3*count),new Float32Array(3*count)]
-  let table=0
-  let data=packed[0]!
+  const delta=new Float32Array(3*count)
   const meshes=Array.from({length:far||!hole?1:4},(_,i)=>indices(width,length,hole,i&1,(i>>>1)&1))
   let lastX=Infinity,lastZ=Infinity, mask=-1
   let source:CylinderTerrain|undefined
@@ -166,33 +164,42 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     const period=cylinderColumns/stride
     sx-=round(sx/period)*period
     const sz=cz-lastZ
-    const delta=packed[table^1]!
+    const overlap=!reset&&Math.abs(sx)<row&&Math.abs(sz)<rows
+    const left=overlap?Math.max(0,-sx):0,right=overlap?Math.min(row,row-sx):0
+    const bottom=overlap?Math.max(0,-sz):0,top=overlap?Math.min(rows,rows-sz):0
+    if(overlap){
+      // Move retained rows toward the newly exposed edge before writing
+      // fresh samples. copyWithin handles overlap within a single row;
+      // copy backward when the destination is after the source.
+      const step=sz<0?-1:1
+      const limit=sz<0?bottom-1:top
+      for(let j=sz<0?top-1:bottom;j!==limit;j+=step){
+        const dst=3*(j*row+left)
+        const src=dst+3*(sz*row+sx)
+        delta.copyWithin(dst,src,src+3*(right-left))
+      }
+    }
     let changed=0
-    wet=dry=false
-    for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k+=3){
-      const priorX=i+sx,priorZ=j+sz
-      if(!reset&&priorX>=0&&priorX<row&&priorZ>=0&&priorZ<rows){
-        const prior=(priorZ*row+priorX)*3
-        delta[k]=data[prior]!
-        delta[k+1]=data[prior+1]!
-        delta[k+2]=data[prior+2]!
-      }else{
-        const ux=(cx+i-width)*stride,wz=(cz+j-length)*stride
+    for(let j=0;j<rows;j++){
+      const skip=j>=bottom&&j<top?left:row
+      const wz=(cz+j-length)*stride
+      for(let i=0;i<row;){
+        if(i===skip){i=right;continue}
+        const ux=(cx+i-width)*stride,k=3*(j*row+i++)
         if(!stream?.sample(ux,wz,stride,delta,k)){
           field.renderSample(ux,wz,delta,k)
         }
         changed++
       }
-      if(delta[k]!<=delta[k+2]!)wet=true
-      else dry=true
     }
-    data=delta
-    table^=1
+    wet=dry=false
     lastX=cx;lastZ=cz
     // Precompute each parent chord so the shader can blend before
     // the ring topology changes, with an exact join at the outer edge.
     for(let j=0,k=0;j<rows;j++)for(let i=0;i<row;i++,k++){
       const h=delta[3*k]!,water=delta[3*k+2]!
+      if(h<=water)wet=true
+      else dry=true
       let hue=delta[3*k+1]!
       if(!far&&(j===0||j===rows-1)&&(i&1)){
         hue=(delta[3*k-2]!+delta[3*k+4]!)*.5
@@ -257,7 +264,8 @@ export function createCylinderClipmap(){
     ms=performance.now()-begin
   }
   const vertices=rings.reduce((a,r)=>a+r.geometry.getAttribute('position').count,0)+wall.geometry.getAttribute('position').count
-  const bytes=vertices*56+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
+  // Lattice, bed, grade and one sliding sample cache per vertex.
+  const bytes=vertices*44+16*rings.reduce((n,r)=>n+r.geometry.getAttribute('position').count,0)
   return {rings,wall,move,stats:()=>({vertices,sampled:sampleCount,ms,bytes,dropped,
     farTriangles:(wall.geometry.drawRange.count+(wall.waterGeometry?.drawRange.count??0))/3,
     indices:wall.indexBytes+rings.reduce((n,r)=>n+r.indexBytes,0)}),

@@ -68,13 +68,40 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   expect(bed.array).not.toEqual(original)
   grid.move(a,circumference-.03,16019,true)
   expect(bed.array).toEqual(original)
-  // Keep the added transition data under four percent more than the
-  // previous 2,150,784-byte fixed geometry budget.
-  expect(grid.stats().bytes).toBeLessThan(2236816)
+  // Keep only one raw sliding window alongside the render attributes.
+  expect(grid.stats().bytes).toBeLessThan(1830000)
   expect(grid.stats().indices).toBe(825600+2*67200*2+4*(48*48*6)*2*2)
   expect(grid.rings.filter(r=>r.waterGeometry).map(r=>r.spacing/cylinderStep)).toEqual([32,64,128,256])
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
+})
+
+it('preserves every render attribute while overlapping rows move, wrap and reverse',()=>{
+  const a=createCylinderTerrain(73),b=createCylinderTerrain(616)
+  const moving=createCylinderClipmap(),fresh=createCylinderClipmap(),d=cylinderStep
+  const pairs=(m:typeof moving)=>[...m.rings,m.wall]
+  const coordinates=[
+    [circumference-3.11*d,-6.7*d], [2.5*d,5.4*d], [circumference-.31*d,-.1*d],
+    [circumference-7.9*d,15.3*d], [circumference-25.7*d,8.7*d],
+    [circumference-25.7*d,3000.1*d], [32155,-65200], [32155,-65200], [0,280000000]
+  ] as const
+  for(const [n,[x,z]] of coordinates.entries()){
+    const field=n<7?a:b
+    moving.move(field,x,z,false)
+    fresh.move(field,x,z,true)
+    const expected=pairs(fresh)
+    for(const [i,g] of pairs(moving).entries()){
+      const other=expected[i]!
+      expect(g.offset.toArray()).toEqual(other.offset.toArray())
+      for(const attribute of ['bed','grade','coarseBed']){
+        const values=g.geometry.getAttribute(attribute)?.array,reference=other.geometry.getAttribute(attribute)?.array
+        expect(values?.length).toBe(reference?.length)
+        if(values&&reference)expect(values.every((value,k)=>Object.is(value,reference[k]))).toBe(true)
+      }
+      expect(g.geometry.userData).toEqual(other.geometry.userData)
+    }
+  }
+  moving.dispose();fresh.dispose()
 })
 
 it('keeps the collision-scale triangles immediately below the jet unmorphed',()=>{
