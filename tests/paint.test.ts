@@ -31,7 +31,7 @@ it('rejects corrupt or unknown saved choices',()=>{
 
 it('preserves existing paint IDs and loads both new finishes',()=>{
   expect(patterns).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel'])
-  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight'])
+  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen'])
   try{
     for(const choice of [original,{pattern:'Sunburst',scheme:'Sorbet'},{pattern:'Kestrel',scheme:'Midnight'}]){
       vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(choice)})
