@@ -440,14 +440,20 @@ it('flights entirely above the shared terrain envelope match exact hull sampling
   }
   expect(fast.state).toBe('flying')
 })
-it('retains the exact broad climate outside the launch palette influence',()=>{
-  for(const seed of seeds){
+it('carries each seed’s opening climate through the approach and into the world',()=>{
+  const starts=new Set<number>()
+  for(const seed of [...seeds,43819,616,2450242805]){
     const field=createCylinderTerrain(seed)
-    for(const [u,z] of [[181731,133000],[-97568,-5730048],[512,95000],[circumference-320,-95000]] as const){
-      const dry=.49+.52*wrappedNoise(u,z,13,57200,seed+41)+.21*wrappedNoise(u,z,49,19800,seed+42)
-      expect(field.aridity(u,z)).toBe(Math.min(1,Math.max(0,dry)))
-    }
+    const climate=(m:number)=>Math.floor(6*field.aridity(
+      field.launchArc+m*Math.sin(cylinderLaunchYaw),m*Math.cos(cylinderLaunchYaw)))
+    const start=climate(0)
+    starts.add(start)
+    for(let m=1000;m<=30000;m+=1000)expect(climate(m)).toBe(start)
+    const route=new Set<number>()
+    for(let m=-1500000;m<=1500000;m+=5000)route.add(climate(m))
+    expect(route.size).toBe(6)
   }
+  expect(starts.size).toBe(6)
 })
 it('packs visual height, moisture and water without changing any canonical samples',()=>{
   const data=new Float32Array(5).fill(-1)

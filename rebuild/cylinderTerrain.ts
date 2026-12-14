@@ -1,10 +1,11 @@
-import { circumference, cylinderColumns, cylinderRadius, cylinderStartArc, cylinderStep, deltaArc, wrapArc } from './cylinderCoordinates'
+import { circumference, cylinderColumns, cylinderRadius, cylinderStartArc, cylinderStep, wrapArc } from './cylinderCoordinates'
+import { createCylinderClimate } from './cylinderClimate'
 import { createBasins } from './cylinderBasins'
 import { createCylinderLandscape } from './cylinderLandscape'
-import { hash, ramp } from './terrainNoise'
+import { hash } from './terrainNoise'
 import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
-const {abs,cos,floor,max,min,sin}=Math
+const {cos,floor,max,min,sin}=Math
 export const cylinderSea=0
 export const cylinderLaunchClearance=810
 // Keep broad summits a few kilometres below the flight limit, and
@@ -42,9 +43,7 @@ export function wrappedNoise(arc:number,z:number,period:number,axialSpan:number,
 }
 
 export function createCylinderTerrain(seed:number){
-  const valleyStyle=hash(seed,18,613)
-  const warmth=((valleyStyle>>>16)&255)/255
-  const valleyTone=.24+.50*warmth
+  const {aridity}=createCylinderClimate(seed)
   // A field usually samples many adjacent vertices within each octave's
   // cell. Cache only the four integer directions, never the blend.
   const bands=64,cellX=new Int32Array(bands).fill(-1),cellZ=new Float64Array(bands)
@@ -146,12 +145,6 @@ export function createCylinderTerrain(seed:number){
     return true
   }
   const terrain:TerrainQuery={...createTerrainQuery(height,height,water),clearsHull}
-  function aridity(arc:number,z:number){
-    const dry=.49+.52*n(arc,z,13,57200,41)+.21*n(arc,z,49,19800,42)
-    const influence=(1-ramp(14000,39000,abs(deltaArc(arc,cylinderStartArc))))*(1-ramp(14000,39000,abs(z)))
-    if(influence===0)return min(1,max(0,dry))
-    return min(1,max(0,dry+(valleyTone+.30*n(arc,z,67,11400,43)-dry)*influence))
-  }
   const launchArc=wrapArc(cylinderStartArc)
   const launchY=cylinderLaunchClearance+max(cylinderSea,height(launchArc,0))
   return {raw,vertex,waterVertex,renderSample,height,water,basinAt:basins.choose,terrain,aridity,launchArc,launchY}
