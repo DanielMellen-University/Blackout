@@ -25,11 +25,39 @@ export function cylinderGrain(){
   return map
 }
 
-export function createCylinderPaint(lowDetail=false){
+const axialFadeStart=135000,axialFadeEnd=207000
+export function createCylinderShellAtlas(grid:CylinderGrid){
+  const g=grid.geometry,position=g.getAttribute('position')
+  const width=1-2*position.getX(0),height=1-2*position.getZ(0)
+  const bed=g.getAttribute('bed') as T.BufferAttribute,grade=g.getAttribute('grade')
+  const data=new Uint8Array(width*height*4),size=new T.Vector2(width,height)
+  const texture=new T.DataTexture(data,width,height,T.RGBAFormat)
+  texture.magFilter=texture.minFilter=T.LinearFilter
+  let version=-1
+  const encode=(n:number)=>Math.round(255*Math.min(1,Math.max(0,n)))
+  function refresh(sun:T.Vector3){
+    if(version===bed.version)return false
+    version=bed.version
+    for(let i=0;i<position.count;i++){
+      const rock=bed.getX(i),depth=bed.getZ(i)-rock
+      const x=grade.getX(i)*cylinderRadius/(cylinderRadius-rock),z=grade.getY(i)
+      const light=(sun.y-x*sun.x-z*sun.z)/Math.sqrt(1+x*x+z*z)
+      data[4*i]=encode(rock/19000)
+      data[4*i+1]=encode(bed.getY(i))
+      data[4*i+2]=encode(.5+depth/550)
+      data[4*i+3]=encode(.5+.5*light)
+    }
+    texture.needsUpdate=true
+    return true
+  }
+  return {texture,size,refresh,bytes:data.byteLength,dispose:()=>texture.dispose()}
+}
+
+export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
   const daylight={value:new T.Vector3(-.48,.62,.57).normalize()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
-  const veil={value:new T.Vector2()}
+  const veil={value:new T.Vector2()}, shell=createCylinderShellAtlas(wall)
   // Never layer the wisps in front of the wall. Use the same directional
   // backdrop for clear sky and the terminal fog at the axial draw limit.
   const backdrop=`
@@ -54,22 +82,64 @@ export function createCylinderPaint(lowDetail=false){
   `
   const skyDefinitions=lowDetail?{CLEAR_SKY:1}:{}
   const sky=new T.Mesh(new T.SphereGeometry(105000,24,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze,clock,grain,veil},defines:skyDefinitions,
+    side:T.BackSide,depthWrite:false,uniforms:{zenith,haze,clock,grain,veil,origin,
+      shellMap:{value:shell.texture},shellSize:{value:shell.size},
+      shellOffset:{value:wall.offset},shellSpacing:{value:wall.spacing}},defines:skyDefinitions,
     vertexShader:`
       varying vec3 ray;
-      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+      void main(){
+        ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position.z=gl_Position.w;
+      }
     `,
     fragmentShader:`
-      uniform vec3 zenith,haze;
-      uniform float clock;
-      uniform sampler2D grain;
-      uniform vec2 veil;
+      uniform vec3 zenith,haze,origin;
+      uniform float clock,shellSpacing;
+      uniform sampler2D grain,shellMap;
+      uniform vec2 veil,shellSize,shellOffset;
       varying vec3 ray;
+      const float R=${cylinderRadius.toFixed(1)},C=${circumference.toFixed(6)};
       ${backdrop}
-      void main(){gl_FragColor=vec4(skyColor(normalize(ray)),1.);}
+      vec3 backing(vec3 d,vec3 sky){
+        // Fill a full wrapped cylinder behind both terrain passes using
+        // the already sampled far field. No depth or doubled triangles.
+        float a=dot(d.xy,d.xy);
+        if(a<.00001)return sky;
+        vec2 eye=cameraPosition.xy+vec2(0.,origin.y-R);
+        float b=dot(eye,d.xy),c=dot(eye,eye)-R*R;
+        float det=b*b-a*c;
+        if(det<=0.)return sky;
+        float travel=(-b+sqrt(det))/a;
+        float axial=cameraPosition.z+d.z*travel;
+        if(travel<=0.||abs(axial)>=${axialFadeEnd.toFixed(1)})return sky;
+        vec2 hit=eye+travel*d.xy;
+        float chart=R*atan(hit.x,-hit.y)-shellOffset.x;
+        float wrapped=mod(chart+.5*C,C)-.5*C;
+        vec2 cell=vec2(wrapped,axial-shellOffset.y)/shellSpacing;
+        vec4 cellPaint=texture2D(shellMap,.5+cell/shellSize);
+        float warm=smoothstep(.37,.78,cellPaint.g),altitude=19000.*cellPaint.r;
+        vec3 land=mix(vec3(.29,.46,.32),vec3(.64,.50,.29),warm);
+        float high=smoothstep(550.,4100.,altitude);
+        land=mix(land,mix(vec3(.27,.40,.43),vec3(.68,.48,.31),warm),high*.88);
+        float snow=smoothstep(2560.+1840.*warm,4440.+2200.*warm,altitude);
+        land=mix(land,vec3(.78,.83,.88),snow)*(.61+.39*cellPaint.a);
+        vec3 water=mix(vec3(.125,.392,.45),vec3(.063,.238,.338),smoothstep(.58,.92,cellPaint.b));
+        vec3 surface=mix(land,water,smoothstep(.46,.57,cellPaint.b));
+        float across=(1.-smoothstep(.53,.92,abs(d.z)))*smoothstep(26000.,96000.,travel);
+        float aerial=(1.-exp(-travel*mix(.000017,.0000128,high)))*(.80-.29*across);
+        vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*smoothstep(-.04,.74,d.y));
+        surface=mix(surface,tint,aerial);
+        return mix(surface,sky,smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(axial)));
+      }
+      void main(){
+        vec3 d=normalize(ray);
+        gl_FragColor=vec4(backing(d,skyColor(d)),1.);
+      }
     `
   }))
-  sky.renderOrder=-20
+  // Early depth rejection skips the backing where the far terrain
+  // already shaded; the ordinary near scene is drawn above both.
+  sky.renderOrder=1
   sky.frustumCulled=false
 
   const context=`
@@ -128,7 +198,7 @@ export function createCylinderPaint(lowDetail=false){
       // Use one air model on both sides of the near/far mesh join.
       float across=(1.-smoothstep(.53,.92,abs(direction.z)))*smoothstep(26000.,96000.,d);
       rgb=mix(rgb,tint,min(.89,aerial*(.80-.29*across)+mist*(1.-.59*across)));
-      float outer=smoothstep(135000.,207000.,abs(world.z));
+      float outer=smoothstep(${axialFadeStart.toFixed(1)},${axialFadeEnd.toFixed(1)},abs(world.z));
       return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
     }
   `
@@ -353,5 +423,6 @@ export function createCylinderPaint(lowDetail=false){
     haze.value.setRGB(.70+x*.039,.79+z*.046,.91+z*.025)
     veil.value.set(.43+x*.53,.37-z*.49)
   }
-  return {surface,sky,seed,clock,origin,dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose()}}
+  return {surface,sky,seed,clock,origin,wallBytes:shell.bytes,refreshWall:()=>shell.refresh(daylight.value),
+    dispose(){sky.geometry.dispose();sky.material.dispose();grain.value.dispose();shell.dispose()}}
 }

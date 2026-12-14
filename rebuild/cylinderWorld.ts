@@ -23,7 +23,7 @@ export function cylinderPilot(field:CylinderTerrain){
 export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,lowDetail=false){
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
-  const clipmap=createCylinderClipmap(),art=createCylinderPaint(lowDetail)
+  const clipmap=createCylinderClipmap(),art=createCylinderPaint(clipmap.wall,lowDetail)
   const stream=workers?createCylinderStream():null
   stream?.restart(seed)
   const farLens=new T.PerspectiveCamera()
@@ -76,6 +76,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     if(vx!==undefined&&vz!==undefined)stream?.tick(x,z,vx,vz,cylinderBands[prepare>=0?prepare:band])
     else stream?.pause()
     clipmap.move(field,x,z,changed,stream??undefined,band,prepare)
+    art.refreshWall()
     changed=false
     for(const [i,{ring,rock,water}] of pairs.entries()){
       rock.visible=i>=band&&ring.geometry.userData.dry===true
@@ -105,7 +106,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   const world={terrain,restart,get seed(){return seed},get launchY(){return field.launchY}}
   return {world,flight:cylinderFlight,launch:()=>cylinderPilot(field),draw,move,crashAt,
-    floor,stats:()=>({...clipmap.stats(),stream:stream?.stats()}),
+    floor,stats:()=>({...clipmap.stats(),backdropBytes:art.wallBytes,stream:stream?.stats()}),
     dispose(){
       stream?.dispose()
       setGroundHeightSampler(null)
