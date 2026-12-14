@@ -5,7 +5,7 @@ import { circumference,wrapArc } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 
 function fixture(){
-  const clip=createCylinderClipmap(),wall=clip.wall,banks=createCylinderBanks(wall)
+  const clip=createCylinderClipmap('samples'),wall=clip.wall,banks=createCylinderBanks(wall)
   const field=createCylinderTerrain(2450242805)
   function move(u:number,z:number,f=field){
     wall.update(f,u,z,false)
@@ -13,6 +13,28 @@ function fixture(){
   }
   return {wall,banks,field,move,dispose(){banks.dispose();clip.dispose()}}
 }
+
+it('shares the regular wall with sky and sunlight without building a second pair of shoreline indices',()=>{
+  const {wall,field,move,dispose}=fixture(),control=createCylinderClipmap()
+  const rendered=control.wall
+  expect(wall.waterGeometry).toBeUndefined()
+  expect(wall.indexBytes).toBe(wall.topology!.byteLength)
+  expect(rendered.indexBytes-wall.indexBytes).toBe(2*wall.topology!.byteLength)
+  for(const [x,z] of [[circumference-.1,520000.1],[.01,522358.2],[8276,-1050000]] as const){
+    rendered.update(field,x,z,false)
+    move(x,z)
+    expect(wall.offset).toEqual(rendered.offset)
+    expect(wall.relief).toEqual(rendered.relief)
+    expect(wall.geometry.drawRange.count).toBe(0)
+    for(const attribute of ['position','bed','grade']){
+      const a=wall.geometry.getAttribute(attribute).array,b=rendered.geometry.getAttribute(attribute).array
+      expect(a.length).toBe(b.length)
+      expect(a.every((value,i)=>value===b[i])).toBe(true)
+    }
+  }
+  control.dispose()
+  dispose()
+})
 
 it('samples real bank midpoints at the wrap and distant negative origins, retaining only current terrain',()=>{
   const {banks,wall,field,move,dispose}=fixture()

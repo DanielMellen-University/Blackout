@@ -85,7 +85,7 @@ export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,
 
 // Stable lattice with a sliding window of cached samples. Uniforms
 // rebase geometry to the pilot even when no data upload is needed.
-function grid(stride:number,width:number,length:number,hole:number,far=false):Grid{
+function grid(stride:number,width:number,length:number,hole:number,far?:'render'|'samples'):Grid{
   const row=width*2+1,rows=length*2+1,count=row*rows,spacing=cylinderStep*stride
   const geometry=new BufferGeometry(),offset=new Vector2()
   const relief={min:0,max:0}
@@ -112,7 +112,10 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   // is cheaper than sending every land triangle through the water shader
   // (and vice versa). Keep the high-frequency inner rings shared.
   const splitNear=!far&&stride>=32
-  const waterGeometry=far||splitNear?new BufferGeometry():undefined
+  // When the banks own the display mesh, this wall provides only its
+  // sampled bed and regular topology. Do not split every face twice.
+  const waterGeometry=far==='render'||splitNear?new BufferGeometry():undefined
+  if(far==='samples')geometry.setDrawRange(0,0)
   let faces=meshes[0]!
   const capacity=far?faces.count:24*width*length
   const wallIndices=waterGeometry?{
@@ -268,9 +271,9 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   }}
 }
 
-export function createCylinderClipmap(){
+export function createCylinderClipmap(wallMode:'render'|'samples'='render'){
   const rings=cylinderBands.map((stride,i)=>grid(stride,nearRadius,nearRadius,i?nearRadius/2:0))
-  const wall=grid(cylinderWallStride,farWidth,cylinderWallAxialCells,nearRadius/2,true)
+  const wall=grid(cylinderWallStride,farWidth,cylinderWallAxialCells,nearRadius/2,wallMode)
   let sampleCount=0, ms=0, dropped=0
   function move(field:CylinderTerrain,u:number,z:number,reset:boolean,stream?:CylinderStream,first=0,prepare=-1){
     const begin=performance.now()

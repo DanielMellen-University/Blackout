@@ -26,7 +26,7 @@ export function cylinderPilot(field:CylinderTerrain){
 export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,lowDetail=false){
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
-  const clipmap=createCylinderClipmap(),art=createCylinderPaint(clipmap.wall,lowDetail)
+  const clipmap=createCylinderClipmap('samples'),art=createCylinderPaint(clipmap.wall,lowDetail)
   const axial=createCylinderAxial(clipmap.wall)
   const banks=createCylinderBanks(clipmap.wall)
   const frustum=new T.Frustum(),clip=new T.Matrix4(),bounds=new T.Box3()
