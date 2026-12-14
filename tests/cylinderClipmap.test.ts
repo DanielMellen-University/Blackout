@@ -71,7 +71,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   // Keep the added transition data under four percent more than the
   // previous 2,150,784-byte fixed geometry budget.
   expect(grid.stats().bytes).toBeLessThan(2236816)
-  expect(grid.stats().indices).toBe(825600+2*67200*2)
+  expect(grid.stats().indices).toBe(825600+2*67200*2+2*(48*48*6)*2*2)
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
 })
@@ -123,7 +123,14 @@ it('fills the coarser center and refreshes any sleeping grids when they return i
   expect(map.stats().dropped).toBe(0)
   for(let i=0;i<map.rings.length;i++){
     const a=map.rings[i]!.geometry,b=fresh.rings[i]!.geometry
-    expect(a.getIndex()!.array).toEqual(b.getIndex()!.array)
+    if(map.rings[i]!.waterGeometry){
+      const expectDraw=(x:typeof a,y:typeof b)=>{
+        expect(x.drawRange.count).toBe(y.drawRange.count)
+        expect(x.getIndex()!.array.slice(0,x.drawRange.count)).toEqual(y.getIndex()!.array.slice(0,y.drawRange.count))
+      }
+      expectDraw(a,b)
+      expectDraw(map.rings[i]!.waterGeometry!,fresh.rings[i]!.waterGeometry!)
+    }else expect(a.getIndex()!.array).toEqual(b.getIndex()!.array)
     expect(a.getAttribute('bed').array).toEqual(b.getAttribute('bed').array)
   }
   map.dispose();fresh.dispose()
@@ -202,4 +209,16 @@ it('keeps the two copies of the far overhead seam identically shaded across seed
     }
   }
   map.dispose()
+})
+
+it('only trims local broad-ring faces that stay wholly dry or wet throughout the parent morph',()=>{
+  const faces=Uint16Array.from([0,1,2,3,4,5,6,7,8,9,10,11])
+  const level=[175,180,140,200,200,195,-65,-70,-72,-75,-65,-70]
+  const parent=[-120,-128,-157,211,220,180,-110,-120,-85,197,210,180]
+  const bed=Float32Array.from(level.flatMap(h=>[h+500,.5,500]))
+  const chord=Float32Array.from(parent.flatMap(h=>[h+500,0,500,0]))
+  const rock=new Uint16Array(faces.length),water=new Uint16Array(faces.length)
+  const counts=splitCylinderWallIndices(faces,bed,rock,water,chord)
+  expect([...rock.slice(0,counts.landCount)]).toEqual([0,1,2,3,4,5,9,10,11])
+  expect([...water.slice(0,counts.waterCount)]).toEqual([0,1,2,6,7,8,9,10,11])
 })

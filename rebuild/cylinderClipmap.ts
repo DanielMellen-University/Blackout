@@ -47,12 +47,20 @@ function indices(width:number,length:number,hole:number,dx:number,dz:number){
 // Both wall shaders already discard wholly opposite triangles. Retain
 // every mixed coast triangle in both lists; the guard leaves rounding at
 // the shore to the original shaders.
-export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,land:Uint16Array,water:Uint16Array){
+export function splitCylinderWallIndices(triangles:Uint16Array,bed:Float32Array,land:Uint16Array,water:Uint16Array,parent?:Float32Array){
   let landCount=0,waterCount=0
   for(let i=0;i<triangles.length;i+=3){
     const a=triangles[i]!,b=triangles[i+1]!,c=triangles[i+2]!
     const ah=bed[3*a]!-bed[3*a+2]!,bh=bed[3*b]!-bed[3*b+2]!,ch=bed[3*c]!-bed[3*c+2]!
-    const high=Math.max(ah,bh,ch),low=Math.min(ah,bh,ch)
+    let high=Math.max(ah,bh,ch),low=Math.min(ah,bh,ch)
+    if(parent){
+      const ap=parent[4*a]!-parent[4*a+2]!,bp=parent[4*b]!-parent[4*b+2]!,cp=parent[4*c]!-parent[4*c+2]!
+      // Only the two broadest local rings use this. Parent radii are
+      // at least 66 km and their bounded chord offsets contribute under
+      // two metres of sag error to the difference.
+      high=Math.max(high,Math.max(ap,bp,cp)+2)
+      low=Math.min(low,Math.min(ap,bp,cp)-2)
+    }
     // Multisample coverage can shade an edge pixel whose center is just
     // outside the triangle. Keep a small clearance proportional to the
     // gradient instead of removing near-water helper fragments.
@@ -89,11 +97,13 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   geometry.setAttribute('bed',surface.setUsage(DynamicDrawUsage))
   geometry.setAttribute('grade',gradients.setUsage(DynamicDrawUsage))
   if(!far)geometry.setAttribute('coarseBed',coarse.setUsage(DynamicDrawUsage))
-  const waterGeometry=far?new BufferGeometry():undefined
-  const wallFaces=far?meshes[0]!.array as Uint16Array:undefined
-  const wallIndices=wallFaces?{
-    land:new Uint16BufferAttribute(new Uint16Array(wallFaces.length),1).setUsage(DynamicDrawUsage),
-    water:new Uint16BufferAttribute(new Uint16Array(wallFaces.length),1).setUsage(DynamicDrawUsage)
+  const splitNear=!far&&stride>=128
+  const waterGeometry=far||splitNear?new BufferGeometry():undefined
+  let faces=meshes[0]!
+  const capacity=far?faces.count:24*width*length
+  const wallIndices=waterGeometry?{
+    land:new Uint16BufferAttribute(new Uint16Array(capacity),1).setUsage(DynamicDrawUsage),
+    water:new Uint16BufferAttribute(new Uint16Array(capacity),1).setUsage(DynamicDrawUsage)
   }:undefined
   if(waterGeometry&&wallIndices){
     for(const [name,attr] of Object.entries(geometry.attributes))waterGeometry.setAttribute(name,attr)
@@ -105,6 +115,29 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
   const sn=sin(spacing/cylinderRadius),cs=cos(spacing/cylinderRadius)
   const normalIndexBytes=meshes.reduce((bytes,index)=>bytes+index.array.byteLength,0)
     +(wallIndices?wallIndices.land.array.byteLength+wallIndices.water.array.byteLength:0)
+  function applyFaceSplit(){
+    if(!waterGeometry||!wallIndices)return
+    // In a dry/wet-only local ring, keep the original shared topology
+    // and avoid calculating or uploading a second set of indices.
+    if(splitNear&&!(wet&&dry)){
+      geometry.setIndex(faces)
+      waterGeometry.setIndex(faces)
+      geometry.setDrawRange(0,faces.count)
+      waterGeometry.setDrawRange(0,faces.count)
+      return
+    }
+    const {landCount,waterCount}=splitCylinderWallIndices(faces.array as Uint16Array,target,
+      wallIndices.land.array as Uint16Array,wallIndices.water.array as Uint16Array,far?undefined:chord)
+    geometry.setIndex(wallIndices.land)
+    waterGeometry.setIndex(wallIndices.water)
+    geometry.setDrawRange(0,landCount)
+    waterGeometry.setDrawRange(0,waterCount)
+    wallIndices.land.clearUpdateRanges()
+    wallIndices.water.clearUpdateRanges()
+    if(landCount){wallIndices.land.addUpdateRange(0,landCount);wallIndices.land.needsUpdate=true}
+    if(waterCount){wallIndices.water.addUpdateRange(0,waterCount);wallIndices.water.needsUpdate=true}
+    if(far){dry=landCount>0;wet=waterCount>0}
+  }
   return {geometry,waterGeometry,offset,spacing,
     get indexBytes(){return normalIndexBytes+(filled?.array.byteLength??0)},
     update(field,u,z,reset,stream,fill){
@@ -115,13 +148,17 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     // opening aligns to the last block at exactly the same lattice.
     const cx=far?floor(x):2*floor(x/2),cz=far?floor(v):2*floor(v/2)
     const d=fill&&hole?4:far?0:(floor(x)-cx)+2*(floor(v)-cz)
-    if(d!==mask){
-      if(d===4)geometry.setIndex(filled??=indices(width,length,0,0,0))
-      else if(!far)geometry.setIndex(meshes[meshes.length===1?0:d]!)
+    const topologyChanged=d!==mask
+    if(topologyChanged){
+      faces=d===4?(filled??=indices(width,length,0,0,0)):meshes[meshes.length===1?0:d]!
+      if(!waterGeometry)geometry.setIndex(faces)
       mask=d
     }
     offset.set(deltaArc(cx*spacing,u),cz*spacing-z)
-    if(!reset&&cx===lastX&&cz===lastZ)return 0
+    if(!reset&&cx===lastX&&cz===lastZ){
+      if(topologyChanged&&splitNear)applyFaceSplit()
+      return 0
+    }
     let sx=cx-lastX
     const period=cylinderColumns/stride
     sx-=round(sx/period)*period
@@ -198,17 +235,7 @@ function grid(stride:number,width:number,length:number,hole:number,far=false):Gr
     surface.needsUpdate=true
     gradients.needsUpdate=true
     if(!far)coarse.needsUpdate=true
-    if(waterGeometry&&wallFaces&&wallIndices){
-      const {landCount,waterCount}=splitCylinderWallIndices(wallFaces,target,
-        wallIndices.land.array as Uint16Array,wallIndices.water.array as Uint16Array)
-      geometry.setDrawRange(0,landCount)
-      waterGeometry.setDrawRange(0,waterCount)
-      wallIndices.land.clearUpdateRanges()
-      wallIndices.water.clearUpdateRanges()
-      if(landCount){wallIndices.land.addUpdateRange(0,landCount);wallIndices.land.needsUpdate=true}
-      if(waterCount){wallIndices.water.addUpdateRange(0,waterCount);wallIndices.water.needsUpdate=true}
-      dry=landCount>0;wet=waterCount>0
-    }
+    applyFaceSplit()
     geometry.userData.wet=wet
     geometry.userData.dry=dry
     return changed
