@@ -138,6 +138,17 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
   .read{gap:.25em}.fuel b{font-size:.75em}
 }
 @media(max-height:520px){#dial{font-size:10px}.read strong{font-size:2.45em}.fuel{margin-top:.15em}}
+/* Keep windowed flight instruments clear of the aircraft on short screens. */
+@media(max-height:330px){
+  footer{bottom:2.25vh}
+  #dial{width:clamp(145px,32vw,190px);padding:.38em .58em .48em}
+  .read{gap:.3em}.read strong{font-size:2.2em}
+  .tape{height:.6em;margin:.34em 0 .18em}
+  .ticks{font-size:.7em}
+  .fuel{margin:.18em 0 .14em}.fuel svg{height:1em}
+  .tank{height:.92em}
+  footer .box{padding:.4em .55em}
+}
 @media(prefers-reduced-motion:reduce){#dial *:after{animation:none}}
 
 body:has(#hangar[open]) #panel{visibility:hidden}
