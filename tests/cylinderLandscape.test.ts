@@ -52,7 +52,7 @@ it('keeps multiple dry uplands and real water bodies on both sides of the wrappe
 })
 
 it('handles ten seconds of cruise and a full-speed eight-second departure on real terrain',()=>{
-  for(const seed of [...seeds,62601267,623358522]){
+  for(const seed of [...seeds,62601267,623358522,3853660196,3597840488,2747803865,4038657668]){
     const f=createCylinderTerrain(seed)
     for(const boost of [false,true]){
       const p=cylinderPilot(f),input=new Set(boost?['ShiftLeft']:[])
@@ -68,7 +68,7 @@ it('handles ten seconds of cruise and a full-speed eight-second departure on rea
       expect(p.state).toBe('flying')
       expect(p.time).toBeCloseTo(duration,6)
       expect(peak).toBe(boost?cylinderPace.nitroMax:cylinderPace.cruise)
-      expect(clearance).toBeGreaterThan(45)
+      expect(clearance).toBeGreaterThan(65)
     }
   }
 })

@@ -92,7 +92,11 @@ export function createCylinderLandscape(seed:number,n:WrappedField){
     const fans=.71*n(arc,z,159,8500,13)+.29*n(arc,z,349,3600,14)
     const levees=ramp(100,550,shore)*(1-ramp(2150,7200,shore))
     const fanTone=ramp(-.37,.56,fans+.29*rock)
-    const lowFans=levees*(24+252*fanTone)
+    // Keep the old launch tangent over the shallow side of the fans
+    // after the initial climb room; the banks stay raised to either side.
+    const flyway=(1-ramp(1450,4020,abs(route)))*ramp(21700,28900,abs(axial))
+      *(1-ramp(44500,55000,abs(axial)))
+    const lowFans=levees*(24+252*fanTone*(1-.71*flyway))
     const raised=(1-localReach)*(170+2700*lift)*ramp(.19,.49,climate+.36*channelKinds)
     const bank=bed+raised+lowFans
 
