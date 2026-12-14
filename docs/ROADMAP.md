@@ -1,4 +1,4 @@
-# Silver Inlet preview
+# Random World preview
 
 The standalone game opens in free flight. The focus is open-world terrain, long sightlines and smooth flight across regions.
 

@@ -1,6 +1,6 @@
-# Blackout · Silver Inlet
+# Blackout · Random World
 
-Open the game and press Enter to explore Silver Inlet. A and D turn the jet. Release to hold your heading. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
+Open the game and press Enter to explore Random World. A and D turn the jet. Release to hold your heading. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
 Each page load generates a new world beyond the familiar inlet. Retry keeps the same geography. Follow the water through the mountains, or cross the ridges to find plains, lakes, dunes and sandstone country. The ground continues generating as you fly.
 
@@ -25,7 +25,7 @@ Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
 
 Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
 
-## Silver Inlet frame diagnostic
+## Random World frame diagnostic
 
 Run `npm run build` and `npm run preview -- --host 127.0.0.1 --port 5204 --strictPort`. With Node 22, set `PLAYWRIGHT_PATH` to an external playwright-core index.mjs and `CHROMIUM_PATH` to the corresponding Chromium executable. Neither dependency is bundled with the game.
 

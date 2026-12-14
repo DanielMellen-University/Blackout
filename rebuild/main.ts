@@ -10,7 +10,7 @@ import { advance, start, cruise, nitroMax } from './race.ts'
 import { createGround, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
 const el = (id:string) => document.getElementById(id)!
-const place='Silver Inlet'
+const place='Random World'
 document.title='Blackout · '+place
 el('stage').textContent='Preparing '+place
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
