@@ -5,6 +5,10 @@ import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
 const {abs,cos,floor,max,min,sin}=Math
 export const cylinderSea=0
+// The current relief profile fits below 30 km. Enforce the envelope
+// at the shared source so high-air collision can rely on it even as
+// new geography is added. This is independent of the flight ceiling.
+export const cylinderReliefCeiling=30000
 const headingX=sin(cylinderLaunchYaw),headingZ=cos(cylinderLaunchYaw)
 const spatialPeriod=2*Math.PI
 function gradient(i:number,j:number,seed:number,a:number,b:number){
@@ -134,7 +138,9 @@ export function createCylinderTerrain(seed:number){
 
   const basins=createBasins(seed,relief),wet={water:0}
   function raw(u:number,z:number){
-    return basins.shape(u,z,relief(u,z),wet)
+    const ground=basins.shape(u,z,relief(u,z),wet)
+    wet.water=min(wet.water,cylinderReliefCeiling)
+    return min(ground,cylinderReliefCeiling)
   }
 
   // Bounded, allocation-free contact cache. Entries use canonical
@@ -189,14 +195,15 @@ export function createCylinderTerrain(seed:number){
     if(y-reach<=cylinderSea)return false
     const r=cylinderRadius-y
     if(r<=reach)return false
+    // The 10 mm margin also covers local chord sag. Above the shared
+    // envelope no part of the swept hull can reach land or water.
+    const ceiling=y-reach-.01
+    if(ceiling>cylinderReliefCeiling)return true
     // A hull sphere moves at most 'reach' from the aircraft. Project
     // that box conservatively into wall coordinates at its inner edge.
     const span=cylinderRadius*Math.atan2(reach,r-reach)
     const x0=floor((u-span)/cylinderStep),x1=Math.ceil((u+span)/cylinderStep)
     const z0=floor((z-reach)/cylinderStep),z1=Math.ceil((z+reach)/cylinderStep)
-    // A triangle's chord can lie very slightly inward of all three
-    // vertices. The 10 mm margin exceeds the chord sag at this spacing.
-    const ceiling=y-reach-.01
     for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
       const key=addressOf(i,j)
       if(cachedH[key]!>=ceiling||cachedW[key]!>=ceiling)return false

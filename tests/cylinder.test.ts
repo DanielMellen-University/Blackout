@@ -4,7 +4,7 @@ import {
   circumference, cylinderCameraFloor, cylinderCeiling, cylinderColumns, cylinderFlight,
   cylinderLaunchYaw, cylinderRadius, cylinderStep, deltaArc, parseCylinderSeed, projectCylinder, wrapArc
 } from '../rebuild/cylinderCoordinates'
-import { createCylinderTerrain, wrappedNoise } from '../rebuild/cylinderTerrain'
+import { createCylinderTerrain, cylinderReliefCeiling, wrappedNoise } from '../rebuild/cylinderTerrain'
 import { advance, start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 
@@ -392,4 +392,22 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   }
   expect(p.state).toBe('flying')
   expect(clearance).toBeGreaterThan(700)
+})
+it('flights entirely above the shared terrain envelope match exact hull sampling',()=>{
+  const {p:fast,f}=plane(73),{p:detail}=plane(73)
+  const reference={...f.terrain,clearsHull:undefined}
+  const keys=new Set(['ShiftLeft','KeyA'])
+  for(const p of [fast,detail]){
+    p.x=circumference-50
+    p.y=cylinderReliefCeiling+1800
+    p.z=1445000
+    p.speed=3000
+  }
+  for(let j=0;j<14;j++){
+    if(j===5)keys.delete('KeyA')
+    advance(fast,keys,.08,f.terrain,cylinderFlight)
+    advance(detail,keys,.08,reference,cylinderFlight)
+    expect(fast).toEqual(detail)
+  }
+  expect(fast.state).toBe('flying')
 })
