@@ -137,8 +137,11 @@ const sky=surface(new T.SphereGeometry(3400,48,24),`
 `)
 sky.material.depthWrite=false
 sky.renderOrder=-2
+const stats=import.meta.env.DEV && new URLSearchParams(location.search).get('terrainStats')==='1'
+  ? (await import('./terrainStats')).createTerrainStats() : null
 const levels=steps.map(step=>{
   const grid=level(step,worldSeed)
+  stats?.watch(grid.geo)
   const rock=surface(grid.geo,rockShader,{GRID:1},step)
   const water=surface(grid.geo,waterShader,{GRID:1,RIVER:1},step)
   rock.frustumCulled=water.frustumCulled=false
@@ -270,6 +273,13 @@ function titleView(now:number){
   jet.animate(reduceMotion.matches?0:now*.001)
   return portrait
 }
+function updateTerrain(x:number,z:number){
+  const begin=stats ? performance.now() : 0
+  focus.value.set(x,z)
+  updateSites(x,z)
+  for(const update of levels)update(x,z)
+  stats?.record(begin)
+}
 function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
@@ -290,9 +300,7 @@ function frame(now:number){
     }
   }
   pose()
-  focus.value.set(p.x,p.z)
-  updateSites(p.x,p.z)
-  for(const update of levels)update(p.x,p.z)
+  updateTerrain(p.x,p.z)
   if(phase==='flying')views.update(jet,dt)
   if(phase==='burst' && burst.update(dt,innerWidth/innerHeight)){
     phase='impact'

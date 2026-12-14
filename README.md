@@ -27,6 +27,10 @@ Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
 
 Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
 
+## Terrain diagnostics
+
+In the Vite development server only, open `/?terrainStats=1` for a read-only overlay. CPU time is the rolling average and peak over each 250 ms display interval for updating the clipmap and sites, not rendering, GPU time or whole-frame time. Mesh memory counts the unique CPU vertex and active index buffers, not caches, textures, scene objects or GPU copies. The current clipmap updates synchronously, so there is no tile queue to measure. GPU memory is unavailable. The overlay is absent by default and from production builds.
+
 ## Random World frame diagnostic
 
 Run `npm run build` and `npm run preview -- --host 127.0.0.1 --port 5204 --strictPort`. With Node 22, set `PLAYWRIGHT_PATH` to an external playwright-core index.mjs and `CHROMIUM_PATH` to the corresponding Chromium executable. Neither dependency is bundled with the game.
