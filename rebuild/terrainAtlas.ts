@@ -73,7 +73,7 @@ export function createTerrainAtlas(){
         const base=(rowOffset+wrap(j))*side
         for(let col=start;col<end;col++){
           const i=cx-margin+col, dst=2*(base+wrap(i))
-          sample(i*step,j*step,point)
+          sample(i*step,j*step,point,step)
           data[dst]=point.height
           data[dst+1]=point.zone
         }

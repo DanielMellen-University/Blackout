@@ -1,5 +1,6 @@
 import { Vector2, Vector3 } from 'three'
 export { createArchipelago } from './archipelago'
+export { createTerrainStream } from './terrainStream'
 export { paintFragment, paintUniforms } from './regionPaint'
 export { atlasVertex, createTerrainAtlas } from './terrainAtlas'
 

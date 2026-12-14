@@ -8,5 +8,5 @@ export interface TerrainField {
   height(x:number,z:number):number
   climate(x:number,z:number):{dry:number,high:number}
   /** Optional fused path. It must use the same height as the flight query. */
-  sample?(x:number,z:number,out:TerrainSample):void
+  sample?(x:number,z:number,out:TerrainSample,step?:number):void
 }

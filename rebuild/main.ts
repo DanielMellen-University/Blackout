@@ -26,8 +26,10 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
 // The previous world remains playable unchanged when terrain=v2 is absent.
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
+const stream=shot ? undefined : archipelago?.createTerrainStream()
 const world=createFlightWorld(scene,shot?.seed,{
-  landmarks:params.get('landmarks')==='1', field:archipelago?.createArchipelago, createGrid:atlas?.createGrid
+  landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
+  createGrid:atlas?.createGrid
 })
 const daylight=archipelago?.daylight(world.seed)
 const {terrain,updateSites}=world
@@ -127,7 +129,7 @@ const sky=surface(new T.SphereGeometry(3400,48,24),archipelago?.skyShader ?? `
 sky.material.depthWrite=false
 sky.renderOrder=-2
 const stats=import.meta.env.DEV && params.get('terrainStats')==='1'
-  ? (await import('./terrainStats')).createTerrainStats(atlas?.bytes) : null
+  ? (await import('./terrainStats')).createTerrainStats(atlas?.bytes,stream?.stats) : null
 const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
   ? (await import('./biomeMap')).createBiomeMap() : null
 const levels=world.grids.map(grid=>{
@@ -191,11 +193,13 @@ function fly(resume=false){
 }
 function pause(){
   if(phase!=='flying')return
+  stream?.pause()
   phase='pause'
   showPanel('Paused',fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL')
 }
 function home(){
   burst.clear()
+  stream?.pause()
   phase='ready'
   p=start()
   jet.mesh.visible=true
@@ -269,6 +273,8 @@ function titleView(now:number){
 }
 function updateTerrain(x:number,z:number){
   const begin=stats ? performance.now() : 0
+  if(phase==='flying')stream?.tick(x,z,p.direction.x*p.speed,p.direction.z*p.speed)
+  else stream?.pause()
   if(atlas)atlas.move(x,z,focus.value)
   else focus.value.set(x,z)
   updateSites?.(x,z)
