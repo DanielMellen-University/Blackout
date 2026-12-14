@@ -181,6 +181,31 @@ function launch(){
 let p=launch(), phase:Phase='ready', last=performance.now()
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
+const worldLink=el('world-link'), linkStatus=el('world-link-status')
+const linkBox=el('world-link-value') as HTMLInputElement
+let panelRevision=0
+el('copy-world-link').onclick=async()=>{
+  if(worldLink.hidden||deck.hidden)return
+  const revision=panelRevision
+  const link=new URL(location.href)
+  link.search=''
+  link.hash=''
+  link.searchParams.set('seed',String(world.seed))
+  try{
+    if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable')
+    await navigator.clipboard.writeText(link.href)
+    if(revision!==panelRevision||deck.hidden)return
+    linkBox.hidden=true
+    linkStatus.textContent='Link copied.'
+  }catch{
+    if(revision!==panelRevision||deck.hidden)return
+    linkBox.value=link.href
+    linkBox.hidden=false
+    linkStatus.textContent='Select and copy this link.'
+    linkBox.focus()
+    linkBox.select()
+  }
+}
 const sound=flightSound(el('flight-sound') as HTMLButtonElement)
 const scaleButton=el('view-scale') as HTMLButtonElement
 function scaleLabel(){
@@ -215,6 +240,11 @@ function showPanel(title:string,detail:string){
   el('report').hidden=ready
   el('restart').hidden=phase!=='pause'
   el('home').hidden=ready
+  worldLink.hidden=!cylinder||ready
+  panelRevision++
+  linkStatus.textContent=''
+  linkBox.hidden=true
+  linkBox.value=''
   el('title').textContent=title
   el('tag').textContent=place+'  /  Free flight'
   el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
