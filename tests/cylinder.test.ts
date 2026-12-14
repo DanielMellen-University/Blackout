@@ -107,6 +107,29 @@ it('flies through the wrap without altitude or attitude jumps and reaches a new 
   expect(coast.terrain.agl(u,235,z)).toBe(235)
 })
 
+it('keeps eight untouched launch seconds clear in the surveyed narrow valleys',()=>{
+  // These representative worlds reached the smallest clearances in a
+  // 4,106-seed survey. Leave the pilot at the ordinary heading and speed.
+  const tight=[3844512159,2294932844,2980801112,3639188521]
+  const timesteps=[[.05],[1/60,.08,1/144,.042,.027]]
+  const keys=new Set<string>()
+  for(const seed of tight){
+    for(const pattern of timesteps){
+      const {p,f}=plane(seed)
+      let elapsed=0,lowest=Infinity
+      for(let i=0;elapsed<8&&p.state==='flying';i++){
+        const dt=Math.min(pattern[i%pattern.length]!,8-elapsed)
+        advance(p,keys,dt,f.terrain,cylinderFlight)
+        elapsed+=dt
+        lowest=Math.min(lowest,f.terrain.agl(p.x,p.y,p.z))
+      }
+      expect(p.state).toBe('flying')
+      expect(p.time).toBeCloseTo(8,7)
+      expect(lowest).toBeGreaterThan(4)
+    }
+  }
+})
+
 it('continues original turn, pitch, roll and stabilization in the transported frame',()=>{
   const flat=start(),round=start()
   flat.y=round.y=14000
