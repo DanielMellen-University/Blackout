@@ -1,77 +1,112 @@
-# Blackout
+# Blackout · Half-scale cylinder preview
 
-Browser arcade flight game. Fly an F-35 along gate lines of 8 to 20 gates, 0.8 to 2.5 km apart, through valleys and over ridges. Gated runs start in the air and finish in the air. The score is time plus bonuses for flying low, close to the terrain and carrying speed, and the results show that breakdown. No gated run requires or scores a landing. Free flight still starts on a runway, and you can land and take off again. Ridge relay is a three-stage operation (ingress, transit, egress) behind `?dev=operation`. New pilots start in Training Orbit. Explore procedural mountains, waterways, cities, and villages, or chase medals and personal bests in authored courses and Daily challenge.
+Open this branch and press Enter to fly the inside of the cylinder. The published flat rebuild is unchanged. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
-Current release: **v0.13.0** (`Systems expansion`). Roadmap chunk: **11.045**. Previous roadmap chunk: **11.044**. Player notes for this release are in [CHANGELOG.md](CHANGELOG.md) under v0.13.0.
+One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
-![Launch screen](docs/releases/v0.13.0-launch.png)
+The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet moves four times as far over the landscape each second: 12 km/s at cruise and up to 20 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
 
-Recent changes from **11.045**. Distant sea coasts no longer stair-step where coarse terrain meets flat water, and lake shores flare into river mouths. Cold hydrology work is split into smaller steps. The seed 1337 long-flight performance fix is not verified on a full flight. No FPS change is claimed. See [CHANGELOG.md](CHANGELOG.md) and [water review 11.045](docs/reviews/water-11.045/README.md).
+Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
-## Run
+The pause and impact screens show the cylinder world number. To revisit one, open `/?seed=43819` (try that number for a dry sandstone valley) and press Launch once. The menu previews that same world before takeoff. R, Restart and Fly again still create a fresh random world; the link selects only the first Launch and never changes the default.
 
-```bash
-npm install
-npm run dev
+Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
+
+| Keys | Action |
+| --- | --- |
+| Enter / Esc / R | Fly or resume / pause / restart in a new world |
+| A / D | Steer left / right |
+| W / S | Climb / dive |
+| Q / E | Roll |
+| Left Shift / Space | Unlimited boost to 5,000 m/s on the cylinder HUD / brake |
+| C | Cycle chase, orbit and cockpit |
+| M | Toggle optional engine and wind sound |
+| Middle drag / wheel | Look around / zoom in external views |
+
+A paused flight or impact screen does not keep requesting graphics frames. With the browser or OS set to reduce motion, the main menu also rests between input and resize events; Customize keeps its live aircraft preview. The menu rests whenever the window loses focus and animates again when you come back. If the browser temporarily loses graphics, flight pauses so you can resume the same world and position after it recovers.
+
+Sound starts off. Toggle it with M or in How to play. The game remembers your choice on this browser and fades sound out on pause or impact.
+
+In the cylinder, How to play also lets you lower Screen detail without changing view distance, resetting your flight or reloading. The normal menu remembers the setting; the optional `/?quality=low` link still loads the leaner far-wall shader and disables anti-aliasing at launch.
+
+The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
+
+## The cylinder
+
+See the [cylinder landscape guide](docs/blackout-cylinder-landscape.md) for a first-flight climb, the six climates, three seed links and a repeatable high/low Chase comparison with `npm run cylinder:shots -- --landscape`.
+
+To inspect the full shell in flight, press C once for Orbit and drag upward with the middle mouse button held. Then drag sideways to look around the aircraft without changing its course. The distant wall bends around you; the open direction follows the cylinder’s long axis.
+
+Run `npm run cylinder:shots` to recreate nine normal chase-flight screenshots: launch, low approach and boosted climb in three fixed seeds. Results are in `artifacts/terrain/cylinder/`, with a contact sheet and coordinates, speeds and clearance in `routes.json`. The command builds the production version, uses its normal Launch button and checks the live HUD every step. No test hooks ship in the game. To capture other seeds separately, pass up to eight numbers, for example `npm run cylinder:shots -- 73 616`; those outputs go in a `seeds-…` subfolder. Set `CHROMIUM_PATH` to use a local Chromium executable. It captures fixed simulation steps, not a frame-rate benchmark. Run `npm run cylinder:shots -- --ceiling` for the fixed deep climb, all three cameras near the ceiling and a controlled recovery. Its separate contact sheet records altitude over the surface; the 38 km ceiling itself is measured above the shell. Run `npm run cylinder:shots -- --orbit` for low and level chase followed by eight overhead Orbit bearings in each of two fixed worlds. It uses normal camera controls, switches to Cockpit and back to Chase after each sweep, and writes to `artifacts/terrain/cylinder/orbit/`. Add `--low` to compare the same flights in the lower-detail preset without overwriting the standard captures: `npm run cylinder:shots -- --orbit --low` writes to `artifacts/terrain/cylinder-low/orbit/`. The route coordinates and HUD readings are comparable; this is not an FPS test. To repeat the two land/water contacts and verify Fly again, Pause/Resume and R using the actual menu, run `npm run cylinder:shots -- --impacts`. Its screenshots and exact contact coordinates are in `artifacts/terrain/cylinder/impacts/`. Run `npm run cylinder:shots -- --descent` to repeat a 5,000 m/s descent through all three terrain-detail switches in two worlds, then return to level flight. The matched approach/departure views and clearance records are in `artifacts/terrain/cylinder/descent/`. This is a visual and flight check, not an FPS test.
+
+Run `npm run cylinder:smoke` for a quick production-browser check of normal launch, menu rendering on focus, the hangar, the HUD, seed URLs, restarting, screen detail and graphics recovery. Like the image captures, it supports `CHROMIUM_PATH` to choose an installed browser.
+
+Compare Standard and Reduced screen detail with `npm run cylinder:profile`. It builds production, flies the same seed and controls four times, and saves frame gaps, game callback time and draw counts in `artifacts/terrain/cylinder-profile/results.json`. This defaults to software rendering. On your own machine, `npm run cylinder:profile -- --hardware` uses installed Chrome without forcing software rendering; check the renderer in the report. Browser frame gaps and JavaScript work are separate measurements.
+
+This comparison uses a 48 km radius, 96 km interior diameter and approximately 302 km circumference. Fly around it to return to the same ground, or follow the unlimited, seeded axial landscape. Up is toward the middle, and controls follow that local up as you fly. A climb tap still makes a small adjustment; sustained climb softens near 38 km above the shell so the camera never has to cross the cylinder axis. There is no separate orbital or gravity simulation.
+
+Near contact, the visible mesh and the flight query share a roughly 9.2 m lattice and the same triangles. At high clearance, the view can use wider terrain tiles directly below the jet; clearance and collision still use the fine surface. The departure valley opens more nearly down the axis so the normal chase shows the distance. Only the render frame follows the jet; its wrapped circumference and unbounded axial position are in double-precision metres. A separate coarse far-wall draw preserves the curve without extending the detail camera across the habitat. A 69.0 KiB backing uses the same seeded height and colour samples to cover the complete shell underneath both terrain passes; it does not participate in collision or alter the range. The far wall and the three broadest near rings send only the visible surface for clear land or water. Mixed shore triangles remain in both surfaces through detail transitions. Two workers predict nearby visual samples. While paused, jobs already started may finish, but no new terrain work is sent until you resume. In high flight the workers skip hidden fine rings and resume the next ring ahead of descent. Each stride has a fixed-size cache; the workers hold at most 120 resident tiles (about 1.41 MiB), plus two in flight. When a sample is missing, the same grid builds it directly, with a solid coarse wall at all times. Collision never depends on a worker. Terrain and water stay within a 34 km relief envelope; above it, the flight model can skip detailed contact samples without changing the flight ceiling. To compare the fallback, use `/?cylinderWorkers=off`. Seeded inlets can open on either side of the jet. Wetter seeds open into broad bays; warmer seeds have tighter coastlines and sandstone shelves. Rock detail follows the cliff face instead of stretching down from the top. Higher cold slopes turn slate and evergreen; dry shelves stay ochre, with soft climate boundaries. Damp rock and scree mark the edge of raised lakes. Cross-wall views retain the colours of distant peaks and water. The open axis looks warm toward the light and pale blue in the opposite direction. There is no solid cap. Daylight follows the cylinder’s local surface instead of the jet’s moving tangent. Some inland shelves have higher lakes with a solid rim. Fly over their radial water surface, not the lake bed. The far wall simplifies these lakes; water has no simulated flow.
+
+- `/?quality=low`: render the cylinder canvas at a lower resolution and use simpler distant-wall shading, without shortening the view or changing the HUD, flight physics or near terrain. The normal mode keeps full rendering.
+- `/?terrain=flat` or `/?terrain=v2`: the previous 42 world.
+- `/?terrain=classic`: the original inlet.
+- The existing terrain capture and biome-map developer views still inspect the flat worlds.
+
+## Last published version
+
+Current release: **v0.13.0** (`Systems expansion`)
+Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
+
+Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
+
+## Archipelago terrain
+
+The preserved 42 terrain is available at `/?terrain=flat`; older `/?terrain=v2` links still load it. For the original inlet, open `/?terrain=classic`.
+
+A seed can start you on a beach, above the foothills or beside a high pass. The first six kilometres straight ahead are clear at launch height. Start climbing or turn to follow the valley before reaching the steep faces. The route is picked from the generated landscape, not cut into it. The AGL gauge shows clearance, not the height of the surrounding peaks. Water stays at sea level.
+
+These are intentionally exaggerated mountains: the surface can rise more than 160 km above sea level in the highest regions. The camera clips at 260 km so a summit is not sliced off just because it is high. The horizontal footprint is unchanged: the last terrain ring extends about 82 km in each direction and blends to sky by 73.5 km. From extreme altitudes this is a local view, not an entire continent.
+
+Near 1,500 m/s or 1,200 m above the ground, the two fine squares collapse into their parent rings in sequence. Only compact central patches remain. The inner 100 m keeps the 10 m triangles for contact and AGL, even at full boost; replacing them outright with 40 m terrain can move a steep slope by tens of metres. Both camera and flight queries always use the same fine surface.
+
+The renderer reuses a fixed grid at nine scales. Heights and climate codes wrap in two shared texture pages, one for the two fast inner levels and one for the other seven. Geometry and camera coordinates rebase every 16 km; simulation coordinates stay in world metres.
+
+## Terrain review
+
+With Node 22.17+ on the 22.x line, run `npm ci` once. Then run:
+
+```sh
+npm run terrain:shots
 ```
 
-Open the URL Vite prints. Run `npm test` for the suite, `npm run typecheck` for a TypeScript check without building, and `npm run build` for version checks, TypeScript, and the production build.
+The command starts its own loopback Vite server, captures 24 fixed views across four seeds, and shuts down. Open `artifacts/terrain/v2/contact-sheet.png` to compare them. The same folder contains the individual 960 × 540 PNGs and `poses.json` with world coordinates, angles and seeds. Generated files are ignored by Git. To revisit one frame manually on the dev server, use `/?terrainShot=3` (1–24). Shots use the ordinary terrain and water renderer, without the jet or menus, at time zero. Camera positions are absolute, not adjusted to follow terrain changes.
 
-Use Node 22, the version CI runs (`.nvmrc` pins it for nvm and fnm, and a test keeps the CI version in step with it). A few hydrology snapshot tests hash generated geometry, and newer Node releases round some math differently, so those hashes can fail locally on Node 24 while CI passes.
+For the old inlet run `npm run terrain:shots -- --classic`. Its 24 captures remain in `artifacts/terrain/` and do not overwrite the new field. The older `--v2` option still captures the default field. Compare views 1, 4, 8, 10, 15, 20, 21, 22 and 23 at the same coordinates in both worlds. Nine of the old cameras would be underground in the raised field. Views 2, 7, 13 and 19 show actual starting positions for the four seeds. Views 17 and 18 inspect a rare massif above 160 km. Open `/?terrainShot=17` on the development server for the high approach.
 
-Run `npm run perf:terrain -- --seed=42 --samples=16` for a CPU geometry profile that closes on completion. Add `--sliced` to report individual work-step costs. It does not measure FPS; see [streaming performance notes](docs/terrain-streaming-performance.md) for scope and recorded samples. Run `npm run perf:operation` to remeasure the ridge relay. That records simulated flight time, not FPS.
+Buildings and their rooftop collisions are off by default. To inspect the old sites, open `/?landmarks=1` in free flight or add `&landmarks=1` to a dev capture URL. This restores the mesh and the same rooftop heights for collision, camera clearance and AGL. Remove the flag and reload to return to bare terrain and water.
 
-## Fly
+Linux x64 uses the pinned headless Chromium dependency. Other systems use an installed Chrome; set `CHROMIUM_PATH` to a local Chromium-compatible browser to override either choice. Software-rendered views are visual evidence, not a hardware FPS benchmark.
 
-For the b32 developer feel test, add `?dev=perfect-line` to the URL to reveal **Perfect Line (prototype)** on the title screen. Start airborne at 150 m/s, follow 15 gates down the canyon and finish in the air. Press **R** any time to retry immediately. Results are transient and do not affect mission records.
+## Terrain diagnostics
 
-Add `?dev=operation` to launch **Ridge relay** from the flight plan. It opens in the cockpit, with the stage HUD over the view and the gates and altitude band drawn on the line you are scored against. Fly each leg yourself or leave the model on the controls. Stick mode uses W/S pitch, A/D roll, Q/E rudder, Shift/Ctrl power and Space nitro, and a standard gamepad does the same. After ingress choose valley or ridge; after transit choose conserve or commit. The results show the score, medal, best and a per-stage breakdown. Replay plays the saved transcript on that HUD. The featured row stays Free flight, Training orbit and Daily challenge, and the course catalog stays at 82.
+Run `npm run terrain:shots -- --regions` for 15 additional fixed views, one per climate region, saved to `artifacts/terrain/regions/`. Open `/?survey=regions&terrainShot=14` in development to revisit the volcanic crater. The regular 24 views and gameplay stay separate.
 
-`OperationSession.exportReplay()` returns the latest completed replay as a JSON string, or `null` when unavailable. It also works after reloading the saved session. The pure `exportLatestOperationReplay(progress)` helper accepts stored progress. Save that string to a file, then run `npm run verify:operation -- <file>` with Node 22 and the installed project dependencies. Exit codes are 0 for a score match, 1 for a mismatch and 2 for unreadable or invalid input. Try `npm run verify:operation -- docs/reviews/operation-11.040/seed-42-valley-commit.replay.json`. Files are limited to 16 MiB of UTF-8 and 32 JSON container levels. Invalid input reports a reason and exact field path; usage/read errors go to stderr. The file includes a canonical-content checksum and exact samples; the summary model includes stage measurements, gates, medal and decisions. See [replay file review](docs/reviews/operation-11.040/README.md).
+Open `/?biomeMap=1` on the **development server** for a 200 × 200 km climate survey and a marker at the jet. Each pixel samples the dominant region in one kilometre; thin beaches may fall between samples. +Z is up, +X is left. The map recentres near the edge and regenerates on every new world. It reads the climate field, not the colour of the screen. It samples 40,000 points on redraw, so leave it off for timing runs.
 
-Default keyboard controls:
+In development, `/?terrainStats=1` shows cylinder terrain-update time, observed frame intervals, allocated and sampled vertices, CPU mesh buffers, and the raw shell-backing image size. The worker tile cache is listed separately and counts only resident entries. These are not driver or GPU allocation measurements. The overlay is hidden by default and absent from production builds.
 
-- W / S pitch, A / D yaw, Q / E roll
-- Shift / Ctrl (or 2 / 1) raise or lower throttle
-- Space afterburner with nitro (5 s reserve, 20 s refill, 125% total gate refill budget shared across the run); B speed brake and wheel brake
-- G landing gear; V light stability assist (trim resumes two seconds after releasing yaw/roll)
-- C cycles chase, orbit, and unobstructed first person; middle mouse looks around in external views
-- P or Escape pauses; R ends the flight and generates a new world (Perfect Line: instant same-line retry)
-- N cycles weather; T cycles radar targets; X toggles ghost replay
-- M mutes or unmutes audio; Y copies a replay link for the current world
+For the preserved flat terrain, open `/?terrain=flat&terrainStats=1` for its separate overlay. Its terrain-update timing includes the clipmap and any enabled sites, not rendering or whole-frame time. It shows CPU vertex and index buffers, raw height-map bytes per copy, and terrain-worker activity. Nine 5 × 5 caches of 128 × 128 vertices can use up to 57 MiB including the three flat-world jobs in flight. The fallback sampler remains synchronous when workers are unavailable.
 
-Keyboard mappings, camera, graphics, audio, and reduced motion are adjustable in the pause menu. Space, B and G can be moved to another key there; picking a key another action already uses swaps the two.
+## Random World frame diagnostic
 
-Standard gamepads (Xbox / PlayStation layout): left stick pitch and roll, right stick yaw; RT / R2 and LT / L2 raise and lower throttle; A / Cross afterburner; LB / L1 speed brake; X / Square gear; Y / Triangle camera; B / Circle flight assist; View / Share mute; Start / Options pause; D-pad up weather, down new world, left ghost, right radar target. On results, A / Cross retries and B / Circle chooses a mission.
+Run `npm run build` and `npm run preview -- --host 127.0.0.1 --port 5204 --strictPort`. With Node 22, set `PLAYWRIGHT_PATH` to an external playwright-core index.mjs and `CHROMIUM_PATH` to the corresponding Chromium executable. Neither dependency is bundled with the game.
 
-Open **Controls** or **Flight manual** from the launch screen or pause menu. Controls follows your configured axis directions and action keys. The manual covers takeoff, handling, instruments, missions, landing, and exploration. Back or Escape returns to launch; when opened during flight, it returns to paused settings. Use **Retry same course** in Pause to restart the current mission, or Enter from results/the crash cinematic.
+```sh
+node scripts/inlet-profile.mjs 3 /tmp/early.json
+node scripts/inlet-profile.mjs 65 /tmp/settled.json
+INLET_TRACE=1 node scripts/inlet-profile.mjs 65
+```
 
-A gated mission is one flight attempt, from launch until the final gate or a crash. Pass the last gate to finish and bank your score in the air. After a finish or crash, retry the same course or choose another. Random world and custom seeds let you revisit procedural worlds; Daily challenge offers shared conditions. Records, favorites, and best-run ghosts are saved locally.
+Each run opens a new software-rendered browser at 800 × 500 with a 0.8 device scale. It waits at least the specified number of drawn menu frames, presses Enter and flies straight for 12 game seconds in chase view. Compare the same path across fresh launches. The trace option profiles the stationary menu and adds overhead. Keep it separate from ordinary samples.
 
-## Mission picker
-
-Launch and Pause > Next mission share a featured row: **Free flight**, **Training orbit**, **Daily challenge**. **Contour circuit** and **Weather circuit** are in the course list; **Perfect Line (prototype)** is hidden unless `?dev=perfect-line` is set. **Ridge relay** is hidden unless `?dev=operation` is set, and it launches immediately instead of joining the catalog. **Random world** stays first in the scrollable grid. Search, categories, sorting, counts, and empty messages apply only to the remaining missions; featured cards and Random world always remain visible. Choosing a mission card prepares it without launching; Perfect Line uses its existing immediate launch. Arrow keys follow the displayed rows; Home/End reach the first/last visible card, and Enter/Space select it.
-
-Regular mission cards have an independent star in the top-right: navy when unsaved, orange when favorited. Clicking a star never selects or launches that mission. Select a regular mission and press F, or Tab to its star and use Enter/Space. Favorites share existing saved data across both pickers. Featured modes and Random world have no stars. The launch panel stays centered and fully bounded; shorter windows scroll its columns internally. The takeoff brief below pilot rank follows your configured controls.
-
-Weekly and Monthly modes are hidden from browsing. Saved selections of these modes fall back to Training orbit; old records and explicit replay links remain supported. A saved Ops filter falls back to All courses.
-
-Free flight has no mission goals or score. Land and take off again without ending the session. Its Flight systems card and mission progress/records are hidden; speed, engine, altitude, attitude, and optional landmark navigation remain available. Crash cinematics still play, followed by a simple restart screen. Other modes keep their mission UI and scoring.
-
-Daily challenge displays a countdown to UTC midnight, when the challenge resets.
-
-## Project
-
-The connected basin router is enabled in the shared world generator. Run `node scripts/profile-drainage.mjs` for the reproducible CPU-only three-seed length comparison against 10.881. The listed water overhaul items are done: angular lake mouths and pond outlet strips in 11.044, far coast stair-steps, cold-generation measurements and a controlled foreground comparison in 11.045. A 15-minute foreground endurance and memory comparison remains unmeasured. See [water surface review](docs/water-surface-review.md).
-
-Vegetation (trees, rocks, and other natural props) is removed and development is paused. Do not restore or develop it unless explicitly requested; see [repository rules](AGENTS.md) and [roadmap exclusions](docs/ROADMAP.md#paused-systems).
-
-Built with TypeScript, Three.js, and Vite. Graphics presets and adaptive resolution scale visual detail. Terrain and settlements stream through bounded worker queues, with synchronous fallback when workers are unavailable.
-
-- [Project overview](docs/PROJECT_OVERVIEW.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Changelog](CHANGELOG.md)
-- [Water surface review](docs/water-surface-review.md)
-- [Terrain streaming performance](docs/terrain-streaming-performance.md)
-
-Use `/dev/aircraft.html` for model inspection, `/dev/terrain.html` for terrain and weather review, and `/dev/debrief.html` for lightweight landing-feedback review without terrain or WebGL.
+The flight summary skips ten initial flight frames for continuity with the original measurement. The late sample starts at four game seconds. JSON retains all complete intervals including startup. Times are milliseconds. Compare animation timestamps with actual callback gaps (`idle`). The latter include browser scheduling. CPU callback and WebGL submission timings exclude asynchronous rendering. These are software diagnostics, not estimates of hardware frame rates.

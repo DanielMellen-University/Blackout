@@ -1,958 +1,128 @@
 <!doctype html>
-<html lang="en" class="startup-loading">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blackout</title>
-    <style>
-      /* Critical startup styling renders before the game styles and runtime. */
-      html.startup-loading, .startup-screen { background: #080f20; color: #edf3ff; }
-      html.startup-loading #app { visibility: hidden; }
-      .startup-screen { position: fixed; inset: 0; z-index: 10000; display: grid;
-        place-items: center; padding: 28px; box-sizing: border-box;
-        font-family: system-ui, sans-serif;
-        background: radial-gradient(ellipse at 50% 35%, #172641 0%, #080f20 70%); }
-      .startup-screen[hidden] { display: none; }
-      .startup-screen { transition: opacity .5s ease; }
-      .startup-screen.startup-leaving { opacity: 0; }
-      .startup-screen.startup-leaving .startup-panel { transform: translateY(-10px); }
-      .startup-panel { width: min(100%, 440px); padding: 40px; box-sizing: border-box;
-        border: 1px solid #304763; border-radius: 16px; background: #0b1424;
-        box-shadow: 0 24px 100px #0005; transition: transform .5s ease; }
-      .startup-kicker { margin: 0 0 20px; color: #83c7ff; font-size: 10px;
-        letter-spacing: .3em; text-transform: uppercase; }
-      .startup-logo { margin: 0; font-size: clamp(32px, 7vw, 48px); line-height: 1;
-        font-weight: 800; letter-spacing: -.045em; }
-      .startup-logo span { color: #ffb765; margin-left: 10px; }
-      .startup-art { display: block; width: 100%; height: 100px; margin: 28px 0;
-        color: #83c7ff; }
-      .startup-track { height: 3px; overflow: hidden; border-radius: 3px; background: #20324b; }
-      .startup-track::after { content: ''; display: block; width: 35%; height: 100%;
-        background: #83c7ff; animation: startup-scan 1.4s ease-in-out infinite alternate; }
-      .startup-caption { display: flex; justify-content: space-between; gap: 12px;
-        margin-top: 18px; color: #a2b3ce; font-size: 12px; }
-      .startup-caption span:last-child { color: #83c7ff; font-size: 10px;
-        letter-spacing: .16em; text-transform: uppercase; }
-      @keyframes startup-scan { to { transform: translateX(185%); } }
-      @media (prefers-reduced-motion: reduce) { .startup-track::after { animation: none; width: 100%; } }
-      @media (prefers-reduced-motion: reduce) { .startup-screen { transition-duration: .12s; }
-        .startup-screen.startup-leaving .startup-panel { transform: none; } }
-      .reduced-motion .startup-track::after { animation: none; width: 100%; }
-      .reduced-motion .startup-screen { transition-duration: .12s; }
-      .reduced-motion .startup-screen.startup-leaving .startup-panel { transform: none; }
-      @media (max-height: 420px) { .startup-panel { padding: 24px; } .startup-art { height: 60px; margin: 16px 0; } }
-    </style>
-    <link rel="stylesheet" href="/src/style.css" />
-    <link rel="stylesheet" href="/src/ui/pilotGuide.css" />
-    <link rel="stylesheet" href="/src/ui/settingsDeck.css" />
-  </head>
-  <body oncontextmenu="return false;">
-    <div id="startup-screen" class="startup-screen" role="status" aria-live="polite" aria-label="Loading Blackout">
-      <div class="startup-panel">
-        <p class="startup-kicker">Flight Simulator</p>
-        <p class="startup-logo">BLACKOUT<span aria-hidden="true">/</span></p>
-        <svg class="startup-art" viewBox="0 0 360 100" aria-hidden="true" fill="none">
-          <path d="M0 50H360M90 8V92M180 0V100M270 8V92" stroke="#20324b"/>
-          <ellipse cx="180" cy="50" rx="140" ry="40" stroke="#20324b"/>
-          <g stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="#172641">
-            <path d="M215 42L189 20H175L183 46Z"/>
-            <path d="M118 50L164 44L191 41L223 35L241 37L276 43L244 50L205 55L172 59L135 58L119 57Z"/>
-            <path d="M211 42Q221 31 231 36L245 40L227 45Z"/>
-            <path d="M218 48L179 76L157 78L177 56Z"/>
-            <path d="M139 48L129 34L139 32L157 46Z M148 54L132 67L142 66L167 55Z"/>
-            <path d="M118 50L112 51L113 57H119Z"/>
-          </g>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg">
+<meta name="last-release" content="v0.13.0 / Systems expansion">
+<title>Blackout · Random World</title>
+<link rel="stylesheet" href="/rebuild/deck.css">
+</head>
+<body>
+<canvas tabindex="-1" aria-label="Flight view"></canvas>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="wings" viewBox="0 0 64 28">
+    <path fill="currentColor" d="M0 2h23l9 16 9-16h23l-5 6H45l-2 3h13l-5 6H40l-6 10h-4l-6-10H13l-5-6h13l-2-3H5z"/>
+  </symbol>
+  <symbol id="earth" viewBox="0 0 56 56">
+    <circle cx="28" cy="28" r="24"/>
+    <g fill="currentColor" stroke="none">
+      <path d="M11 11 20 6l9-2-2 6-6 2-2 5-5 1-1 5 4-1 3 5 7 2 3 5-6 6-3 8-3-6-1-7-4-5 1-3-6-5-2-4z"/>
+      <path d="m37 6 9 6 4 8-6 3-2-4-4 2-4-2 1-5 4-2zM37 23l8 2 5 5-6 2-3 9-5 2-1-9-5-2v-5z"/>
+    </g>
+  </symbol>
+</svg>
+<div id="loading" role="status">
+  <svg class="insignia" aria-hidden="true"><use href="#wings"/></svg>
+  <div class="wordmark">BLACKOUT<span>/</span></div>
+  <div class="runway"></div>
+  <b id="stage">Loading flight deck</b>
+  <p id="loading-help" hidden></p>
+  <button type="button" id="loading-retry" hidden>Reload Blackout</button>
+  <noscript>Enable JavaScript to fly.</noscript>
+</div>
+<div id="hud" hidden>
+  <footer>
+    <div id="dial">
+      <div class="read"><strong id="velocity"></strong><b class="unit">m/s</b>
+        <b id="drive">Cruise</b>
+      </div>
+      <div class="tape"><div></div></div>
+      <div class="ticks" aria-hidden="true"><span>0</span><span>500</span><span>1000</span></div>
+      <div class="fuel">
+        <svg viewBox="0 0 20 24" aria-hidden="true"><path fill="currentColor" d="M10 0C12 7 4 8 5 14Q2 13 2 10C-4 26 21 30 19 12Q18 8 15 5Q16 10 13 11Q15 6 10 0Z"/><path fill="white" d="M10 12C12 16 6 16 8 21Q12 24 14 19Q14 17 10 12Z"/></svg>
+        <b id="status"></b><b id="reserve" aria-label="Unlimited">∞</b>
+      </div>
+      <div class="tank" aria-hidden="true"><div class="liquid">
+        <svg viewBox="0 0 360 20" preserveAspectRatio="none">
+          <defs><path id="wave" d="M0 11C13 3 18 17 40 3Q35 10 30 11C47 14 53 4 67 5Q57 8 58 12C75 5 83 16 102 2Q96 10 89 11C103 16 111 6 124 7Q120 8 118 11C134 12 141 2 157 3Q149 5 146 10C161 8 166 18 180 11V21H0Z"/></defs>
+          <g fill="currentColor"><use href="#wave"/><use href="#wave" x="180"/></g>
+          <g fill="#fff" opacity=".8" transform="translate(0 8) scale(1 .82)"><use href="#wave"/><use href="#wave" x="180"/></g>
         </svg>
-        <div class="startup-track" aria-hidden="true"></div>
-        <div class="startup-caption"><span>Loading</span></div>
+      </div></div>
+    </div>
+    <div class="box"><b class="unit">AGL · m</b><strong id="agl"></strong></div>
+  </footer>
+</div>
+<main id="panel" hidden>
+  <div class="deck">
+    <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Flight simulator</div>
+    <h1 class="wordmark">BLACKOUT<span>/</span></h1>
+    <div id="plan">
+      <div class="destination">
+          <span><b>Free flight</b><span id="flight-world-label">Random World</span></span>
+          <svg aria-hidden="true"><use href="#earth"/></svg>
       </div>
     </div>
-    <noscript><p style="position:fixed;z-index:10001;background:#080f20;color:#edf3ff;padding:24px">Enable JavaScript to launch Blackout.</p></noscript>
-    <div id="app" inert aria-hidden="true">
-      <canvas id="game" oncontextmenu="return false;"></canvas>
-      <svg class="airframe-definitions" width="0" height="0" aria-hidden="true" focusable="false">
-        <defs><symbol id="fighter-top" viewBox="0 0 240 80">
-          <g class="fighter-top-view">
-            <path d="M145 34 L119 12 H105 L113 38 Z"/>
-            <path d="M48 42 L94 36 L121 33 L153 27 L171 29 L206 35 L174 42 L135 47 L102 51 L65 50 L49 49 Z"/>
-            <path class="fighter-canopy" d="M141 34 Q151 23 161 28 L175 32 L157 37 Z"/>
-            <path d="M148 40 L109 68 L87 70 L107 48 Z"/>
-            <path d="M69 40 L59 26 L69 24 L87 38 Z M78 46 L62 59 L72 58 L97 47 Z"/>
-            <path class="fighter-detail" d="M121 38 L140 36 L132 43 L114 45 Z M70 45 L106 41 M176 35 H198"/>
-            <path class="fighter-nozzle" d="M48 42 L42 43 L43 49 H49 Z M45 44 V48"/>
-          </g>
-        </symbol></defs>
-      </svg>
-
-      <!-- Title / menu - shown before flight -->
-      <div id="title-screen" class="title-screen">
-        <div class="title-panel">
-          <header class="deck-masthead">
-            <div>
-              <p class="title-kicker">Flight Simulator</p>
-              <h1 class="title-logo">BLACKOUT<span aria-hidden="true">/</span></h1>
-            </div>
-            <p id="title-version" class="title-version">v0.13.0 / Systems expansion</p>
-          </header>
-          <section class="deck-hero" aria-labelledby="deck-headline">
-            <p class="deck-eyebrow">No borders. Just altitude.</p>
-            <h2 id="deck-headline">Own <br />the sky.</h2>
-            <p class="deck-description">An endless world. A single jet. Make your next flight the one to beat.</p>
-            <svg class="deck-blueprint" viewBox="0 0 380 170" aria-hidden="true" focusable="false">
-              <g class="blueprint-grid" fill="none">
-                <path d="M0 42H380M0 85H380M0 128H380M76 0V170M152 0V170M228 0V170M304 0V170" />
-                <ellipse cx="190" cy="85" rx="142" ry="65" /><path d="M20 85H360M190 8V162" />
-              </g>
-              <use href="#fighter-top" x="70" y="45" width="240" height="80" />
-              <circle class="blueprint-route" cx="326" cy="31" r="5" /><path class="blueprint-route" d="M272 64 294 43 321 32" fill="none" />
-              <text x="18" y="157">AIRFRAME / F-35</text><text x="282" y="157">READY TO FLY</text>
-            </svg>
-            <section class="title-takeoff" aria-label="Takeoff briefing">
-              <strong>02 / Takeoff brief</strong>
-              <ol class="takeoff-steps">
-                <li><kbd id="title-power-control">Shift / 2</kbd><span><b>Build speed</b>Hold for power. Stay straight until <span data-rotate-speed>80</span> kt.</span></li>
-                <li><kbd id="title-rotate-control">W</kbd><span><b>Lift off</b>At <span data-rotate-speed>80</span> kt, hold gently to climb.</span></li>
-                <li><kbd>AUTO</kbd><span><b>Fly the mission</b>Fly every gate to finish the run. Gear is automatic; <kbd id="title-gear-control">G</kbd> overrides it.</span></li>
-              </ol>
-              <p class="takeoff-controller">Gamepad: RT / R2 power, left stick up to climb, right stick to turn. Full mappings in Controls.</p>
-            </section>
-            <div class="title-actions">
-              <button type="button" id="btn-play" class="btn-play" disabled>Launch flight <span aria-hidden="true">↗</span></button>
-              <div class="deck-secondary-actions">
-                <button type="button" id="btn-controls" class="btn-ghost">Controls</button>
-                <button type="button" id="btn-info" class="btn-ghost">Flight manual</button>
-              </div>
-            </div>
-            <p id="title-status" class="title-status" role="status" aria-live="polite">Finding an airfield…</p>
-            <p id="title-hint" class="title-hint"><kbd>Enter</kbd> launches when the airfield is ready.</p>
-            <div class="deck-career">
-              <p id="title-progress" class="title-progress" aria-live="polite">COURSES 0/3 COMPLETE</p>
-              <p id="title-commendations" class="title-commendations" aria-live="polite" hidden></p>
-            </div>
-
-          </section>
-          <div class="deck-catalog">
-            <div class="deck-section-heading"><span>01 / Flight plan</span><span>Choose your horizon</span></div>
-            <div id="title-course-picker" class="course-picker">
-              <p class="course-picker-kicker" id="title-course-label">Select a mission</p>
-              <div class="course-picker-list" role="radiogroup" aria-labelledby="title-course-label"></div>
-              <p class="course-picker-detail"></p>
-              <p class="course-picker-stats" hidden></p>
-            </div>
-            <button type="button" id="btn-perfect-line" class="btn-ghost" hidden>Perfect Line (prototype)</button>
-            <p id="perfect-line-description" hidden>One canyon, 15 gates, airborne finish. R retries the same line.</p>
-            <button type="button" id="btn-ridge-relay" class="btn-ghost" hidden>Ridge relay</button>
-            <p id="ridge-relay-description" hidden>Three stages in the air, flown from the cockpit. Take the stick or leave the model on the controls, then choose valley or ridge and conserve or commit.</p>
-            <div class="seed-launch">
-              <label class="seed-launch-label" for="title-seed-input">Or revisit a world</label>
-              <div class="seed-launch-controls">
-                <input id="title-seed-input" type="text" inputmode="decimal" pattern="[+-]?(?:\d+(?:\.\d{1,6})?|\.\d{1,6})" autocomplete="off" placeholder="Enter world seed" aria-label="Custom world seed" aria-describedby="title-seed-status" />
-                <button type="button" id="title-seed-load" class="btn-ghost">Load seed</button>
-              </div>
-              <p id="title-seed-status" class="seed-launch-status" role="status" aria-live="polite"></p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="perfect-line-status" role="status" hidden></div>
-      <div id="operation-deck" class="operation-deck" role="dialog" aria-modal="true" aria-labelledby="operation-title" hidden>
-        <div class="operation-sheet">
-          <header class="operation-header">
-            <div>
-              <p class="operation-kicker">Flight plan / operation</p>
-              <h2 id="operation-title">Ridge relay</h2>
-            </div>
-            <button type="button" id="operation-close" class="btn-ghost">Close</button>
-          </header>
-          <p id="operation-stage" class="operation-stage"></p>
-          <p id="operation-brief" class="operation-brief"></p>
-          <div id="operation-controls" class="operation-controls" role="group" aria-label="Control mode">
-            <button type="button" id="operation-mode-stick" class="operation-choice" data-mode="stick" aria-pressed="false">Stick</button>
-            <button type="button" id="operation-mode-model" class="operation-choice" data-mode="model" aria-pressed="true">Model</button>
-          </div>
-          <p id="operation-stick" class="operation-stick"></p>
-          <p id="operation-guide" class="operation-guide"></p>
-          <dl class="operation-telemetry">
-            <div><dt>Speed</dt><dd id="operation-speed">—</dd></div>
-            <div><dt>Clearance</dt><dd id="operation-clearance">—</dd></div>
-            <div><dt>Leg</dt><dd id="operation-progress">—</dd></div>
-            <div><dt>Score</dt><dd id="operation-score">0</dd></div>
-            <div><dt>Best</dt><dd id="operation-best">No best yet</dd></div>
-            <div><dt>State</dt><dd id="operation-airborne">—</dd></div>
-          </dl>
-          <svg id="operation-trace" class="operation-trace" viewBox="0 0 640 160" role="img" aria-label="Stage trace"></svg>
-          <div id="operation-choices" class="operation-choices" hidden></div>
-          <section id="operation-results" class="operation-results" hidden>
-            <h3 id="operation-result-title"></h3>
-            <p id="operation-result-score"></p>
-            <p id="operation-result-medal"></p>
-            <p id="operation-result-path"></p>
-            <p id="operation-result-best"></p>
-            <p id="operation-result-time"></p>
-            <p id="operation-result-summary"></p>
-            <ol id="operation-result-stages" class="operation-stage-list"></ol>
-            <div class="operation-result-actions">
-              <button type="button" id="operation-replay" class="btn-ghost" hidden>Replay</button>
-              <button type="button" id="operation-again" class="btn-ghost">Fly again</button>
-            </div>
-          </section>
-        </div>
-      </div>
-      <div id="menu" class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-heading" hidden>
-        <div class="menu-backdrop" data-menu-close></div>
-        <div class="menu-sheet">
-          <div id="menu-root" class="menu-panel settings-shell">
-            <header class="settings-header">
-              <div><p class="menu-kicker">Blackout / Flight deck</p><h2 id="menu-heading">Settings</h2></div>
-              <p id="menu-state" class="menu-state" role="status" aria-live="polite" hidden></p>
-            </header>
-            <div class="menu-flight-actions">
-              <button type="button" id="menu-resume" class="btn-play" hidden>Resume</button>
-              <button type="button" id="menu-retry" class="btn-ghost" hidden>Retry</button>
-              <button type="button" id="menu-new-world" class="btn-ghost" hidden>New world</button>
-              <button type="button" id="menu-fullscreen" class="btn-ghost" aria-pressed="false">Fullscreen <span id="menu-fs-state">OFF</span></button>
-            </div>
-            <div class="settings-workspace">
-              <nav class="settings-navigation" aria-label="Settings categories">
-                <button type="button" class="btn-ghost" data-settings-tab="general" aria-controls="settings-general" aria-pressed="true"><span aria-hidden="true">01</span>General</button>
-                <button type="button" class="btn-ghost" data-settings-tab="controls" aria-controls="settings-controls" aria-pressed="false"><span aria-hidden="true">02</span>Controls</button>
-                <button type="button" class="btn-ghost" data-settings-tab="camera" aria-controls="settings-camera" aria-pressed="false"><span aria-hidden="true">03</span>Camera</button>
-                <button type="button" class="btn-ghost" data-settings-tab="course" aria-controls="settings-course" aria-pressed="false"><span aria-hidden="true">04</span>Next mission</button>
-              </nav>
-              <div class="settings-content">
-                <section id="settings-general" data-settings-panel="general" aria-labelledby="settings-general-heading">
-                  <p class="settings-eyebrow">01 / PREFERENCES</p><h3 id="settings-general-heading">Display &amp; sound</h3>
-                  <div class="settings-card-grid"><div class="settings-card"><h4>Display</h4>
-                  <label class="menu-setting" for="menu-quality">
-                    <span>Graphics</span>
-                    <select id="menu-quality" aria-label="Graphics quality">
-                      <option value="low">Low</option>
-                      <option value="balanced">Balanced</option>
-                      <option value="high">High</option>
-                    </select>
-                  </label>
-                  <label class="menu-setting" for="menu-hud-display">
-                    <span>Minimal HUD</span>
-                    <input id="menu-hud-display" type="checkbox" aria-label="Hide secondary flight telemetry" checked />
-                  </label>
-                  <label class="menu-setting" for="menu-reduced-motion">
-                    <span>Reduce motion</span>
-                    <input id="menu-reduced-motion" type="checkbox" aria-label="Reduce camera, weather, and effects motion" />
-                  </label>
-                  </div><div class="settings-card"><h4>Sound</h4>
-                  <label class="menu-setting" for="menu-volume">
-                    <span>Master volume</span>
-                    <span class="menu-setting-control">
-                      <input id="menu-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Audio volume" />
-                      <output id="menu-volume-value" for="menu-volume">100%</output>
-                    </span>
-                  </label>
-                  <details class="settings-section">
-                    <summary>Audio mix</summary>
-                    <div class="settings-section-body">
-                      <label class="menu-setting" for="menu-engine-volume">
-                        <span>Engine mix</span>
-                        <span class="menu-setting-control">
-                          <input id="menu-engine-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Engine audio volume" />
-                          <output id="menu-engine-volume-value" for="menu-engine-volume">100%</output>
-                        </span>
-                      </label>
-                      <label class="menu-setting" for="menu-environment-volume">
-                        <span>Environment mix</span>
-                        <span class="menu-setting-control">
-                          <input id="menu-environment-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Environment audio volume" />
-                          <output id="menu-environment-volume-value" for="menu-environment-volume">100%</output>
-                        </span>
-                      </label>
-                      <label class="menu-setting" for="menu-effects-volume">
-                        <span>Effects mix</span>
-                        <span class="menu-setting-control">
-                          <input id="menu-effects-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Flight effects audio volume" />
-                          <output id="menu-effects-volume-value" for="menu-effects-volume">100%</output>
-                        </span>
-                      </label>
-                    </div>
-                  </details>
-                  </div></div>
-                  <details class="settings-section">
-                    <summary>Reset settings</summary>
-                    <div class="settings-section-body">
-                      <button type="button" id="menu-reset-settings" class="btn-ghost">Restore defaults</button>
-                    </div>
-                  </details>
-                </section>
-                <section id="settings-controls" data-settings-panel="controls" aria-labelledby="settings-controls-heading" hidden>
-                  <p class="settings-eyebrow">02 / HANDLING</p><h3 id="settings-controls-heading">Flight controls</h3>
-                  <div class="settings-card"><h4>Keyboard &amp; assist</h4>
-                  <label class="menu-setting" for="menu-control-scheme">
-                    <span>Control layout</span>
-                    <select id="menu-control-scheme" aria-label="Keyboard control layout">
-                      <option value="arcade">A/D yaw · Q/E roll</option>
-                      <option value="conventional">A/D roll · Q/E yaw</option>
-                    </select>
-                  </label>
-                  <label class="menu-setting" for="menu-stability-assist">
-                    <span>Flight assist</span>
-                    <input id="menu-stability-assist" type="checkbox" aria-label="Gentle pitch and bank trim assist" />
-                  </label>
-                  </div>
-                  <details class="settings-section">
-                    <summary>Key bindings</summary>
-                    <div class="settings-section-body">
-                      <label class="menu-setting" for="menu-pitch">
-                        <span>Keyboard pitch</span>
-                        <select id="menu-pitch" aria-label="Keyboard pitch direction">
-                          <option value="w-up">W up / S down</option>
-                          <option value="w-down">W down / S up</option>
-                        </select>
-                      </label>
-                      <label class="menu-setting" for="menu-yaw">
-                        <span>Keyboard yaw</span>
-                        <select id="menu-yaw" aria-label="Keyboard yaw direction">
-                          <option value="a-right">A right / D left</option>
-                          <option value="a-left">A left / D right</option>
-                        </select>
-                      </label>
-                      <label class="menu-setting" for="menu-roll">
-                        <span>Keyboard roll</span>
-                        <select id="menu-roll" aria-label="Keyboard roll direction">
-                          <option value="q-right">Q right / E left</option>
-                          <option value="q-left">Q left / E right</option>
-                        </select>
-                      </label>
-                      <label class="menu-setting" for="menu-boost-key">
-                        <span>Boost key</span>
-                        <select id="menu-boost-key" aria-label="Afterburner key">
-                          <option value="Space">Space</option>
-                          <option value="KeyB">B</option>
-                          <option value="KeyG">G</option>
-                          <option value="KeyF">F</option>
-                          <option value="KeyH">H</option>
-                          <option value="KeyJ">J</option>
-                          <option value="KeyK">K</option>
-                          <option value="KeyL">L</option>
-                          <option value="KeyU">U</option>
-                          <option value="KeyI">I</option>
-                        </select>
-                      </label>
-                      <label class="menu-setting" for="menu-airbrake-key">
-                        <span>Speed-brake key</span>
-                        <select id="menu-airbrake-key" aria-label="Speed-brake key">
-                          <option value="Space">Space</option>
-                          <option value="KeyB">B</option>
-                          <option value="KeyG">G</option>
-                          <option value="KeyF">F</option>
-                          <option value="KeyH">H</option>
-                          <option value="KeyJ">J</option>
-                          <option value="KeyK">K</option>
-                          <option value="KeyL">L</option>
-                          <option value="KeyU">U</option>
-                          <option value="KeyI">I</option>
-                        </select>
-                      </label>
-                      <label class="menu-setting" for="menu-gear-key">
-                        <span>Landing-gear key</span>
-                        <select id="menu-gear-key" aria-label="Landing-gear key">
-                          <option value="Space">Space</option>
-                          <option value="KeyB">B</option>
-                          <option value="KeyG">G</option>
-                          <option value="KeyF">F</option>
-                          <option value="KeyH">H</option>
-                          <option value="KeyJ">J</option>
-                          <option value="KeyK">K</option>
-                          <option value="KeyL">L</option>
-                          <option value="KeyU">U</option>
-                          <option value="KeyI">I</option>
-                        </select>
-                      </label>
-                    </div>
-                  </details>
-                </section>
-                <section id="settings-camera" data-settings-panel="camera" aria-labelledby="settings-camera-heading" hidden>
-                  <p class="settings-eyebrow">03 / POINT OF VIEW</p><h3 id="settings-camera-heading">Camera</h3>
-                  <div class="settings-card-grid"><div class="settings-card"><h4>External view</h4>
-                  <label class="menu-setting" for="menu-camera-sensitivity">
-                    <span>Camera look</span>
-                    <select id="menu-camera-sensitivity" aria-label="External camera look sensitivity">
-                      <option value="low">Low</option>
-                      <option value="normal">Normal</option>
-                      <option value="high">High</option>
-                    </select>
-                  </label>
-                  <label class="menu-setting" for="menu-camera-speed-framing">
-                    <span>Speed framing</span>
-                    <select id="menu-camera-speed-framing" aria-label="External camera speed framing intensity">
-                      <option value="subtle">Subtle</option>
-                      <option value="standard">Standard</option>
-                      <option value="wide">Wide</option>
-                    </select>
-                  </label>
-                  </div><div class="settings-card"><h4>Motion</h4>
-                  <label class="menu-setting" for="menu-camera-auto-return">
-                    <span>Camera auto-return</span>
-                    <input id="menu-camera-auto-return" type="checkbox" aria-label="Automatically recenter external camera after idle" checked />
-                  </label>
-                  <label class="menu-setting" for="menu-camera-effects">
-                    <span>Camera effects</span>
-                    <input id="menu-camera-effects" type="checkbox" aria-label="Enable cinematic camera motion effects" checked />
-                  </label>
-                  </div></div>
-                </section>
-                <section id="settings-course" data-settings-panel="course" aria-labelledby="settings-course-heading" hidden>
-                  <p class="settings-eyebrow">04 / FLIGHT PLAN</p><h3 id="settings-course-heading">Next mission</h3>
-                  <div id="menu-course-picker" class="course-picker course-picker-compact">
-                    <p class="course-picker-kicker" id="menu-course-label">Course</p>
-                    <div class="course-picker-list" role="radiogroup" aria-labelledby="menu-course-label"></div>
-                    <p class="course-picker-detail"></p>
-                    <p class="course-picker-stats" hidden></p>
-                  </div>
-                </section>
-              </div>
-            </div>
-            <footer class="menu-footer-actions">
-              <button type="button" id="menu-open-controls" class="btn-ghost">Controls reference</button>
-              <button type="button" id="menu-open-info" class="btn-ghost">Flight manual</button>
-              <button type="button" id="menu-quit" class="btn-ghost btn-danger" hidden>Quit to title</button>
-              <button type="button" id="menu-close" class="btn-ghost" data-menu-close>Back</button>
-            </footer>
-          </div>
-
-          <div id="menu-controls" class="menu-panel guide-page" hidden>
-            <header class="guide-header">
-              <div><p class="menu-kicker">Blackout / Pilot reference / 01</p><h2 id="menu-controls-heading">Controls</h2></div>
-              <span class="guide-edition">KEYBOARD + CONTROLLER</span>
-            </header>
-            <div class="guide-scroll">
-              <div class="guide-intro"><p>Three axes. One aircraft.</p><span>Key labels below follow your current settings. Change the layout, axis direction, or action keys in Settings → Controls.</span></div>
-              <div class="axis-grid">
-                <section class="axis-card"><span class="guide-number">01 / PITCH</span>
-                  <svg viewBox="0 0 240 80" aria-hidden="true">
-                    <path class="axis-track" d="M20 62 Q120 -62 230 62"/>
-                    <g class="axis-aircraft" data-plane-view="side" transform="rotate(-8 120 44)">
-                      <path d="M48 40 L73 39 L66 17 L79 17 L94 38 L137 35 L149 31 L161 32 L181 39 L205 43 L171 48 L104 51 L51 48 Z"/>
-                      <path class="axis-canopy" d="M139 35 Q146 25 158 30 L174 37 Z"/>
-                      <path d="M130 43 L107 59 L83 59 L105 46 Z"/>
-                      <path d="M80 44 L64 51 L98 49 L107 45 Z"/>
-                      <path class="axis-detail" d="M52 40 V48 M57 40 V48 M114 42 L134 42 L129 48 H113 Z M176 42 L194 43 M76 22 L86 37"/>
-                    </g>
-                    <path class="axis-arrow" d="M176 15 Q220 10 230 62 M223 54 L230 62 L233 52"/>
-                  </svg>
-                  <h3>Nose up / down</h3><div class="guide-keys"><kbd>W</kbd><kbd>S</kbd></div><p id="controls-pitch-label">Pitch (W up / S down by default)</p></section>
-                <section class="axis-card"><span class="guide-number">02 / YAW</span>
-                  <svg viewBox="0 0 240 80" aria-hidden="true">
-                    <path class="axis-track" d="M20 62 Q120 -62 230 62"/>
-                    <g data-plane-view="top"><use href="#fighter-top" width="240" height="80" /></g>
-                    <path class="axis-arrow" d="M176 15 Q220 10 230 62 M223 54 L230 62 L233 52"/>
-                  </svg>
-                  <h3>Nose left / right</h3><div class="guide-keys"><kbd id="controls-yaw-keys">A</kbd><kbd id="controls-yaw-keys-secondary">D</kbd></div><p id="controls-yaw-label">Yaw (A left / D right by default)</p></section>
-                <section class="axis-card"><span class="guide-number">03 / ROLL</span>
-                  <svg viewBox="0 0 240 80" aria-hidden="true">
-                    <path class="axis-track" d="M25 64 C24 -12 213 -12 230 64"/>
-                    <g class="axis-aircraft" data-plane-view="front" transform="rotate(-12 120 44)">
-                      <path d="M87 43 L88 18 L95 20 L105 43 Z M153 43 L152 18 L145 20 L135 43 Z"/>
-                      <path d="M109 43 L82 42 L30 49 L30 53 L108 50 Z M131 43 L158 42 L210 49 L210 53 L132 50 Z"/>
-                      <path d="M112 35 L116 31 H124 L128 35 L134 47 L128 59 H112 L106 47 Z"/>
-                      <path class="axis-canopy" d="M114 39 L116 32 Q120 28 124 32 L126 39 Z"/>
-                      <path class="axis-detail" d="M103 40 L111 43 L109 49 L101 48 Z M137 40 L129 43 L131 49 L139 48 Z M120 44 V55 M41 50 L99 46 M199 50 L141 46"/>
-                    </g>
-                    <path class="axis-arrow" d="M196 16 Q223 32 230 64 M223 56 L230 64 L233 54"/>
-                  </svg>
-                  <h3>Bank the wings</h3><div class="guide-keys"><kbd id="controls-roll-keys">Q</kbd><kbd id="controls-roll-keys-secondary">E</kbd></div><p id="controls-roll-label">Roll (Q right / E left by default)</p></section>
-              </div>
-              <div class="guide-columns">
-                <section class="guide-card"><h3>Power &amp; airframe</h3><dl class="control-list">
-                  <div><dt><kbd>Shift</kbd> / <kbd>2</kbd></dt><dd>Increase throttle <small>Hold to raise power; release to keep it set.</small></dd></div>
-                  <div><dt><kbd>Ctrl</kbd> / <kbd>1</kbd></dt><dd>Decrease throttle</dd></div>
-                  <div><dt><kbd id="controls-boost-label">Space</kbd></dt><dd>Afterburner <small>Hold for extra thrust. Uses more fuel and heat.</small></dd></div>
-                  <div><dt><kbd id="controls-airbrake-label">B</kbd></dt><dd>Brake <small>Hold for speed brake in flight or wheel brakes on the ground.</small></dd></div>
-                  <div><dt><kbd id="controls-gear-label">G</kbd></dt><dd>Toggle landing gear <small>Automatic safety still lowers gear near the ground.</small></dd></div>
-                  <div><dt><kbd>V</kbd></dt><dd>Toggle flight assist <small>Light pitch and bank trim, two seconds after releasing yaw or roll.</small></dd></div>
-                </dl></section>
-                <section class="guide-card"><h3>View &amp; navigation</h3><dl class="control-list">
-                  <div><dt><kbd>C</kbd></dt><dd>Cycle camera <small>Chase → orbit → unobstructed first person.</small></dd></div>
-                  <div><dt><kbd>MMB</kbd> + drag</dt><dd>Look around <small>External views only. Scroll to zoom.</small></dd></div>
-                  <div><dt><kbd>T</kbd></dt><dd>Cycle radar target <small>Select a landmark; the gate route stays unchanged.</small></dd></div>
-                  <div><dt><kbd>X</kbd></dt><dd>Toggle best-run ghost <small>Visible in external views when a recording exists.</small></dd></div>
-                  <div><dt><kbd>N</kbd></dt><dd>Cycle weather <small>Manual presets, then Automatic. Authored conditions can be locked.</small></dd></div>
-                  <div><dt><kbd>M</kbd></dt><dd>Mute / unmute audio</dd></div>
-                </dl></section>
-              </div>
-              <section class="guide-card"><h3>Mission &amp; session</h3><dl class="control-list session-controls">
-                <div><dt><kbd>Esc</kbd> / <kbd>P</kbd></dt><dd>Pause / settings</dd></div>
-                <div><dt><kbd>R</kbd></dt><dd>Start a new world <small>Ends the current flight.</small></dd></div>
-                <div><dt><kbd>Y</kbd></dt><dd>Copy a replay link</dd></div>
-                <div><dt><kbd>Enter</kbd></dt><dd>Retry the same course <small>From results or the crash cinematic. During flight, use Pause → Retry.</small></dd></div>
-              </dl></section>
-              <details class="guide-card controller-guide"><summary>Controller reference <span>Standard Xbox / PlayStation mapping</span></summary>
-                <dl class="control-list session-controls">
-                  <div><dt>Left stick</dt><dd>Pitch / roll <small>Stick up raises the nose.</small></dd></div><div><dt>Right stick ← →</dt><dd>Yaw</dd></div>
-                  <div><dt>RT / R2 · LT / L2</dt><dd>Increase · decrease throttle</dd></div><div><dt>A / Cross</dt><dd>Afterburner</dd></div>
-                  <div><dt>LB / L1</dt><dd>Speed brake / wheel brakes</dd></div><div><dt>X / Square</dt><dd>Landing gear</dd></div>
-                  <div><dt>Y / Triangle</dt><dd>Camera</dd></div><div><dt>B / Circle</dt><dd>Flight assist</dd></div>
-                  <div><dt>View / Share</dt><dd>Mute audio</dd></div><div><dt>Start / Options</dt><dd>Pause</dd></div>
-                  <div><dt>D-pad ↑ · ↓</dt><dd>Weather · new world</dd></div><div><dt>D-pad ← · →</dt><dd>Ghost · radar target</dd></div>
-                </dl>
-              </details>
-            </div>
-            <footer class="guide-footer"><button type="button" class="btn-ghost menu-back">Back</button><button type="button" class="btn-play" data-guide-view="info">Flight manual <span aria-hidden="true">→</span></button></footer>
-          </div>
-
-          <div id="menu-info" class="menu-panel guide-page" hidden>
-            <header class="guide-header"><div><p class="menu-kicker">Blackout / Pilot reference / 02</p><h2 id="menu-info-heading">Flight manual</h2></div><span class="guide-edition">F-35 / ARCADE FLIGHT</span></header>
-            <div class="manual-workspace">
-              <nav class="manual-index" aria-label="Flight manual chapters"><span class="guide-number">CONTENTS</span>
-                <a href="#manual-start"><span>01</span> First flight</a><a href="#manual-handling"><span>02</span> Handling &amp; energy</a><a href="#manual-instruments"><span>03</span> Read the instruments</a><a href="#manual-route"><span>04</span> Fly a mission</a><a href="#manual-landing"><span>05</span> Return &amp; land</a><a href="#manual-world"><span>06</span> Explore &amp; retry</a>
-                <p>Your flight stays paused while this manual is open.</p>
-              </nav>
-              <div class="guide-scroll manual-content">
-                <div class="manual-hero"><span class="guide-number">THE SHORT VERSION</span><p>Power. Climb.<br>Find your line.</p><span>This is an arcade jet. Point the nose where you want to fly, manage your speed, and leave room to recover.</span>
-                  <svg viewBox="0 0 520 155" aria-hidden="true"><path class="manual-terrain" d="M0 140 L70 140 L125 122 L175 134 L245 80 L280 97 L335 40 L400 103 L455 71 L520 115"/><path class="manual-route" d="M20 128 C140 128 160 15 290 24 S410 130 505 128"/><path class="manual-runway" d="M425 141 H515 M440 136 H450 M462 136 H472 M484 136 H494"/><circle cx="210" cy="42" r="9"/><circle cx="341" cy="47" r="9"/></svg>
-                </div>
-                <section id="manual-start" class="manual-chapter" tabindex="-1"><span class="guide-number">01 / FIRST FLIGHT</span><h3>Get off the runway.</h3>
-                  <ol class="flight-checklist"><li><strong>Pick Training Orbit.</strong> It is the easiest place to learn the gate loop.</li><li><strong>Raise power and roll straight.</strong> Hold Shift / 2, or the right trigger. Release it when the engine command is where you want it.</li><li><strong>Pitch up gently once moving.</strong> Use the pitch-up direction shown on the Controls page; avoid a steep climb immediately after liftoff.</li><li><strong>Build a little height.</strong> Gear retracts automatically once clear of the ground unless you have manually overridden it.</li></ol>
-                  <p class="manual-note">Start in chase view. You can see your bank angle and the space around the jet. Use C to change views.</p>
-                </section>
-                <section id="manual-handling" class="manual-chapter" tabindex="-1"><span class="guide-number">02 / HANDLING &amp; ENERGY</span><h3>The nose is your flight path.</h3>
-                  <div class="manual-pair"><div><h4>Turn with intent</h4><p>Roll sets your bank; pitch moves the nose in that banked plane. Combine them for a sweeping turn, then roll back toward level. Yaw nudges the nose left or right for corrections.</p></div><div><h4>Keep some speed in reserve</h4><p>Throttle changes thrust, not instant speed. Climbing spends speed; descending builds it. Ease the climb or add power if the jet starts to sag.</p></div></div>
-                  <p>Afterburner is a burst of extra thrust, not a separate throttle setting. Hold it when you need acceleration, then release it. Heat and fuel can limit it. For a quick slowdown, reduce throttle and hold the brake.</p>
-                  <p class="manual-note">Flight assist gently trims pitch and bank. Yaw or roll input postpones correction until both have been released for two seconds. It is not autopilot.</p>
-                </section>
-                <section id="manual-instruments" class="manual-chapter" tabindex="-1"><span class="guide-number">03 / INSTRUMENTS</span><h3>Read what matters.</h3>
-                  <dl class="instrument-guide"><div><dt>IAS / KT</dt><dd>Your current airspeed in knots. The target marker shows the speed associated with the current engine command-not a cruise-control setting.</dd></div><div><dt>ENGINE / FUEL</dt><dd>Commanded engine power, afterburner availability, and remaining fuel. Long boosts spend fuel and build heat.</dd></div><div><dt>ALT / VERTICAL SPEED</dt><dd>Height above the local surface and your climb or descent rate. Rising terrain can reduce clearance even while you are climbing.</dd></div><div><dt>HEADING / ATTITUDE</dt><dd>The compass shows direction. The attitude display shows pitch and bank relative to the horizon.</dd></div><div><dt>NAVIGATION</dt><dd>Target direction and distance. A target behind you needs a turn, not a steeper climb. A selected city or village is not a mission gate.</dd></div></dl>
-                  <p class="manual-note">First person is deliberately unobstructed: no cockpit frame or instruments. Use an external view when you need to check the flight deck.</p>
-                </section>
-                <section id="manual-route" class="manual-chapter" tabindex="-1"><span class="guide-number">04 / THE MISSION</span><h3>Fly through the final gate.</h3>
-                  <p>A course defines the route and conditions. Follow the navigation cue and fly through the gates in order; smooth, centred crossings improve gate quality. Gated runs start in the air, lined up with gate 1. The run finishes when you pass the final gate. Free flight has no missions or score: explore freely, land, and take off again whenever you like.</p>
-                  <div class="mission-flow"><span>START IN THE AIR</span><span aria-hidden="true">→</span><span>CLEAR GATES</span><span aria-hidden="true">→</span><span>FINISH IN THE AIR</span></div>
-                  <p>Read the selected course’s goal and contract before launch. Medals and personal bests reward repeat attempts. The ghost shows your saved best-run path when available; toggle it with X.</p>
-                </section>
-                <section id="manual-landing" class="manual-chapter" tabindex="-1"><span class="guide-number">05 / RETURN &amp; LAND</span><h3>Give the approach some room.</h3>
-                  <ol class="flight-checklist"><li><strong>Line up early.</strong> Approach along the runway rather than turning sharply over it. Reduce power well before touchdown.</li><li><strong>Lower the gear.</strong> Use your configured gear key and check its state. Gear also lowers automatically near the ground.</li><li><strong>Keep a shallow descent.</strong> Use small corrections. The runway lights show two white / two red when you are on the intended glide path; more white means high, more red means low.</li><li><strong>Level the wings and ease the descent.</strong> Flare gently near the surface. Landing too fast, on a steep slope, or with a hard sink can crash the jet.</li><li><strong>Brake after contact.</strong> Hold your brake key to slow the rollout.</li></ol>
-                  <p class="manual-note">If the approach is rushed, add power, climb clear, and make another circuit. Water contact is a crash, not a landing.</p>
-                  <details class="manual-details"><summary>Refuelling at base</summary><p>After flying, return to the airfield, stop with gear down, and close the throttle. Fuel replenishes while you remain stopped in the base refuelling area.</p></details>
-                </section>
-                <section id="manual-world" class="manual-chapter" tabindex="-1"><span class="guide-number">06 / EXPLORATION &amp; RETRIES</span><h3>Keep the world. Or find another.</h3>
-                  <p>Free flight is for exploring terrain, waterways, and settlements without a gate circuit. Weather fronts move across the world: fly toward a cloud bank or leave it behind. N cycles manual weather presets, then Automatic restores regional weather. Authored courses can lock their conditions.</p>
-                  <div class="manual-pair"><div><h4>Same course</h4><p>Pause → Retry restarts the current mission. At results or during the crash cinematic, Enter retries the same course.</p></div><div><h4>New world</h4><p>R ends the flight and generates a new world. To revisit a world, copy its replay link with Y or enter its seed on the launch screen.</p></div></div>
-                  <p>Crashes show a brief cinematic, then your flight report. Water impacts have their own splash. Progress, records, favourites, and best-run ghosts are stored locally in this browser.</p>
-                </section>
-              </div>
-            </div>
-            <footer class="guide-footer"><button type="button" class="btn-ghost menu-back">Back</button><button type="button" class="btn-play" data-guide-view="controls">Controls reference <span aria-hidden="true">→</span></button></footer>
-          </div>
-        </div>
-      </div>
-
-      <div id="overlay" class="overlay-hidden hud-minimal" hidden>
-        <div id="speed-juice" aria-hidden="true"></div>
-        <div id="hud-sky-mark" class="sky-mark" aria-hidden="true"></div>
-        <div id="heat-veil" aria-hidden="true"></div>
-        <div id="flight-path-marker" aria-hidden="true" hidden></div>
-        <header id="title-bar">
-          <h1 id="flight-mode-label">BLACKOUT</h1>
-          <span id="phase-badge">Circuit</span>
-        </header>
-        <div id="heading-tape" aria-label="Heading compass" role="img">
-          <div id="heading-tape-track" aria-hidden="true"></div>
-          <div id="heading-tape-caret" aria-hidden="true">▼</div>
-        </div>
-        <div id="hud" class="hud-minimal">
-          <p class="instrument-kicker">Flight systems</p>
-          <div id="hud-gear-row" class="hud-row">
-            <span class="label">GEAR</span>
-            <span id="hud-gear">DOWN</span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">BRK</span>
-            <span id="hud-airbrake">CLOSED</span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">G</span>
-            <span
-              id="hud-g"
-              role="meter"
-              aria-valuemin="-4"
-              aria-valuemax="12"
-              aria-valuenow="1"
-              aria-valuetext="+1.0G"
-            >+1.0G</span>
-          </div>
-          <div id="hud-flight-log-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">LOG</span>
-            <span id="hud-flight-log" aria-label=""></span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">MACH</span>
-            <span id="hud-mach" aria-label="M0.00, subsonic" aria-valuenow="0">M0.00</span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">STATE</span>
-            <span id="hud-state">GND</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">CAM</span>
-            <span id="hud-cam">chase</span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">HDG</span>
-            <span id="hud-hdg">000°</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">AUD</span>
-            <span id="hud-audio">LIVE</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">LAP</span>
-            <span id="hud-clock">0:00.00</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">WX</span>
-            <span id="hud-weather">CLEAR</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">WIND</span>
-            <span id="hud-wind" aria-label="Calm wind">CALM</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">SKY</span>
-            <span id="hud-phase">DAY</span>
-          </div>
-          <div class="hud-row hud-ledger hud-secondary">
-            <span class="label">SEED</span>
-            <span id="hud-world-seed" aria-label="World seed unavailable">--</span>
-          </div>
-          <div class="hud-row hud-primary-row">
-            <span class="label">RUN</span>
-            <span id="hud-mission">GATES</span>
-          </div>
-          <div id="hud-route-risk-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">RISK</span>
-            <span id="hud-route-risk" aria-label=""></span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">PACE</span>
-            <span id="hud-pace">READY</span>
-          </div>
-          <div id="hud-ghost-pace-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">GHOST</span>
-            <span id="hud-ghost-pace" aria-label=""></span>
-          </div>
-          <div
-            id="hud-gate-progress"
-            class="gate-progress"
-            role="progressbar"
-            aria-label="Gate progress"
-            aria-valuemin="0"
-            aria-valuemax="0"
-            aria-valuenow="0"
-            aria-valuetext="No active gates"
-          ></div>
-          <div id="hud-gate-misses-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">MISSED</span>
-            <span id="hud-gate-misses" aria-label=""></span>
-          </div>
-          <div id="hud-contract-row" class="hud-row" hidden>
-            <span class="label">TASK</span>
-            <span class="hud-contract-values">
-              <span
-                id="hud-contract"
-                role="progressbar"
-                aria-label=""
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow="0"
-                aria-valuetext=""
-              ></span>
-              <span id="hud-contract-detail" class="hud-ledger" aria-label=""></span>
-            </span>
-          </div>
-          <div id="hud-contract-streak-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">CHAIN</span>
-            <span id="hud-contract-streak" aria-label="no completed contract chain">--</span>
-          </div>
-          <div id="hud-live-score-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">LIVE</span>
-            <span id="hud-live-score" aria-label=""></span>
-          </div>
-          <div id="hud-precision-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">PREC</span>
-            <span id="hud-precision" aria-label=""></span>
-          </div>
-          <div id="hud-climb-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">CLIMB</span>
-            <span id="hud-climb" aria-label=""></span>
-          </div>
-          <div id="hud-lift-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">LIFT</span>
-            <span
-              id="hud-lift"
-              role="meter"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="0"
-              aria-valuetext=""
-            ></span>
-          </div>
-          <div id="hud-biome-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">SURVEY</span>
-            <span id="hud-biome" aria-label="0 distinct biomes surveyed">--</span>
-          </div>
-          <div id="hud-water-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">WATER</span>
-            <span id="hud-water" aria-label="0 waterway families discovered">--</span>
-          </div>
-          <div id="hud-terrain-region-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">REGION</span>
-            <span id="hud-terrain-region" aria-label="Terrain region unavailable">--</span>
-          </div>
-          <div id="hud-combo-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">COMBO</span>
-            <span id="hud-combo" class="hud-combo" aria-label=""></span>
-          </div>
-          <div id="hud-fuel-row" class="hud-row">
-            <span class="label hud-ledger">FUEL</span>
-            <span
-              id="hud-fuel-bar"
-              class="fuel-bar"
-              role="meter"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="100"
-              aria-valuetext="100% fuel"
-            ><span id="hud-fuel-fill"></span></span>
-            <span id="hud-fuel" class="hud-ledger"></span>
-            <span id="hud-fuel-endurance" class="hud-fuel-endurance hud-ledger hud-secondary" aria-hidden="true">END --</span>
-          </div>
-          <div id="hud-refuel-row" class="hud-row hud-ledger" hidden>
-            <span class="label">FUEL</span>
-            <span id="hud-refuel" aria-label=""></span>
-          </div>
-          <div id="hud-landing-row" class="hud-row" hidden>
-            <span class="label">LAND</span>
-            <span id="hud-landing" aria-label=""></span>
-          </div>
-          <div class="hud-row hud-ledger">
-            <span class="label">TEMP</span>
-            <span
-              id="hud-engine-heat"
-              role="meter"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="0"
-              aria-valuetext="0% engine heat"
-            >0%</span>
-          </div>
-          <div id="hud-radar" class="hud-radar hud-ledger" aria-label="Radar contacts">
-            <div id="hud-radar-visual" class="hud-radar-visual" aria-hidden="true">
-              <span class="hud-radar-marker" data-radar-marker="0"></span>
-              <span class="hud-radar-marker" data-radar-marker="1"></span>
-              <span class="hud-radar-marker" data-radar-marker="2"></span>
-              <span class="hud-radar-marker" data-radar-marker="3"></span>
-              <span class="hud-radar-marker" data-radar-marker="4"></span>
-              <span class="hud-radar-marker" data-radar-marker="5"></span>
-            </div>
-            <span id="hud-radar-label">NO CONTACTS</span>
-          </div>
-          <div id="hud-traffic-row" class="hud-row hud-ledger hud-secondary" hidden>
-            <span class="label">TRAFFIC</span>
-            <span id="hud-traffic" aria-label=""></span>
-          </div>
-          <div id="hud-assist" class="hud-assist hud-ledger" aria-live="polite" hidden>TRIM ON</div>
-          <div id="hud-hint" class="hud-hint" aria-label="Flight control hints" aria-live="polite" hidden></div>
-          <div id="hud-paused" class="hud-paused" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-        </div>
-
-        <!-- Top-right: altitude + attitude + fps -->
-        <div id="hud-top-right">
-          <div id="alt-meter" aria-label="Height above ground">
-            <span class="alt-label">AGL</span>
-            <span
-              id="hud-pos"
-              class="alt-value"
-              role="meter"
-              aria-valuemin="0"
-              aria-valuemax="100000"
-              aria-valuenow="0"
-              aria-valuetext="0 metres"
-            >0</span>
-            <span class="alt-unit">m</span>
-          </div>
-
-          <div id="vs-meter" class="hud-ledger" aria-label="Vertical speed">
-            <span class="alt-label">VS</span>
-            <span
-              id="hud-vs"
-              class="alt-value"
-              role="meter"
-              aria-valuemin="-1000"
-              aria-valuemax="1000"
-              aria-valuenow="0"
-              aria-valuetext="0 metres per second"
-            >0</span>
-            <span class="alt-unit">m/s</span>
-          </div>
-
-          <div id="attitude" aria-label="Attitude indicator">
-            <div id="adi-mask">
-              <div id="adi-ball">
-                <div id="adi-sky"></div>
-                <div id="adi-ground"></div>
-                <div id="adi-horizon"></div>
-                <div id="adi-ladder"></div>
-              </div>
-            </div>
-            <div id="adi-fixed" aria-hidden="true">
-              <div class="adi-wing left"></div>
-              <div class="adi-wing right"></div>
-              <div class="adi-dot"></div>
-            </div>
-            <div id="adi-bank-marks" aria-hidden="true"></div>
-            <div id="adi-bank-ptr" aria-hidden="true"></div>
-            <div id="adi-readout" class="hud-ledger">
-              <span id="adi-pitch">0°</span>
-              <span id="adi-roll">0°</span>
-            </div>
-          </div>
-
-          <div id="fps" class="hud-ledger hud-secondary"><span id="hud-fps">-</span> fps</div>
-        </div>
-
-        <!-- Paired digital flight instruments; markers show the commanded speed. -->
-        <div id="gauges">
-          <section id="speedo-panel" class="flight-instrument" aria-label="Airspeed">
-            <header class="instrument-header">
-              <span>Airspeed</span>
-              <span id="hud-speed-state" class="instrument-status">IAS</span>
-            </header>
-            <div class="instrument-readout">
-              <span id="hud-spd" class="instrument-value" role="meter" aria-valuemin="0" aria-valuemax="900" aria-valuenow="0" aria-valuetext="0 knots">0</span>
-              <span class="instrument-unit">KTS</span>
-            </div>
-            <div class="instrument-rail" aria-hidden="true">
-              <div id="spd-fill" class="instrument-fill"></div>
-              <span id="spd-target" class="instrument-target"></span>
-            </div>
-            <div class="instrument-footer" aria-hidden="true"><span>0</span><span>900</span></div>
-          </section>
-          <section id="eng-panel" class="flight-instrument" aria-label="Engine command">
-            <header class="instrument-header">
-              <span>Engine</span>
-              <span id="hud-ab-state" class="instrument-status">AB READY</span>
-            </header>
-            <div class="instrument-readout">
-              <span id="hud-thr" class="instrument-value">0%</span>
-            </div>
-            <div class="instrument-rail">
-              <div id="eng-fill" class="instrument-fill" role="meter" aria-label="Engine command" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-            </div>
-            <div class="instrument-footer">
-              <span id="hud-target-speed" aria-label="Target speed unavailable">TGT --</span><span>KTS</span>
-            </div>
-          </section>
-          <section id="nitro-panel" aria-label="Nitro reserve">
-            <div class="instrument-header"><span>Nitro</span><span id="hud-nitro-state" class="instrument-status">100%</span></div>
-            <div class="nitro-rail"><div id="nitro-fill" role="meter" aria-label="Nitro reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div></div>
-          </section>
-        </div>
-
-        <!-- Next-gate cue: heading caret + range -->
-        <div id="nav-cue" hidden>
-          <div class="nav-primary">
-            <div id="nav-target" class="nav-target">NEXT GATE</div>
-            <div id="nav-arrow" aria-hidden="true">▲</div>
-            <span id="nav-turn">AHEAD</span>
-            <span id="nav-range">-</span>
-          </div>
-          <div id="nav-meta">
-            <span id="nav-approach" class="hud-ledger hud-secondary" aria-hidden="true"></span>
-            <span id="nav-line" class="hud-ledger hud-secondary" aria-hidden="true"></span>
-            <span id="nav-speed" aria-hidden="true"></span>
-            <span id="nav-glide" aria-hidden="true"></span>
-            <span id="nav-trend" class="hud-ledger hud-secondary" aria-hidden="true">HOLD</span>
-            <span id="nav-eta" class="hud-ledger hud-secondary" aria-hidden="true">ETA --</span>
-            <span id="nav-alt" class="hud-ledger hud-secondary"></span>
-          </div>
-        </div>
-
-        <div
-          id="hud-banner"
-          class="banner"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          hidden
-        ></div>
-      </div>
-
-      <div id="run-results" class="run-results" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
-        <div class="run-results-panel">
-          <div class="report-content">
-          <p class="report-kicker">Blackout / Flight report</p>
-          <div class="report-mission">
-            <p id="result-course" class="menu-kicker">MISSION</p>
-            <p id="result-conditions" class="result-conditions" hidden></p>
-            <p id="result-seed" class="result-conditions" aria-label="World seed" hidden></p>
-          </div>
-          <h2 id="result-title">COMPLETE RUN</h2>
-          <p id="result-summary" class="result-summary" role="status" aria-live="polite">ROUTE COMPLETE · ENTER RETRY · R NEW WORLD</p>
-          <div class="result-grid">
-            <div class="result-score-card">
-              <span class="label">SCORE</span>
-              <span id="result-score">0</span>
-            </div>
-            <div>
-              <span class="label">TIME</span>
-              <span id="result-time">0:00.00</span>
-            </div>
-            <div id="result-landing-card" hidden>
-              <span class="label">LANDING</span>
-              <span id="result-landing">0%</span>
-              <span id="result-landing-detail" class="result-fuel-detail">HARD</span>
-            </div>
-            <div>
-              <span class="label">GATES</span>
-              <span id="result-gates">0</span>
-            </div>
-            <div>
-              <span class="label">STREAK</span>
-              <span id="result-streak">NONE</span>
-              <span id="result-streak-detail" class="result-streak-detail">NO COURSE STREAK</span>
-            </div>
-            <div>
-              <span class="label">FUEL</span>
-              <span id="result-fuel">100%</span>
-              <span id="result-fuel-detail" class="result-fuel-detail">NO BURN</span>
-            </div>
-          </div>
-          <p id="result-coaching" class="result-coaching" hidden></p>
-          <p id="result-touchdown" class="result-touchdown" aria-label="First-contact telemetry" hidden></p>
-          <details class="report-records">
-            <summary>Flight records & score breakdown</summary>
-            <p id="result-score-detail" class="result-score-detail" aria-label="Score breakdown"></p>
-            <p id="result-badges" class="result-badges result-ledger" aria-label="Mastery badges"></p>
-            <p id="result-splits" class="result-splits result-ledger" aria-label="Gate split history"></p>
-            <p id="result-best" class="result-best result-ledger">BEST · 0</p>
-          </details>
-          <details class="report-share">
-            <summary>Share or revisit this flight</summary>
-            <div class="report-share-actions">
-              <button type="button" id="btn-share-replay" class="btn-ghost">Copy replay link</button>
-              <button type="button" id="btn-copy-summary" class="btn-ghost">Copy mission summary</button>
-              <button type="button" id="btn-copy-seed" class="btn-ghost">Copy world seed</button>
-              <button type="button" id="btn-load-seed" class="btn-ghost">Load seed on title</button>
-            </div>
-          </details>
-          </div>
-          <footer class="report-actions">
-            <p class="result-summary">Controller: A / Cross retries, B / Circle chooses a mission.</p>
-            <button type="button" id="btn-retry" class="btn-play">Retry same course</button>
-            <button type="button" id="btn-new-world" class="btn-ghost">Choose mission</button>
-          </footer>
-        </div>
-      </div>
+    <div id="report" hidden><b id="tag"></b><h2 id="title"></h2></div>
+    <p id="detail"></p>
+    <button id="play" class="primary"><span>Launch flight</span><kbd>Enter ↵</kbd></button>
+    <div class="actions">
+      <button id="restart" hidden>Restart <kbd>R</kbd></button>
+      <button id="customize">Customize</button>
+      <button id="help">How to play <kbd>H</kbd></button>
+      <button id="home" hidden>Main menu</button>
     </div>
-    <script type="module" src="/src/boot.ts"></script>
-  </body>
+    <div id="graphics-notice" hidden>
+      <p id="graphics-message" role="status"></p>
+      <button type="button" id="graphics-retry">Reload Blackout</button>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="manual">
+  <div class="rule"><b>Blackout &nbsp; / &nbsp; Flight manual</b></div>
+  <h2 id="manual" tabindex="-1" autofocus>How to play</h2>
+  <p id="goal"></p>
+  <div class="columns">
+    <div>
+      <b>Flight</b>
+      <div><kbd>A</kbd><kbd>D</kbd>Turn left / right</div>
+      <div><kbd>W</kbd><kbd>S</kbd>Climb / dive</div>
+      <div><kbd>Q</kbd><kbd>E</kbd>Roll left / right</div>
+      <div><kbd>Left Shift</kbd>Hold to boost</div>
+      <div><kbd>Space</kbd>Hold to brake</div>
+    </div>
+    <div>
+      <b>View &amp; session</b>
+      <div><kbd>C</kbd>Chase / orbit / cockpit</div>
+      <div><kbd>Middle drag</kbd>Look around</div>
+      <div><kbd>Wheel</kbd>Zoom outside</div>
+      <div><kbd>Esc</kbd>Pause / resume</div>
+      <div><kbd>R</kbd>Restart in a new world</div>
+      <div><kbd>M</kbd>Toggle engine &amp; wind</div>
+    </div>
+  </div>
+  <p>Speed is in metres per second (m/s). AGL is the height in metres above the land or water directly below the jet.</p>
+  <button type="button" id="flight-sound" aria-pressed="false">Engine &amp; wind · Off</button>
+  <div id="view-quality-line" hidden>
+    <button type="button" id="view-scale" aria-pressed="false" aria-describedby="view-scale-hint">Screen detail · Standard</button>
+    <small id="view-scale-hint">Fewer pixels, same view distance.</small>
+  </div>
+  <button class="primary" id="back">Back <kbd>Esc</kbd></button>
+</dialog>
+<dialog id="hangar" aria-labelledby="hangarTitle">
+  <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Blackout / Hangar</div>
+  <h2 id="hangarTitle">Customize</h2>
+  <div class="rule"><b id="pt">Pattern</b></div>
+  <div id="patterns" role="group" aria-labelledby="pt"></div>
+  <div class="rule"><b id="ct">Color scheme</b></div>
+  <div id="schemes" role="group" aria-labelledby="ct"></div>
+  <div class="actions"><button id="cancel">Cancel <kbd>Esc</kbd></button><button class="primary" id="equip">Equip</button></div>
+  <div id="turntable" role="group" aria-label="Aircraft preview">
+    <p id="hangar-graphics" role="status" hidden></p>
+    <div class="orbitTools"><span>Drag or use arrow keys</span><button id="resetPose">Reset view</button></div>
+  </div>
+</dialog>
+<script type="module" src="/rebuild/main.ts"></script>
+</body>
 </html>

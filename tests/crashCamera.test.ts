@@ -1,19 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
-import { Aircraft } from '../src/aircraft/Aircraft'
+import { createRacer } from '../rebuild/racer'
 import { CameraSystem } from '../src/camera/CameraSystem'
-import { setContactHeightSampler } from '../src/world/ground'
+import { setGroundHeightSampler } from '../src/world/ground'
 
-afterEach(() => { vi.unstubAllGlobals(); setContactHeightSampler(null) })
+afterEach(() => { vi.unstubAllGlobals(); setGroundHeightSampler(null) })
 
 function setup() {
   const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
   vi.stubGlobal('window', target)
-  setContactHeightSampler(() => 0)
+  setGroundHeightSampler(() => 0)
   const camera = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
-  const aircraft = new Aircraft()
+  const aircraft = createRacer()
   aircraft.position.set(0, 2, 0)
-  aircraft.snapDisplay()
   camera.setMode('chase', aircraft)
   return { camera, aircraft }
 }
@@ -22,7 +21,7 @@ describe('impact camera', () => {
   it('pulls back and rises while holding the impact in frame without changing the jet', () => {
     const { camera, aircraft } = setup()
     try {
-      aircraft.crash()
+      aircraft.status = 'crashed'
       camera.beginCrashShot(aircraft)
       const start = camera.camera.position.clone(), impact = aircraft.position.clone()
       for (let i = 0; i < 192; i++) {
@@ -36,7 +35,7 @@ describe('impact camera', () => {
       expect(direction.dot(target)).toBeCloseTo(1, 3)
       expect(aircraft.position).toEqual(impact)
       expect(aircraft.mesh.visible).toBe(false)
-    } finally { camera.dispose(); aircraft.dispose() }
+    } finally { camera.dispose() }
   })
 
   it.each(['reduced', 'effects-off', 'paused'] as const)('keeps %s camera motion stationary', mode => {
@@ -44,21 +43,21 @@ describe('impact camera', () => {
     try {
       if (mode === 'reduced') camera.setReducedMotion(true)
       if (mode === 'effects-off') camera.setCameraEffectsEnabled(false)
-      aircraft.crash()
+      aircraft.status = 'crashed'
       camera.beginCrashShot(aircraft)
       const position = camera.camera.position.clone(), orientation = camera.camera.quaternion.clone()
       camera.setCrashProgress(0.8)
       camera.update(aircraft, mode === 'paused' ? 0 : 1)
       expect(camera.camera.position).toEqual(position)
       expect(camera.camera.quaternion.toArray()).toEqual(orientation.toArray())
-    } finally { camera.dispose(); aircraft.dispose() }
+    } finally { camera.dispose() }
   })
 
   it('exits cockpit on impact and restores it on retry without reviving the dead model', () => {
     const { camera, aircraft } = setup()
     try {
       camera.setMode('cockpit', aircraft)
-      aircraft.crash()
+      aircraft.status = 'crashed'
       camera.beginCrashShot(aircraft)
       expect(camera.mode).toBe('chase')
       camera.update(aircraft, 0.1)
@@ -70,18 +69,18 @@ describe('impact camera', () => {
       expect(aircraft.mesh.visible).toBe(false)
       camera.setMode('chase', aircraft)
       expect(aircraft.mesh.visible).toBe(true)
-    } finally { camera.dispose(); aircraft.dispose() }
+    } finally { camera.dispose() }
   })
 
   it('keeps the cinematic lens above terrain', () => {
     const { camera, aircraft } = setup()
     try {
-      aircraft.crash()
+      aircraft.status = 'crashed'
       camera.beginCrashShot(aircraft)
-      setContactHeightSampler(() => 8)
+      setGroundHeightSampler(() => 8)
       camera.setCrashProgress(0.8)
       camera.update(aircraft, 0.1)
       expect(camera.camera.position.y).toBeGreaterThanOrEqual(9.15)
-    } finally { camera.dispose(); aircraft.dispose() }
+    } finally { camera.dispose() }
   })
 })

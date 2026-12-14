@@ -1,0 +1,45 @@
+import type { ShaderMaterial } from 'three'
+
+export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream'] as const
+// Body, dark trim, panels, racing graphic and pinstripe, in display space.
+type Scheme = readonly [string,string,string,string,string]
+export const schemes={
+  'Ignition':['#d4e1f0','#090f1b','#3e4f64','#ff480e','#ffaf20'],
+  'Admiral':['#203960','#081327','#506e90','#dbe9ff','#ffc352'],
+  'Glacier':['#ecfbff','#071c37','#48759b','#00cbea','#1963ff'],
+  'Ember':['#b71c31','#200d22','#632337','#ffad36','#ffefd2'],
+  'Orchid':['#513396','#190f38','#8569bf','#ff64bc','#76fff6'],
+  'Circuit':['#1a2831','#060d16','#51626c','#b5f530','#fffac7'],
+  'Lagoon':['#037776','#061e33','#064458','#67ffce','#ffda75'],
+  'Solar':['#ffc13b','#191527','#87512c','#f33823','#fff4dc'],
+  'Royale':['#261439','#090922','#633c83','#ffbd53','#ff940f'],
+  'Sorbet':['#fff0ce','#291633','#a54454','#ff5250','#14c4b6'],
+  'Midnight':['#161d4c','#04081b','#43409c','#47edff','#fa68c0'],
+  'Evergreen':['#17483e','#081b22','#427769','#fff3ca','#f28b43'],
+  'Foundry':['#798b8e','#141d26','#3c555d','#cb5737','#f6d094']
+} as const satisfies Record<string,Scheme>
+export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
+export const original:Finish={pattern:'Original',scheme:'Ignition'}
+export const storageKey='blackout.paint.v1'
+export function readPaint():Finish{
+  try{
+    const choice=JSON.parse(localStorage.getItem(storageKey) || 'null')
+    if(patterns.includes(choice?.pattern) && typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))
+      return {pattern:choice.pattern,scheme:choice.scheme}
+  }catch{ /* Storage may be unavailable. */ }
+  return {...original}
+}
+export function applyPaint(material:ShaderMaterial,choice:Finish){
+  const uniforms=material.uniforms
+  uniforms.pattern!.value=patterns.indexOf(choice.pattern)
+  const keys=['pearl','carbon','slate','flare','amber']
+  schemes[choice.scheme].forEach((hex,i)=>{
+    const pigment=uniforms[keys[i]!]! as {value:import("three").Vector3,stock?:import("three").Vector3}
+    if(!pigment.stock)pigment.stock=pigment.value.clone()
+    if(choice.scheme==='Ignition')pigment.value.copy(pigment.stock)
+    else {
+      const rgb=parseInt(hex.slice(1),16)
+      pigment.value.set(rgb>>16,(rgb>>8)&255,rgb&255).divideScalar(255)
+    }
+  })
+}

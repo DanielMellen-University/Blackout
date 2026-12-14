@@ -1,5 +1,0 @@
-{
-  "mode": "smoke",
-  "browserConcurrency": 2,
-  "timingEligible": false
-}

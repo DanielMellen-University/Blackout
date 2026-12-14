@@ -3,24 +3,26 @@
   "private": true,
   "version": "0.13.0",
   "type": "module",
-  "description": "Browser-based arcade F-35 flight simulator",
+  "description": "Blackout · Copper Narrows arcade flight",
   "engines": {
     "node": "22.x"
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run version:check && tsc && vite build",
+    "terrain:shots": "node scripts/cap.mjs",
+    "cylinder:shots": "node scripts/cylinder-shots.mjs",
+    "cylinder:profile": "node scripts/cylinder-profile.mjs",
+    "cylinder:smoke": "node scripts/cylinder-smoke.mjs",
     "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "node --test scripts/lib/airborne-finish.test.mjs scripts/review-frame-metrics.test.mjs scripts/check-version.test.mjs scripts/summarize-endurance-memory.test.mjs scripts/lib/endurance-marks.test.mjs scripts/daily-challenge.test.mjs && vitest run",
-    "perf:terrain": "node scripts/profile-terrain.mjs",
-    "perf:operation": "node scripts/profile-operation.mjs",
-    "verify:operation": "node scripts/verify-operation.mjs",
-    "debrief:operation": "node scripts/debrief-operation.mjs"
+    "build": "npm run version:check && npm run typecheck && vite build",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
     "@types/three": "^0.185.4",
+    "playwright-core": "1.66.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.0",
     "vitest": "^5.0.0"
