@@ -55,13 +55,14 @@ const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
 scene.add(sun)
 if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
-let resized=true,frameQueued=false,frameReady=false
+let resized=true,frameQueued=false,frameReady=false,graphicsLost=false
 function queueFrame(){
-  if(!frameReady||frameQueued)return
+  if(!frameReady||frameQueued||graphicsLost)return
   frameQueued=true
   requestAnimationFrame(now=>{frameQueued=false;frame(now)})
 }
 function resize(){
+  if(graphicsLost)return
   resized=true
   renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality ? .82 : 1.5))
   renderer.setSize(innerWidth,innerHeight,false)
@@ -202,6 +203,7 @@ function showPanel(title:string,detail:string){
   deck.scrollTop=0
 }
 function fly(resume=false){
+  if(graphicsLost)return
   burst.clear()
   keys.clear()
   phase='flying'
@@ -222,12 +224,13 @@ function fly(resume=false){
   last=performance.now()
   queueFrame()
 }
+function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'}
 function pause(){
   if(phase!=='flying')return
   stream?.pause()
   phase='pause'
   sound.leave()
-  showPanel('Paused',fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL')
+  showPanel('Paused',pauseReadout())
 }
 function home(){
   burst.clear()
@@ -249,6 +252,24 @@ function help(){
 el('help').onclick=help
 el('back').onclick=()=>manual.close()
 window.addEventListener('blur',pause)
+// A lost graphics context must not advance a plane the player cannot see.
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  graphicsLost=true
+  keys.clear()
+  pause()
+  if(phase==='pause')el('detail').textContent='Waiting for graphics to return. Flight is paused.'
+  playButton.setAttribute('disabled','')
+  el('restart').setAttribute('disabled','')
+})
+canvas.addEventListener('webglcontextrestored',()=>{
+  graphicsLost=false
+  playButton.removeAttribute('disabled')
+  el('restart').removeAttribute('disabled')
+  if(phase==='pause')el('detail').textContent=pauseReadout()
+  last=performance.now()
+  resize()
+})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)pause()
   else queueFrame()
@@ -335,6 +356,7 @@ function updateTerrain(x:number,z:number,dt=0){
   biomeMap?.(world.seed,x,z)
 }
 function frame(now:number){
+  if(graphicsLost)return
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
