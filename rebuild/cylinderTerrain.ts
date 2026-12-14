@@ -5,6 +5,7 @@ import { createTerrainQuery, type TerrainQuery } from './terrainQuery'
 
 const {abs,cos,floor,max,min,sin}=Math
 export const cylinderSea=0
+export const cylinderLaunchClearance=810
 // Open-world shores need a shared slope through sea level. The seabed
 // fell away immediately while the land ramp began near-flat; sampling
 // that imbalance bent the visible coast as it moved between cells.
@@ -88,7 +89,12 @@ export function createCylinderTerrain(seed:number){
       +.111*n(U,V,83,8500,8)
     const s=deltaArc(u,cylinderStartArc)
     const distance=max(abs(s),abs(z))
-    const nearLaunch=distance<35500
+    const along=s*headingX+z*headingZ,acrossRoute=s*headingZ-z*headingX
+    // Carry the ordinary river valley farther at the higher cruise
+    // speed, blending it out along its length instead of walling it off.
+    const extension=(1-ramp(3700,10400,abs(acrossRoute)))*ramp(2500,6300,along)*
+      (1-ramp(42000,55500,along))
+    const nearLaunch=distance<35500||extension>0
     // Offshore cells beyond the launch province use this depth alone.
     // The original seeded basin shaping still happens on the result.
     if(!nearLaunch&&coast<0)return outerShore(coast,211*coast/(.18-coast),distance)
@@ -98,8 +104,7 @@ export function createCylinderTerrain(seed:number){
     // Open coastal valley at launch; let it fade back into the larger
     // world over several ridges. It wraps through the same seam.
     if(nearLaunch){
-      const ahead=s*headingX+z*headingZ
-      const across=s*headingZ-z*headingX
+      const ahead=along,across=acrossRoute
       const t=phase*.91
       const channel=side*(1370+breadth*(1920*(sin(ahead/9980+t)-sin(t))+490*sin(ahead/2720)))
       const bay=gulf*(ramp(1100,8800,ahead)-ramp(13400,24900,ahead))*
@@ -136,7 +141,12 @@ export function createCylinderTerrain(seed:number){
       const back=1-ramp(14300,34100,shoulder)
       // Allow the inlet to wander inside its broad coastal plain.
       // Shoulders rise out of both banks, not across the low valley floor.
-      const bank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
+      const wanderingBank=ramp(520,2100,abs(across+.23*(channel-side*1370)))
+      // Keep a broad low floodplain as the river wanders from side to
+      // side. Mountain shoulders close in only beyond its banks.
+      const lowPlain=ramp(5800,12600,ahead)*(1-ramp(42800,55600,ahead))*
+        (1-ramp(2500,7100,abs(across+.45*channel)))
+      const bank=wanderingBank*(1-lowPlain)
       profile=apron+bank*(asym*max(0,back)*ridgeline*(bankHeight+spur)
         +ramp(1050,5100,shoulder)*max(0,plains)*1.2)
       // The new ranges rise out of wide foothills. Two staggered
@@ -164,7 +174,7 @@ export function createCylinderTerrain(seed:number){
           ramp(1300,3800,acrossMesa)*(1-ramp(13300,18800,acrossMesa))
         uplift*=1-.99*ramp(.16,.70,dividedMesa)*throat
       }
-      profile+=uplift
+      profile+=uplift*(.57+.43*ramp(3600,16400,abs(ahead)))
       if(alpine>0){
         // The coldest provinces get broad hanging benches, scoured into
         // one side valley. Keep this off the low launch floor and its inlet.
@@ -176,7 +186,8 @@ export function createCylinderTerrain(seed:number){
         const bedrock=.87+.13*ramp(-.36,.51,fold)
         profile+=alpine*bank*outer*bedrock*snowShelf*(1-.80*cut)
       }
-      mix=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
+      const province=(1-ramp(16600,35500,abs(s)))*(1-ramp(16500,35500,abs(z)))
+      mix=1-(1-province)*(1-extension)
     }
     if(mix===1)return profile
     const terrace=n(U,V,15,46000,11)+.31*bend
@@ -301,7 +312,7 @@ export function createCylinderTerrain(seed:number){
     return min(1,max(0,dry+(valleyTone+.30*n(arc,z,67,11400,43)-dry)*influence))
   }
   const launchArc=wrapArc(cylinderStartArc)
-  const launchY=235+max(cylinderSea,height(launchArc,0))
+  const launchY=cylinderLaunchClearance+max(cylinderSea,height(launchArc,0))
   return {raw,vertex,waterVertex,renderSample,height,water,basinAt:basins.choose,terrain,aridity,launchArc,launchY}
 }
 

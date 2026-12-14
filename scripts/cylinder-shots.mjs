@@ -16,7 +16,7 @@ const orbit=args.length===1&&args[0]==='--orbit'
 const impacts=args.length===1&&args[0]==='--impacts'
 assert(ceiling||descent||orbit||impacts||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
   'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --descent, --orbit or --impacts, with optional --low')
-const seeds=ceiling?[73]:(orbit||descent)?[73,43819]:impacts?[73,73]:args.length?args.map(Number):[987654,3721,43819]
+const seeds=ceiling?[73]:(orbit||descent)?[73,43819]:impacts?[616,73]:args.length?args.map(Number):[987654,3721,43819]
 const output=join(lowQuality?'artifacts/terrain/cylinder-low':'artifacts/terrain/cylinder',ceiling?'ceiling':descent?'descent':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
@@ -39,7 +39,7 @@ try{
   server=await preview({preview:{host:'127.0.0.1',port:5305,strictPort:true},logLevel:'error'})
   const {createCylinderTerrain}=await reference.ssrLoadModule('/rebuild/cylinderTerrain.ts')
   const {cylinderPilot}=await reference.ssrLoadModule('/rebuild/cylinderWorld.ts')
-  const {cylinderFlight,cylinderCeiling,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
+  const {cylinderFlight,cylinderCeiling,cylinderPace,cylinderRadius}=await reference.ssrLoadModule('/rebuild/cylinderCoordinates.ts')
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   const terrainBand=descent?(await reference.ssrLoadModule('/rebuild/cylinderClipmap.ts')).cylinderRenderBand:null
   await mkdir(output,{recursive:true})
@@ -51,7 +51,7 @@ try{
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     await page.addInitScript(({seed,impacts})=>{
-      const fixed=impacts?[616,43819]:[0x4fae91b3,seed]
+      const fixed=impacts?[12345,43819]:[0x4fae91b3,seed]
       const random=crypto.getRandomValues.bind(crypto)
       Object.defineProperty(crypto,'getRandomValues',{value:out=>{
         if(out instanceof Uint32Array&&out.length===1&&fixed.length){
@@ -119,9 +119,10 @@ try{
     if(impacts){
       const kind=scenario===0?'Terrain':'Water'
       const turn=scenario===0?'a':'d',code=scenario===0?'KeyA':'KeyD'
-      const dive=scenario===0?22:27
+      const turnFrames=scenario===0?8:4
+      const dive=scenario===0?22:12
       for(let i=0;i<90&&!p.impact;i++){
-        if(i===0||i===8)await swap(turn,code,i===0)
+        if(i===0||i===turnFrames)await swap(turn,code,i===0)
         if(i===dive)await swap('s','KeyS',true)
         advance(p,controls,1/16,field.terrain,cylinderFlight)
         state=await tick(62.5)
@@ -152,7 +153,7 @@ try{
         state=await tick(0)
         assert(state.hud&&state.time===0)
       }
-      await restart(616,kind+' / Fly again')
+      await restart(12345,kind+' / Fly again')
       await page.keyboard.press('r')
       state=await tick(0)
       await restart(43819,kind+' / R restart')
@@ -164,12 +165,12 @@ try{
         verify()
       }
       const steps=async n=>{for(let i=0;i<n;i++)await step()}
-      await steps(17)
+      await steps(8)
       await capture('Low chase before climb')
-      await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
-      for(let i=0;i<167&&state.agl<3260;i++)await step()
-      assert(state.agl>=3260&&state.agl<3370,'Climb to the fixed wall review band')
-      await swap('s','KeyS',true);await steps(10);await swap('s','KeyS',false)
+      await swap('w','KeyW',true);await steps(8);await swap('w','KeyW',false)
+      for(let i=0;i<167&&state.agl<2920;i++)await step()
+      assert(state.agl>=2920&&state.agl<3120,'Climb to the fixed wall review band')
+      await swap('s','KeyS',true);await steps(8);await swap('s','KeyS',false)
       await steps(5)
       assert(state.agl>3300&&state.agl<3850&&Math.abs(p.pitch)<.05)
       await capture('Level chase before Orbit')
@@ -194,7 +195,7 @@ try{
         assert(state.agl>2500&&Math.abs(p.pitch)<.05)
         await capture('Look up · Orbit '+(turn+1)+'/8')
       }
-      assert(p.time>12&&p.time<20)
+      assert(p.time>8&&p.time<14)
       for(const view of ['Cockpit','Return to chase']){
         await page.keyboard.press('c')
         state=await tick(0)
@@ -202,67 +203,71 @@ try{
         await capture(view+' after overhead Orbit')
       }
     }else if(ceiling||descent){
-      let peak=p.y
-      const highLegEnd=635
-      for(let i=0;i<highLegEnd;i++){
-        if(i===3)await swap('Shift','ShiftLeft',true)
-        if(i===4||i===26)await swap('w','KeyW',i===4)
-        if(i===560||i===594)await swap('s','KeyS',i===560)
-        advance(p,controls,.08,field.terrain,cylinderFlight)
-        state=await tick(80)
+      const step=async(ms=80)=>{
+        advance(p,controls,ms/1000,field.terrain,cylinderFlight)
+        state=await tick(ms)
         verify()
-        peak=Math.max(p.y,peak)
-        if(ceiling&&i===150)await capture('Climb through the highlands')
-        if(ceiling&&i===250)await capture('Climb above 36 km')
-        if(ceiling&&i===520){
-          await capture('Near ceiling / chase')
-          for(const view of ['orbit','cockpit','chase']){
-            await page.keyboard.press('c')
-            state=await tick(0)
-            verify()
-            if(view!=='chase')await capture('Near ceiling / '+view)
-          }
+      }
+      const steps=async(n,ms=80)=>{for(let i=0;i<n;i++)await step(ms)}
+      await swap('Shift','ShiftLeft',true)
+      await swap('w','KeyW',true);await steps(17);await swap('w','KeyW',false)
+      let middle=false
+      for(let i=0;i<400&&p.y<cylinderCeiling-650;i++){
+        await step()
+        if(ceiling&&!middle&&p.y>18000){middle=true;await capture('Climb through the highlands')}
+      }
+      await swap('s','KeyS',true);await steps(17);await swap('s','KeyS',false)
+      await steps(13)
+      assert(p.y>cylinderCeiling-1000&&p.y<cylinderCeiling&&Math.abs(p.pitch)<.04)
+      if(ceiling){
+        await capture('Near ceiling / Chase')
+        for(const view of ['Orbit','Cockpit','Chase']){
+          await page.keyboard.press('c')
+          state=await tick(0)
+          verify()
+          if(view!=='Chase')await capture('Near ceiling / '+view)
         }
       }
-      assert(peak>cylinderCeiling-1000&&peak<=cylinderCeiling&&p.y>=27000&&p.y<31000)
-      if(ceiling)await capture('Recovered to '+Math.round(p.y/1000)+' km above shell')
-      else{
-        await capture('Descending from the ceiling')
+      for(let i=0;i<110&&state.agl<25500;i++)await step()
+      assert(state.agl>=25500)
+      await swap('s','KeyS',true);await steps(10);await swap('s','KeyS',false)
+      if(ceiling){
+        for(let i=0;i<220&&p.y>29000;i++)await step()
+        await swap('Shift','ShiftLeft',false)
+        await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
+        await steps(18)
+        assert(p.y>=25500&&p.y<30000&&Math.abs(p.pitch)<.05)
+        await capture('Recovered to '+Math.round(p.y/1000)+' km above shell')
+      }else{
         const gates=[
           [24050,3,'Above the 23.7 km switch'],[23300,2,'Below the 23.7 km switch'],
           [12650,2,'Above the 12.3 km switch'],[11900,1,'Below the 12.3 km switch'],
           [5650,1,'Above the 5.3 km switch'],[5050,0,'Below the 5.3 km switch']
         ]
         const clearances=[]
-        let band=terrainBand(state.agl,0),gate=0,flare=-1,level=-1,low=Infinity
-        for(let i=highLegEnd;i<1080;i++){
-          advance(p,controls,.08,field.terrain,cylinderFlight)
-          state=await tick(80)
-          verify()
+        let band=terrainBand(state.agl,0),gate=0,low=Infinity
+        for(let i=0;i<520&&gate<gates.length;i++){
+          await step(40)
           const height=field.terrain.agl(p.x,p.y,p.z)
           band=terrainBand(height,band)
           low=Math.min(low,height)
-          if(gate<gates.length&&height<gates[gate][0]){
+          if(height<gates[gate][0]){
             const [,expected,label]=gates[gate]
             assert.equal(band,expected,label)
-            assert.equal(state.speed,3000,label)
+            assert.equal(state.speed,cylinderPace.nitroMax,label)
             await capture(label)
             clearances.push({label,band,agl:height,time:p.time,speed:p.speed})
             gate++
           }
-          if(flare<0&&height<4800){
-            flare=i
-            await swap('Shift','ShiftLeft',false)
-            await swap('w','KeyW',true)
-          }
-          if(flare>=0&&level<0&&p.pitch>-.12){
-            level=i
-            await swap('w','KeyW',false)
-          }
-          if(level>=0&&i-level===52)break
         }
-        assert(gate===gates.length&&level>=0&&low>2600&&low<3700&&Math.abs(p.pitch)<.006)
-        assert(state.speed<1100)
+        assert(gate===gates.length)
+        await swap('Shift','ShiftLeft',false)
+        await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
+        for(let i=0;i<22;i++){await step();low=Math.min(low,state.agl)}
+        // Recover clear of the next ridge as well as leaving space at
+        // the lowest point of this faster pass through a steeper world.
+        assert(low>1200&&low<5200&&state.agl>3200&&Math.abs(p.pitch)<.05)
+        assert(state.speed<cylinderPace.cruise+45)
         await page.keyboard.press('c')
         state=await tick(0)
         verify()

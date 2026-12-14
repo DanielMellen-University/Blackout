@@ -25,10 +25,10 @@ function coarseBank(f:CylinderTerrain,u:number,z:number,stride:number){
 
 it('keeps the fine close-inlet mesh on the seeded shore instead of making lattice teeth',()=>{
   const sections=[
-    {seed:73,z:2389.25,lo:2380,hi:2520},
-    {seed:73,z:2454.25,lo:2660,hi:2800},
-    {seed:43819,z:1989.64,lo:4160,hi:4300},
-    {seed:43819,z:2570.57,lo:5540,hi:5685}
+    {seed:73,z:1550,lo:-1919,hi:-1687},
+    {seed:73,z:2500,lo:-225,hi:7},
+    {seed:43819,z:1550,lo:1320,hi:1552},
+    {seed:43819,z:2975,lo:2522,hi:2754}
   ]
   for(const {seed,z,lo,hi} of sections){
     const f=createCylinderTerrain(seed)
@@ -40,9 +40,9 @@ it('keeps the fine close-inlet mesh on the seeded shore instead of making lattic
 
 it('keeps the 37 m inlet detail band on the same shoreline as the close mesh',()=>{
   const sections=[
-    {seed:73,z:2440.4978999874015,lo:2290,hi:2860},
-    {seed:43819,z:1989.64,lo:3990,hi:4500},
-    {seed:43819,z:2570.57,lo:5330,hi:5880},
+    {seed:73,z:2500,lo:-225,hi:7},
+    {seed:43819,z:1550,lo:1320,hi:1552},
+    {seed:43819,z:2975,lo:2522,hi:2754}
   ]
   for(const {seed,z,lo,hi} of sections){
     const f=createCylinderTerrain(seed)

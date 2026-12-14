@@ -6,7 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
 
-import { cylinderNearRange, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
+import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
@@ -15,6 +15,8 @@ const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
 const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
+const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
+const maxBoost=isCylinder?cylinderPace.nitroMax:nitroMax
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
@@ -281,10 +283,15 @@ function hudText(node:HTMLElement){
 }
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
+if(isCylinder){
+  const ticks=dial.querySelectorAll('.ticks span')
+  ticks[1]!.textContent=String(maxBoost/2)
+  ticks[2]!.textContent=String(maxBoost)
+}
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 const speedReading=()=>Math.round(p.speed)
 const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(0,clearance))
-el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
+el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
 if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
@@ -502,7 +509,7 @@ function pose(){
   else jet.position.set(p.x,p.y,p.z)
   jet.orientation.copy(p.hullPose)
   jet.velocity.copy(p.direction).multiplyScalar(p.speed)
-  if(phase!=='ready')jet.animate(p.time,p.burning,cruise)
+  if(phase!=='ready')jet.animate(p.time,p.burning,cruiseSpeed)
 }
 const rotation=new T.Euler()
 const fmt=(t:number)=>t.toFixed(2)+' s'
@@ -582,7 +589,11 @@ function frame(now:number){
   updateTerrain(p.x,p.z,dt)
   if(phase==='flying'){
     views.update(jet,dt)
-    sound.update(p.speed,p.burning,views.mode==='cockpit')
+    // The existing sound was tuned to the old speed range. Preserve
+    // its cruise note and reserve the higher wind for actual boost.
+    const soundSpeed=!cylinder?p.speed:p.speed<=cruiseSpeed?p.speed*cruise/cruiseSpeed:
+      cruise+(p.speed-cruiseSpeed)*(nitroMax-cruise)/(maxBoost-cruiseSpeed)
+    sound.update(soundSpeed,p.burning,views.mode==='cockpit')
   }
   if(phase==='burst' && burst.update(dt)){
     phase='impact'
@@ -602,9 +613,9 @@ function frame(now:number){
   cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z)
   clock.value=p.time
   showSpeed(speedReading())
-  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise')
+  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruiseSpeed+1?'Coast':'Cruise')
   showStatus(p.burning?'Nitro':'Nitro ready')
-  const thrust=Math.min(1,p.speed/cruise)
+  const thrust=Math.min(1,p.speed/(cylinder?maxBoost:cruise))
   if(thrust!==shownThrust){
     shownThrust=thrust
     dial.style.setProperty('--thrust',String(thrust))

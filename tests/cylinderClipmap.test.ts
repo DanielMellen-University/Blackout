@@ -53,7 +53,7 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   const a=createCylinderTerrain(73),b=createCylinderTerrain(3721)
   grid.move(a,circumference-.03,16019,true)
   const verts=grid.stats().vertices
-  expect(verts).toBeLessThan(36000)
+  expect(verts).toBeLessThan(37000)
   expect(grid.stats().sampled).toBe(verts)
   const bed=grid.rings[0]!.geometry.getAttribute('bed')
   const original=bed.array.slice()
@@ -69,9 +69,9 @@ it('reuses the same fixed geometry buffers and clears every seed sample on a rea
   grid.move(a,circumference-.03,16019,true)
   expect(bed.array).toEqual(original)
   // Keep only one raw sliding window alongside the render attributes.
-  expect(grid.stats().bytes).toBeLessThan(1830000)
-  expect(grid.stats().indices).toBe(691200+31872*2*3+4*(48*48*6)*2*2)
-  expect(grid.rings.filter(r=>r.waterGeometry).map(r=>r.spacing/cylinderStep)).toEqual([32,64,128,256])
+  expect(grid.stats().bytes).toBeLessThan(1950000)
+  expect(grid.stats().indices).toBe(608256+100992*2*3+3*(48*48*6)*2*2)
+  expect(grid.rings.filter(r=>r.waterGeometry).map(r=>r.spacing/cylinderStep)).toEqual([32,64,128])
   expect(grid.rings[0]!.spacing).toBe(cylinderStep)
   grid.dispose()
 })
@@ -181,7 +181,7 @@ it('reuses the same far-land and far-water buffers when the seeded wall advances
   if(!sea)throw Error('missing far water pass')
   const landIndex=rock.getIndex(),waterIndex=sea.getIndex(),beds=rock.getAttribute('bed')
   expect(sea.getAttribute('bed')).toBe(beds)
-  expect(map.stats().farTriangles).toBeLessThan(67200*2/3)
+  expect(map.stats().farTriangles).toBeLessThan(100992*2/3)
   map.move(createCylinderTerrain(616),250,43000,true)
   expect(rock.getIndex()).toBe(landIndex)
   expect(sea.getIndex()).toBe(waterIndex)
@@ -189,7 +189,7 @@ it('reuses the same far-land and far-water buffers when the seeded wall advances
   expect(map.stats().farTriangles).toBeGreaterThan(0)
   map.dispose()
 })
-it('keeps the wall water outside the near-ripple and foam range at every flight height',()=>{
+it('keeps the wall water outside the strong near-ripple range at every flight height',()=>{
   const map=createCylinderClipmap()
   // Even the highest possible raised lake is below this level. Test
   // the entire visible wall surface at this worst-case inward radius.
@@ -215,9 +215,9 @@ it('keeps the wall water outside the near-ripple and foam range at every flight 
       }
     }
   }
-  // The 5 km altitude steps and sub-kilometre camera boom still leave
-  // a wide margin over the 22 km end of the close-water effects.
-  expect(Math.sqrt(closest)).toBeGreaterThan(27000)
+  // Even the closest possible lake is near the end of its ripple
+  // fade. Its coarse parent never needs the dense close-air effects.
+  expect(Math.sqrt(closest)).toBeGreaterThan(19500)
   map.dispose()
 })
 it('keeps the two copies of the far overhead seam identically shaded across seeds and rebases',()=>{

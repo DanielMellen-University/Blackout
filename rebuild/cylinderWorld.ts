@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { createCylinderClipmap, cylinderBands, cylinderDetailFloor, cylinderPrepBand, cylinderRenderBand } from './cylinderClipmap'
-import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, projectCylinder } from './cylinderCoordinates'
+import { cylinderCameraFloor, cylinderFarRange, cylinderFlight, cylinderLaunchYaw, cylinderPace, projectCylinder } from './cylinderCoordinates'
 import { createCylinderPaint } from './cylinderPaint'
 import { createCylinderStream } from './cylinderStream'
 import { createCylinderTerrain, type CylinderTerrain } from './cylinderTerrain'
@@ -11,7 +11,7 @@ const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
 const up=new T.Vector3(0,1,0)
 
 export function cylinderPilot(field:CylinderTerrain){
-  const pilot=start()
+  const pilot=start(cylinderPace.cruise)
   pilot.x=field.launchArc;pilot.y=field.launchY
   pilot.yaw=cylinderLaunchYaw
   pilot.attitude.setFromAxisAngle(up,pilot.yaw)

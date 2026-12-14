@@ -12,7 +12,7 @@ it('paints an entire periodic shell from actual seeded samples without depending
   const width=atlas.size.x,height=atlas.size.y
   const seed=createCylinderTerrain(73),newSeed=createCylinderTerrain(43819)
   expect(pixels.byteLength).toBe(width*height*4)
-  expect(atlas.bytes).toBeLessThan(50*1024)
+  expect(atlas.bytes).toBeLessThan(72*1024)
   const check=()=>{
     let wet=0,dry=0
     for(let j=0;j<height;j++){

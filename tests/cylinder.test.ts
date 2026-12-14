@@ -2,9 +2,9 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Double
 import { expect, it } from 'vitest'
 import {
   circumference, cylinderCameraFloor, cylinderCeiling, cylinderColumns, cylinderFlight,
-  cylinderLaunchYaw, cylinderRadius, cylinderStep, deltaArc, parseCylinderSeed, projectCylinder, wrapArc
+  cylinderLaunchYaw, cylinderPace, cylinderRadius, cylinderStep, deltaArc, parseCylinderSeed, projectCylinder, wrapArc
 } from '../rebuild/cylinderCoordinates'
-import { createCylinderTerrain, cylinderReliefCeiling, wrappedNoise } from '../rebuild/cylinderTerrain'
+import { createCylinderTerrain, cylinderLaunchClearance, cylinderReliefCeiling, wrappedNoise } from '../rebuild/cylinderTerrain'
 import { advance, start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 
@@ -12,7 +12,7 @@ const up=new Vector3(0,1,0)
 const seeds=[0,73,987654,3721,0xffffffff]
 const forward=new Vector3(0,0,1)
 function plane(seed:number){
-  const p=start(),f=createCylinderTerrain(seed)
+  const p=start(cylinderPace.cruise),f=createCylinderTerrain(seed)
   p.x=f.launchArc
   p.y=f.launchY
   p.attitude.setFromAxisAngle(up,cylinderLaunchYaw)
@@ -138,10 +138,11 @@ it('continues original turn, pitch, roll and stabilization in the transported fr
   flat.y=round.y=14000
   round.x=circumference-7
   const noGround=createTerrainQuery(()=>-300)
+  const oldMotion={move:cylinderFlight.move,offset:cylinderFlight.offset}
   for(let i=0;i<102;i++){
     const keys=new Set(i<6?['KeyQ','KeyW']:i<8?['KeyD']:i>83?['KeyS','ShiftLeft']:[])
     advance(flat,keys,.05,noGround)
-    advance(round,keys,.05,noGround,cylinderFlight)
+    advance(round,keys,.05,noGround,oldMotion)
     expect(round.y).toBe(flat.y)
     expect(round.z).toBe(flat.z)
     expect(round.speed).toBe(flat.speed)
@@ -352,12 +353,11 @@ it('opens an oblique pass in very dry country without lifting the low launch cor
   // The side canyon is an actual flight option, not merely a lower height sample.
   const keys=new Set<string>()
   let clearance=Infinity
-  for(let i=0;i<=180;i++){
-    if(i===24)keys.add('ShiftLeft')
-    if(i===50)keys.add('KeyW')
-    if(i===57)keys.add('KeyA')
-    if(i===63)keys.delete('KeyW')
-    if(i===77)keys.delete('KeyA')
+  for(let i=0;i<120;i++){
+    if(i===12)keys.add('KeyW')
+    if(i===16)keys.add('KeyA')
+    if(i===26)keys.delete('KeyW')
+    if(i===34)keys.delete('KeyA')
     advance(p,keys,1/16,field.terrain,cylinderFlight)
     clearance=Math.min(clearance,field.terrain.agl(p.x,p.y,p.z))
   }
@@ -401,7 +401,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   }
   expect(low).toBeGreaterThan(4400)
   expect(high-low).toBeLessThan(1550)
-  expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(235,6)
+  expect(f.terrain.agl(f.launchArc,f.launchY,0)).toBeCloseTo(cylinderLaunchClearance,6)
 
   p.x=18400
   p.y=8392
@@ -411,7 +411,7 @@ it('forms a broad raised inland shelf well beyond the launch valley without bloc
   p.hullPose.copy(p.attitude)
   p.direction.set(Math.sin(yaw),0,Math.cos(yaw))
   let clearance=Infinity
-  for(let i=0;i<106;i++){
+  for(let i=0;i<76;i++){
     if(i===20)keys.add('ShiftLeft')
     advance(p,keys,1/16,f.terrain,cylinderFlight)
     clearance=Math.min(clearance,f.terrain.agl(p.x,p.y,p.z))

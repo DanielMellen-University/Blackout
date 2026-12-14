@@ -6,7 +6,7 @@ import type { CylinderTerrain } from './cylinderTerrain'
 export const cylinderBandRadius=24
 export const cylinderBlendStart=14.5,cylinderBlendEnd=21.8
 const nearRadius=cylinderBandRadius
-export const cylinderBands=[1,2,4,8,16,32,64,128,256] as const
+export const cylinderBands=[1,2,4,8,16,32,64,128] as const
 const bandCeilings=[6200,13200,24600] as const
 const bandHysteresis=900
 const bandPrepare=720
@@ -19,9 +19,11 @@ export function cylinderRenderBand(agl:number,first:number){
 export function cylinderPrepBand(agl:number,first:number){
   return first>0&&agl<bandCeilings[first-1]!-bandHysteresis+bandPrepare?first-1:-1
 }
-const farStride=512
+// Match the top local chord, then spend the saved ring on a finer
+// complete wall. A 2.36 km geodesic grid softens distant shore steps.
+const farStride=256
 const farWidth=cylinderColumns/farStride/2
-const farLength=46
+const farLength=68
 const {floor,cos,sin,round}=Math
 
 interface Grid {

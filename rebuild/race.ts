@@ -33,10 +33,10 @@ function ease(t:number) {
   return t*t*(3-2*t)
 }
 
-export function start() {
+export function start(launchSpeed=cruise) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
-    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: cruise, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -44,7 +44,7 @@ const rotation = new Quaternion(), aim = new Vector3()
 
 // In free flight the nose can pass through vertical. Keep attitude in
 // local axes so a pull while rolled follows the wings through the turn.
-function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number) {
+function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:number, dt:number, cruiseSpeed:number) {
   const oldBank = p.bank
   // Steering and manual roll both restart the hands-off delay.
   // Measure actual wing tilt against the horizon, even after a loop.
@@ -66,7 +66,7 @@ function freeStep(p: ReturnType<typeof start>, turn:number, pull:number, roll:nu
   p.bank += p.rollRate * dt
   p.pitchRate = stick(p.pitchRate / pitchSpeed, pull, dt) * pitchSpeed
   p.steer = stick(p.steer, turn, dt)
-  const turnRate = p.steer * turnSpeed * min(1.25,Math.sqrt(p.speed / cruise))
+  const turnRate = p.steer * turnSpeed * min(1.25,Math.sqrt(p.speed / cruiseSpeed))
   // Yaw around the jet’s own up axis. Only roll inputs and leveling tilt the wings.
   p.attitude.multiply(rotation.setFromAxisAngle(up, turnRate * dt))
     .multiply(rotation.setFromAxisAngle(nose, p.bank - oldBank))
@@ -115,7 +115,9 @@ const hull = [
 // Bound every rotated sphere, including its radius, for a broad phase.
 const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 // One allocation-free batch per sweep step, checked in the original hull order.
+export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 export interface FlightSpace {
+  pace?:FlightPace
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }
@@ -152,7 +154,12 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
-  const sweepSpeed = min(nitroMax, max(cruise,p.speed) + (acceleration+34)*seconds)
+  const pace=space?.pace
+  const cruiseSpeed=pace?.cruise??cruise, speedCap=pace?.nitroMax??nitroMax
+  // The quick ramp has the greatest acceleration at the start of a
+  // boost from low speed. Use a bound, not the previous frame's speed.
+  const maxAcceleration=pace?2*Math.sqrt(speedCap*(speedCap-cruiseSpeed))/pace.rampSeconds:acceleration+34
+  const sweepSpeed = min(speedCap, max(cruiseSpeed,p.speed) + maxAcceleration*seconds)
   const count = Math.ceil(seconds * sweepSpeed/2)
   const dt = seconds / count
   const damp = (a: number, b: number, rate: number) => a + (b - a) * (1 - exp(-rate * dt))
@@ -162,17 +169,25 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   for (let i = 0; i < count && p.state === 'flying'; i++) {
     const turn = axis('KeyA', 'KeyD')
     const pull = axis('KeyW', 'KeyS'), roll = axis('KeyE', 'KeyQ')
-    freeStep(p, turn, pull, roll, dt)
+    freeStep(p, turn, pull, roll, dt,cruiseSpeed)
     const power = axis('ShiftLeft', 'Space')
     const drag = 9 * p.steer ** 2 + 5 * p.pitchRate * p.pitchRate
     const loss = 34 * p.direction.y + drag
     p.burning = power > 0
-    if (p.burning) {
-      p.speed = min(nitroMax, p.speed + (acceleration - loss) * dt)
-    } else {
-      const braking = power < 0
-      const target = braking ? 215 - loss : cruise - max(0,loss)
-      p.speed = damp(p.speed, target, braking ? 3 : p.speed > cruise ? 1.05 : 1.65)
+    const braking=power<0
+    if(pace&&(p.burning||!braking&&p.speed>cruiseSpeed)){
+      // Ease toward the new speed without a snap, reaching the usual
+      // full boost/cruise span in about one second in either direction.
+      const target=p.burning?speedCap:cruiseSpeed-max(0,loss)
+      const delta=p.speed-target
+      const step=dt*Math.sqrt(speedCap-cruiseSpeed)/pace.rampSeconds
+      const remaining=max(0,Math.sqrt(Math.abs(delta))-step)
+      p.speed=min(speedCap,target+Math.sign(delta)*remaining*remaining)
+    }else if(p.burning){
+      p.speed=min(speedCap,p.speed+(acceleration-loss)*dt)
+    }else{
+      const target=braking?215-loss:cruiseSpeed-max(0,loss)
+      p.speed=damp(p.speed,target,braking?3:p.speed>cruiseSpeed?1.05:1.65)
     }
     const vx = p.speed * p.direction.x, vy = p.speed * p.direction.y, vz = p.speed * p.direction.z
     if(space)space.move(p,vx*dt,vy*dt,vz*dt)

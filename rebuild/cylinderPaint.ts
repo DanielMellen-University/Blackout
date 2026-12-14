@@ -26,7 +26,7 @@ export function cylinderGrain(){
   return map
 }
 
-const axialFadeStart=154000,axialFadeEnd=208000
+const axialFadeStart=131000,axialFadeEnd=154000
 export function createCylinderShellAtlas(grid:CylinderGrid){
   const g=grid.geometry,position=g.getAttribute('position')
   const width=1-2*position.getX(0),height=1-2*position.getZ(0)
@@ -280,8 +280,8 @@ export function createCylinderPaint(wall:CylinderGrid,lowDetail=false){
           float depth=max(0.,waterLevel-elevation);
           float wash=fleck(mark*vec2(166.,.28125)+clock*vec2(.014,-.011));
           #ifdef WALL
-            // Even the closest far-wall water is well outside the
-            // 22 km foam range. Keep shelf tint and glint, not near ripples.
+            // The far wall only reaches the outer edge of the
+            // 22 km ripple fade. Keep the shelf tint and glint there.
             const float clear=0.;
           #else
             float lap=fleck(mark*vec2(890.,1.515625)+clock*vec2(-.023,.04));

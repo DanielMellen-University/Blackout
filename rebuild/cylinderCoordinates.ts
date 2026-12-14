@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import type { FlightSpace } from './race'
+import type { FlightPace, FlightSpace } from './race'
 
 export const cylinderRadius=48000
 export const circumference=2*Math.PI*cylinderRadius
@@ -12,7 +12,9 @@ export const cylinderCeiling=cylinderRadius-10000
 // seeing along the open axis as well as around the smaller circumference.
 export const cylinderNearRange=128000
 export const cylinderFarRange=280000
-export const cylinderLaunchYaw=.96
+// The river valley opens down the cylinder. Align the aircraft with
+// that geography instead of widening or turning the chase camera.
+export const cylinderLaunchYaw=.39
 export const cylinderStartArc=-350
 
 export function parseCylinderSeed(value:string|null){
@@ -33,7 +35,9 @@ export function deltaArc(arc:number,origin:number){
 }
 
 const softCeiling=cylinderCeiling-6200
+export const cylinderPace:FlightPace={cruise:3000,nitroMax:5000,rampSeconds:1}
 export const cylinderFlight:FlightSpace={
+  pace:cylinderPace,
   move(p,x,y,z){
     if(y>0&&p.y>softCeiling){
       const t=Math.max(0,Math.min(1,(cylinderCeiling-p.y)/6200))

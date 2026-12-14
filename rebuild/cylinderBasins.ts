@@ -1,4 +1,4 @@
-import { circumference, cylinderStartArc, deltaArc, wrapArc } from './cylinderCoordinates'
+import { circumference, cylinderLaunchYaw, cylinderStartArc, deltaArc, wrapArc } from './cylinderCoordinates'
 import { hash, ramp } from './terrainNoise'
 
 // Keep the old cell width in metres so every closed rim fits inside
@@ -6,6 +6,7 @@ import { hash, ramp } from './terrainNoise'
 const cells=8
 const acrossSpan=circumference/cells
 const axialSpan=34000
+const alongX=Math.sin(cylinderLaunchYaw),alongZ=Math.cos(cylinderLaunchYaw)
 const {abs,cos,floor,hypot,sin}=Math
 export interface Basin {
   arc:number
@@ -32,8 +33,12 @@ export function createBasins(seed:number,height:(u:number,z:number)=>number){
     if((e&255)<167){
       const arc=(i+.30+.39*((e>>>8)&255)/255)*acrossSpan
       const axial=(j+.31+.37*((e>>>16)&255)/255)*axialSpan
-      // Don't change the ordinary low launch approach.
-      if(abs(deltaArc(arc,cylinderStartArc))>18000||abs(axial)>18000){
+      // Keep a whole lake rim outside the long departure valley. Lakes
+      // at the edge of it should not deposit a ridge across the river.
+      const u=deltaArc(arc,cylinderStartArc)
+      const front=u*alongX+axial*alongZ,side=u*alongZ-axial*alongX
+      const departure=front>-6000&&front<52500&&abs(side)<12700
+      if(!departure&&(abs(u)>18000||abs(axial)>18000)){
         const ground=height(arc,axial),s=hash(i,j,seed+875)
         if(ground>760&&ground<8100){
           const angle=((s>>>22)&1023)*Math.PI/510
