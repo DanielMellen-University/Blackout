@@ -1,4 +1,4 @@
-// Fixed normal, orbital-view and ceiling routes through the actual Blackout menu and cameras.
+// Fixed normal, orbital-view, ceiling and contact routes through the actual Blackout menu and cameras.
 import { mkdir,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -9,10 +9,11 @@ const viewport={width:960,height:540}
 const args=process.argv.slice(2)
 const ceiling=args.length===1&&args[0]==='--ceiling'
 const orbit=args.length===1&&args[0]==='--orbit'
-assert(ceiling||orbit||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
-  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling or --orbit')
-const seeds=ceiling?[73]:orbit?[73,43819]:args.length?args.map(Number):[987654,3721,43819]
-const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':orbit?'orbit':args.length?'seeds-'+seeds.join('-'):'')
+const impacts=args.length===1&&args[0]==='--impacts'
+assert(ceiling||orbit||impacts||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
+  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling, --orbit or --impacts')
+const seeds=ceiling?[73]:orbit?[73,43819]:impacts?[73,73]:args.length?args.map(Number):[987654,3721,43819]
+const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':orbit?'orbit':impacts?'impacts':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -38,14 +39,14 @@ try{
   const {advance}=await reference.ssrLoadModule('/rebuild/race.ts')
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({...await browserOptions(),args:browserArgs})
-  const frames=[]
-  for(const seed of seeds){
+  const frames=[],contacts=[]
+  for(const [scenario,seed] of seeds.entries()){
     const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-    await page.addInitScript(seed=>{
-      const fixed=[0x4fae91b3,seed]
+    await page.addInitScript(({seed,impacts})=>{
+      const fixed=impacts?[616,43819]:[0x4fae91b3,seed]
       const random=crypto.getRandomValues.bind(crypto)
       Object.defineProperty(crypto,'getRandomValues',{value:out=>{
         if(out instanceof Uint32Array&&out.length===1&&fixed.length){
@@ -64,12 +65,14 @@ try{
         for(const f of callbacks)f(now)
         return {ready:document.getElementById('loading').hidden,
           hud:!document.getElementById('hud').hidden,
+          title:document.getElementById('title').textContent,
+          detail:document.getElementById('detail').textContent,
           time:Number(document.getElementById('hud').dataset.flightSeconds),
           agl:Number(document.getElementById('agl').textContent),
           speed:Number(document.getElementById('velocity').textContent)}
       }
-    },seed)
-    await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
+    },{seed,impacts})
+    await page.goto(server.resolvedUrls.local[0]+(impacts?'?seed='+seed:''),{waitUntil:'domcontentloaded'})
     const tick=dt=>page.evaluate(value=>window.captureCylinder(value),dt)
     let state
     for(let i=0;i<160;i++){
@@ -81,11 +84,11 @@ try{
     await page.keyboard.press('Enter')
     state=await tick(0)
     const field=createCylinderTerrain(seed),p=cylinderPilot(field)
-    const capture=async(label)=>{
+    const capture=async(label,pilot=p,world=seed)=>{
       const file=pad(frames.length+1)+'.png'
       const bytes=await page.screenshot({path:join(output,file)})
-      frames.push({seed,label,file,bytes,time:p.time,agl:state.agl,speed:state.speed,x:p.x,y:p.y,z:p.z})
-      console.log(file,label,'seed',seed,state.agl+' m AGL')
+      frames.push({seed:world,label,file,bytes,time:pilot.time,agl:state.agl,speed:state.speed,x:pilot.x,y:pilot.y,z:pilot.z})
+      console.log(file,label,'seed',world,state.agl+' m AGL')
     }
     const verify=()=>{
       assert.ok(state.hud)
@@ -101,7 +104,48 @@ try{
       if(down){await page.keyboard.down(key);controls.add(code)}
       else{await page.keyboard.up(key);controls.delete(code)}
     }
-    if(orbit){
+    if(impacts){
+      const kind=scenario===0?'Terrain':'Water'
+      const turn=scenario===0?'a':'d',code=scenario===0?'KeyA':'KeyD'
+      const dive=scenario===0?22:27
+      for(let i=0;i<90&&!p.impact;i++){
+        if(i===0||i===8)await swap(turn,code,i===0)
+        if(i===dive)await swap('s','KeyS',true)
+        advance(p,controls,1/16,field.terrain,cylinderFlight)
+        state=await tick(62.5)
+        assert.equal(state.speed,Math.round(p.speed))
+        assert.equal(state.agl,Math.round(Math.max(0,field.terrain.agl(p.x,p.y,p.z))))
+        assert.equal(state.hud,!p.impact)
+      }
+      await swap('s','KeyS',false)
+      assert(p.impact&&p.impact.water===(scenario!==0),'Expected the '+kind.toLowerCase()+' surface')
+      for(let step=1;step<=32;step++){
+        state=await tick(62.5)
+        if(step===6)await capture(kind+' impact / animation')
+      }
+      assert.equal(state.title,kind+' impact')
+      await capture(kind+' impact / menu')
+      await page.locator('#play').click()
+      state=await tick(0)
+      const restart=async(expected,label)=>{
+        const next=createCylinderTerrain(expected),pilot=cylinderPilot(next)
+        assert(state.hud&&state.time===0)
+        assert.equal(state.agl,Math.round(next.terrain.agl(pilot.x,pilot.y,pilot.z)))
+        assert.equal(state.speed,Math.round(pilot.speed))
+        await capture(label,pilot,expected)
+        await page.keyboard.press('Escape')
+        state=await tick(0)
+        assert(!state.hud&&state.detail.endsWith('World '+expected))
+        await page.keyboard.press('Escape')
+        state=await tick(0)
+        assert(state.hud&&state.time===0)
+      }
+      await restart(616,kind+' / Fly again')
+      await page.keyboard.press('r')
+      state=await tick(0)
+      await restart(43819,kind+' / R restart')
+      contacts.push({seed,kind,seconds:p.time,point:p.impact.point.toArray(),speed:p.speed})
+    }else if(orbit){
       const step=async(ms=80)=>{
         advance(p,controls,ms/1000,field.terrain,cylinderFlight)
         state=await tick(ms)
@@ -189,7 +233,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':orbit?'ORBIT / OVERHEAD':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':orbit?'ORBIT / OVERHEAD':impacts?'CONTACT & RESTARTS':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
@@ -201,7 +245,7 @@ try{
     },{...frame,png:bytes.toString('base64')})
   }
   await sheet.screenshot({path:join(output,'contact-sheet.png'),fullPage:true})
-  await writeFile(join(output,'routes.json'),JSON.stringify({viewport,frames:frames.map(({bytes,...pose})=>pose)},null,2)+'\n')
+  await writeFile(join(output,'routes.json'),JSON.stringify({viewport,frames:frames.map(({bytes,...pose})=>pose),...(impacts?{contacts}:{})},null,2)+'\n')
   console.log('Saved '+frames.length+' production flight views and '+join(output,'contact-sheet.png'))
 }finally{
   await browser?.close()
