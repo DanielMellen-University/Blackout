@@ -39,10 +39,13 @@ export function createCylinderPaint(lowDetail=false){
       float amber=pow(max(0.,dot(d,warmDirection)),9.);
       vec3 base=mix(haze,zenith,open)+vec3(.15,.069,.018)*amber;
       #ifndef CLEAR_SKY
+        // Keep thin cloud light in the open axial distance, not overhead
+        // where the opposite wall already supplies the sky silhouette.
+        float axial=smoothstep(.62,.96,abs(d.z));
         float ribbon=smoothstep(.03,.22,d.y)*(1.-smoothstep(.55,.89,d.y));
-        vec2 stretch=vec2(.42*d.x+.18*d.z,1.51*d.y+.21*d.z+.14*d.x);
+        vec2 stretch=vec2(.49*d.x+.23*d.z,1.26*d.y+.21*d.z+.18*d.x);
         float brume=texture2D(grain,stretch+veil+clock*vec2(.0013,.0004)).r;
-        float wisp=.52*ribbon*smoothstep(.525,.69,brume);
+        float wisp=.22*axial*ribbon*smoothstep(.525,.69,brume);
         return mix(base,mix(vec3(.76,.82,.90),vec3(.99,.89,.76),amber*.5),wisp);
       #else
         return base;
@@ -120,8 +123,12 @@ export function createCylinderPaint(lowDetail=false){
       vec3 direction=ray/max(.001,d);
       float high=smoothstep(-.04,.74,direction.y);
       vec3 tint=mix(haze,mix(zenith,vec3(.83,.80,.92),.78),.57*high);
-      rgb=mix(rgb,tint,min(.89,aerial*.80+mist));
-      float outer=smoothstep(124000.,204000.,abs(world.z));
+      // Cross-habitat sightlines need enough distant surface contrast
+      // for water, ridges and shadows to read as connected geography.
+      // Use one air model on both sides of the near/far mesh join.
+      float across=(1.-smoothstep(.53,.92,abs(direction.z)))*smoothstep(26000.,96000.,d);
+      rgb=mix(rgb,tint,min(.89,aerial*(.80-.29*across)+mist*(1.-.59*across)));
+      float outer=smoothstep(135000.,207000.,abs(world.z));
       return outer>0.?mix(rgb,skyColor(direction),outer):rgb;
     }
   `
