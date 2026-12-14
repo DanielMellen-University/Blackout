@@ -5,7 +5,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { setGroundHeightSampler } from '../src/world/ground'
-import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
+import { advance, start, cruise, nitroMax, assistDelay, altitudeAboveSurface } from './race.ts'
 
 import { createGround, level, steps } from './inlet'
 import { rockShader, waterShader } from './surfaces'
@@ -153,6 +153,8 @@ const plan=el('plan'), deck=el('panel'), playButton=el('play')
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
+const speedReading=()=>Math.round(p.speed)
+const altitudeReading=()=>Math.round(altitudeAboveSurface(p,ground))
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+nitroMax+' m/s. Release to coast.'
 
 function showPanel(title:string,detail:string){
@@ -190,7 +192,7 @@ function fly(resume=false){
 function pause(){
   if(phase!=='flying')return
   phase='pause'
-  showPanel('Paused',fmt(p.time)+'   ·   '+el('knots').textContent+'   ·   '+el('agl').textContent+' m AGL')
+  showPanel('Paused',fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL')
 }
 function home(){
   burst.clear()
@@ -297,10 +299,9 @@ function frame(now:number){
   sky.position.copy(camera.position)
   // Keep simulation time available to the external flight profiler without a visible clock.
   hud.dataset.flightSeconds=p.time.toFixed(2)
-  el('agl').textContent=String(Math.round(p.y-Math.max(0,ground(p.x,p.z))))
+  el('agl').textContent=String(altitudeReading())
   clock.value=p.time
-  el('velocity').textContent=String(Math.round(p.speed))
-  el('knots').textContent=Math.round(p.speed*1.944)+' KT'
+  el('velocity').textContent=String(speedReading())
   el('drive').textContent=p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruise+1?'Coast':'Cruise'
   el('status').textContent=p.burning?'Nitro':'Nitro ready'
   dial.style.setProperty('--thrust',String(Math.min(1,p.speed/cruise)))

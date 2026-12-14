@@ -2,6 +2,8 @@
 
 Open the game and press Enter to explore Random World. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or return to the menu. Choose Customize to change your paint. The previous /?flight link still works.
 
+One world unit is one metre. The speedometer and pause screen show metres per second (m/s). Altitude (AGL) measures vertically from the jet’s centre to the surface immediately below, including the top of the water rather than the lake bed.
+
 Each page load generates a new world beyond the familiar inlet. Retry keeps the same geography. Follow the water through the mountains, or cross the ridges to find plains, lakes, dunes and sandstone country. The ground continues generating as you fly.
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.

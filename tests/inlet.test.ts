@@ -1,7 +1,7 @@
-import { Vector3 } from 'three'
+import { Mesh, Raycaster, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { fjord, createGround, level, steps } from '../rebuild/inlet'
-import { advance, start } from '../rebuild/race'
+import { advance, altitudeAboveSurface, start } from '../rebuild/race'
 
 const ground=createGround(73)
 
@@ -27,6 +27,37 @@ it('leaves a level kilometre, a lake, hills and a high range in the reference wo
   for(let z=4000;z<=6000;z+=50)expect(ground(-12000,z)).toBeLessThan(0)
   expect(ground(-12000,7000)).toBeGreaterThan(100)
   expect(ground(7500,-9900)).toBeGreaterThan(5000)
+})
+
+it('reads vertical metres at the jet centre on both sides of a sloping mesh cell and over water',()=>{
+  const grid=level(10,73)
+  const mesh=new Mesh(grid.geo)
+  const ray=new Raycaster()
+  for(const [x,z] of [[7501,-9892],[7508,-9899],[-12003,3002],[-12003,5007]] as const){
+    grid.update(x,z)
+    grid.geo.computeBoundingSphere()
+    const jet=new Vector3(x,8000,z)
+    ray.set(jet,new Vector3(0,-1,0))
+    const [hit]=ray.intersectObject(mesh)
+    expect(hit).toBeDefined()
+    if(z===5007)expect(hit!.point.y).toBeLessThan(0)
+    else expect(hit!.point.y).toBeGreaterThan(0)
+    // Check against the actual rendered triangles, independently of the terrain sampler.
+    expect(altitudeAboveSurface(jet,ground)).toBeCloseTo(Math.min(hit!.distance,jet.y),3)
+  }
+})
+
+it('counts one metre per world unit without borrowing height from slopes ahead or beside the jet',()=>{
+  const jet=start()
+  const slope=(x:number,z:number)=>20+2*x+3*z
+  expect(altitudeAboveSurface(jet,slope)).toBe(118)
+  jet.x=5
+  jet.z=10
+  expect(altitudeAboveSurface(jet,slope)).toBe(78)
+  jet.y+=1
+  expect(altitudeAboveSurface(jet,slope)).toBe(79)
+  expect(altitudeAboveSurface(jet,()=>-65)).toBe(139)
+  expect(altitudeAboveSurface(jet,()=>150)).toBe(0)
 })
 
 it('reuses the grid and samples only entering strips in either direction',()=>{
