@@ -1,4 +1,4 @@
-// Fixed normal and ceiling routes through the actual Blackout menu and cameras.
+// Fixed normal, orbital-view and ceiling routes through the actual Blackout menu and cameras.
 import { mkdir,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -8,10 +8,11 @@ import { chromium } from 'playwright-core'
 const viewport={width:960,height:540}
 const args=process.argv.slice(2)
 const ceiling=args.length===1&&args[0]==='--ceiling'
-assert(ceiling||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
-  'Supply up to eight unsigned 32-bit decimal seeds or --ceiling')
-const seeds=ceiling?[73]:args.length?args.map(Number):[987654,3721,43819]
-const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':args.length?'seeds-'+seeds.join('-'):'')
+const orbit=args.length===1&&args[0]==='--orbit'
+assert(ceiling||orbit||args.length<=8&&args.every(x=>/^\d{1,10}$/.test(x)&&Number(x)<=0xffffffff),
+  'Supply up to eight unsigned 32-bit decimal seeds, --ceiling or --orbit')
+const seeds=ceiling?[73]:orbit?[73,43819]:args.length?args.map(Number):[987654,3721,43819]
+const output=join('artifacts/terrain/cylinder',ceiling?'ceiling':orbit?'orbit':args.length?'seeds-'+seeds.join('-'):'')
 const pad=n=>String(n).padStart(2,'0')
 const browserArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 async function browserOptions(){
@@ -100,7 +101,45 @@ try{
       if(down){await page.keyboard.down(key);controls.add(code)}
       else{await page.keyboard.up(key);controls.delete(code)}
     }
-    if(ceiling){
+    if(orbit){
+      const step=async(ms=80)=>{
+        advance(p,controls,ms/1000,field.terrain,cylinderFlight)
+        state=await tick(ms)
+        verify()
+      }
+      const steps=async n=>{for(let i=0;i<n;i++)await step()}
+      await steps(17)
+      await capture('Low chase before climb')
+      await swap('w','KeyW',true);await steps(10);await swap('w','KeyW',false)
+      for(let i=0;i<167&&state.agl<3260;i++)await step()
+      assert(state.agl>=3260&&state.agl<3370,'Climb to the fixed wall review band')
+      await swap('s','KeyS',true);await steps(10);await swap('s','KeyS',false)
+      await steps(5)
+      assert(state.agl>3300&&state.agl<3850&&Math.abs(p.pitch)<.05)
+      await capture('Level chase before Orbit')
+      await page.keyboard.press('c')
+      state=await tick(0)
+      await page.mouse.move(335,390)
+      await page.mouse.down({button:'middle'})
+      await page.mouse.move(335,107)
+      await page.mouse.up({button:'middle'})
+      await steps(11)
+      // Actual mouse input makes one turn without changing the aircraft's
+      // direction. The pointer is lifted/repositioned between finite drags
+      // so it never runs off the right edge of the browser.
+      for(let turn=0;turn<8;turn++){
+        await page.mouse.move(300,185)
+        await page.mouse.down({button:'middle'})
+        for(let i=1;i<=16;i++){
+          await page.mouse.move(300+157*i/16,185)
+          await step(1000/24)
+        }
+        await page.mouse.up({button:'middle'})
+        assert(state.agl>2500&&Math.abs(p.pitch)<.05)
+        await capture('Look up · Orbit '+(turn+1)+'/8')
+      }
+      assert(p.time>12&&p.time<20)
+    }else if(ceiling){
       let peak=p.y
       for(let i=0;i<752;i++){
         if(i===3)await swap('Shift','ShiftLeft',true)
@@ -150,7 +189,7 @@ try{
     figure{margin:0;background:#132139;border-radius:6px;overflow:hidden}
     img{display:block;width:100%;aspect-ratio:16/9}
     figcaption{padding:10px 12px;font-size:15px}
-  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
+  </style><header>BLACKOUT / CYLINDER <small>${ceiling?'CEILING & RECOVERY':orbit?'ORBIT / OVERHEAD':'STOCK CHASE'} · 96 km RADIUS · METRES</small></header><section></section>`)
   for(const {bytes,...frame} of frames){
     await sheet.evaluate(async ({label,seed,png,agl,speed})=>{
       const fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption')
