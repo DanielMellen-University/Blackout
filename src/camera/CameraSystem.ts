@@ -149,8 +149,8 @@ export class CameraSystem {
   private pitch = 0.28
   private distance = 20
 
-  /** True while holding middle mouse (button 1) to pan the camera. */
-  private panDown = false
+  /** Captured pointer while holding middle mouse (button 1) to pan. */
+  private panPointer: number | null = null
   private lastX = 0
   private lastY = 0
   private initialized = false
@@ -359,7 +359,7 @@ export class CameraSystem {
     this.initialized = true
     this.crashShot = true
     this.crashProgress = 0
-    this.panDown = false
+    this.endPan()
     this.canvas.style.cursor = 'crosshair'
     this.crashYaw = Math.atan2(
       this.camera.position.x - aircraft.position.x,
@@ -464,9 +464,12 @@ export class CameraSystem {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.endPan()
     const c = this.canvas
     const cap: AddEventListenerOptions = { capture: true }
     c.removeEventListener('pointerdown', this.onPointerDown, cap)
+    c.removeEventListener('lostpointercapture', this.onLostPointerCapture, cap)
+    window.removeEventListener('blur', this.endPan)
     window.removeEventListener('pointerup', this.onPointerUp, cap)
     window.removeEventListener('pointercancel', this.onPointerUp, cap)
     window.removeEventListener('pointermove', this.onPointerMove, cap)
@@ -487,7 +490,7 @@ export class CameraSystem {
    * toward this mode's default framing.
    */
   private updateAutoReturn(dt: number): void {
-    if (!this.autoReturnEnabled || this.mode === 'cockpit' || this.panDown || dt <= 0) return
+    if (!this.autoReturnEnabled || this.mode === 'cockpit' || this.panPointer !== null || dt <= 0) return
 
     this.cameraIdleSeconds = Math.min(
       AUTO_RETURN_DELAY + 1,
@@ -840,6 +843,8 @@ export class CameraSystem {
     // Middle mouse button pan (button 1, buttons mask bit 4)
     const cap: AddEventListenerOptions = { capture: true }
     canvas.addEventListener('pointerdown', this.onPointerDown, cap)
+    canvas.addEventListener('lostpointercapture', this.onLostPointerCapture, cap)
+    window.addEventListener('blur', this.endPan)
     window.addEventListener('pointerup', this.onPointerUp, cap)
     window.addEventListener('pointercancel', this.onPointerUp, cap)
     window.addEventListener('pointermove', this.onPointerMove, cap)
@@ -861,11 +866,11 @@ export class CameraSystem {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
-    if (this.crashShot) return
+    if (this.crashShot || this.panPointer !== null) return
     if (e.button !== 1) return // middle mouse only
     e.preventDefault()
     e.stopPropagation()
-    this.panDown = true
+    this.panPointer = e.pointerId
     this.lastX = e.clientX
     this.lastY = e.clientY
     this.canvas.style.cursor = 'grabbing'
@@ -877,28 +882,31 @@ export class CameraSystem {
     this.bumpInput()
   }
 
-  private onPointerUp = (e: PointerEvent): void => {
-    if (!this.panDown) return
-    // button 1 released, or middle bit clear (buttons & 4)
-    if (e.button === 1 || (e.buttons & 4) === 0) {
-      this.panDown = false
-      this.canvas.style.cursor = 'crosshair'
-      try {
-        if (this.canvas.hasPointerCapture(e.pointerId)) {
-          this.canvas.releasePointerCapture(e.pointerId)
-        }
-      } catch {
-        // ignore
-      }
+  private endPan = (): void => {
+    const pointer = this.panPointer
+    if (pointer === null) return
+    this.panPointer = null
+    this.canvas.style.cursor = 'crosshair'
+    try {
+      if (this.canvas.hasPointerCapture(pointer)) this.canvas.releasePointerCapture(pointer)
+    } catch {
+      // The pointer can disappear while the tab is losing focus.
     }
   }
 
+  private onLostPointerCapture = (e: PointerEvent): void => {
+    if (e.pointerId === this.panPointer) this.endPan()
+  }
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (e.pointerId !== this.panPointer) return
+    if (e.type === 'pointercancel' || e.button === 1 || (e.buttons & 4) === 0) this.endPan()
+  }
+
   private onPointerMove = (e: PointerEvent): void => {
-    if (this.crashShot) return
-    if (!this.panDown) return
+    if (this.crashShot || e.pointerId !== this.panPointer) return
     if ((e.buttons & 4) === 0) {
-      this.panDown = false
-      this.canvas.style.cursor = 'crosshair'
+      this.endPan()
       return
     }
 

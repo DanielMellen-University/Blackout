@@ -53,6 +53,47 @@ describe('external camera framing', () => {
     } finally { cameras.dispose() }
   })
 
+  it('ends middle drag when capture or focus is lost, without accepting another pointer', () => {
+    const win = new EventTarget(), held = new Set<number>()
+    vi.stubGlobal('window', win)
+    const canvas = Object.assign(new EventTarget(), {
+      style: { cursor: 'crosshair' },
+      setPointerCapture: (id: number) => held.add(id),
+      hasPointerCapture: (id: number) => held.has(id),
+      releasePointerCapture: (id: number) => held.delete(id),
+    })
+    const cameras = new CameraSystem(canvas as unknown as HTMLCanvasElement)
+    const emit = (target: EventTarget, type: string, pointerId: number, button = 1, buttons = 4) =>
+      target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId, button, buttons, clientX: 70, clientY: 50 }))
+    const start = () => {
+      emit(canvas, 'pointerdown', 7)
+      expect(canvas.style.cursor).toBe('grabbing')
+      expect(held.has(7)).toBe(true)
+    }
+    try {
+      start()
+      emit(canvas, 'lostpointercapture', 8)
+      emit(win, 'pointerup', 8, 1, 0)
+      expect(canvas.style.cursor).toBe('grabbing')
+      held.delete(7)
+      emit(canvas, 'lostpointercapture', 7)
+      expect(canvas.style.cursor).toBe('crosshair')
+      start()
+      win.dispatchEvent(new Event('blur'))
+      expect(canvas.style.cursor).toBe('crosshair')
+      expect(held.size).toBe(0)
+      start()
+      emit(win, 'pointercancel', 7, -1)
+      expect(canvas.style.cursor).toBe('crosshair')
+      expect(held.size).toBe(0)
+      start()
+    } finally {
+      cameras.dispose()
+    }
+    expect(canvas.style.cursor).toBe('crosshair')
+    expect(held.size).toBe(0)
+  })
+
   it('toggles between chase, wide orbit, and cockpit views', () => {
     expect(CAMERA_MODES).toEqual(['chase', 'orbit', 'cockpit'])
     expect(cameraModeCue('chase')).toBe('EXTERNAL VIEW')
