@@ -80,20 +80,36 @@ export const rockShader=`
   float shelf=smoothstep(.64,.945,n.y);
   float high=smoothstep(.24,.86,province.z);
 
-  // Broad pigment blocks instead of stretched cliff texture. The small
-  // scales fade with the texture mip levels, not a new geometry ring.
+  // Paint cliffs in their own plane. A top-down wash alone turns into
+  // vertical smears on the side of a steep range. These weights belong to
+  // each face, so they don't change with the viewing angle.
   vec2 p=mat2(.8,.6,-.6,.8)*world.xz;
-  float wash=noiseAt(p/510.)+.49*noiseAt(world.xz/148.+world.y*.0018);
+  vec2 wallX=world.zy*vec2(.91,1.37);
+  vec2 wallZ=world.xy*vec2(.91,1.37);
+  vec3 weights=n*n;
+  weights*=weights;
+  weights/=dot(weights,vec3(1.));
+  float wash=dot(weights,vec3(noiseAt(wallX/368.),noiseAt(p/510.),noiseAt(wallZ/368.)));
+  wash+=.49*noiseAt(world.xz/148.+world.y*.0018);
   float fleck=noiseAt((p+vec2(.4,-.6)*world.y)/51.+wash);
   vec2 warp=vec2(fleck,wash);
-  float brush=pigment(p/36.+.63*warp);
-  float grit=pigment(world.xz/11.4+.52*warp.yx);
+  float brush=dot(weights,vec3(
+    pigment(wallX/40.+.44*warp),pigment(p/36.+.63*warp),pigment(wallZ/40.+.44*warp)));
+  float grit=pigment((world.xz+vec2(-.9,.7)*world.y)/11.4+.52*warp.yx);
   float tint=smoothstep(-.39,.41,wash+.38*fleck+.125*brush);
   // Sea air greens the foothills; sun-baked ridges still expose red stone.
   float dry=smoothstep(.57,.82,province.y+.12*wash+.04*fleck
     -.15*(1.-smoothstep(35.,275.,world.y)));
-  vec3 granite=mix(vec3(.30,.338,.423),vec3(.553,.567,.601),.29+.47*tint+.24*shelf);
-
+  // Irregular bedding planes, not evenly spaced contour lines. Only
+  // coherent bands survive the pixel footprint at a distance.
+  float fold=noiseAt(p/1450.+vec2(.04,-.23)*world.y/220.);
+  float plate=(world.y+.145*world.x-.087*world.z+245.*fold+74.*wash+16.*fleck)/176.;
+  float split=1.-smoothstep(.025,.115,abs(fract(plate)-.5));
+  float bedding=split*smoothstep(-.16,.24,fold+.64*wash)
+    *(1.-smoothstep(.06,.35,fwidth(plate)));
+  float stone=smoothstep(-.75,.61,wash+.45*fleck+.59*brush);
+  vec3 granite=mix(vec3(.218,.265,.358),vec3(.624,.637,.671),.16+.58*stone+.26*shelf);
+  granite*=1.-.135*bedding;
   vec3 meadow=mix(vec3(.143,.398,.260),vec3(.577,.726,.33),tint);
   meadow=mix(granite,meadow,shelf);
   vec3 alpine=mix(vec3(.099,.353,.241),vec3(.497,.701,.329),tint);
@@ -101,10 +117,10 @@ export const rockShader=`
   vec3 sand=mix(vec3(.815,.598,.337),vec3(.954,.798,.536),tint);
   sand=mix(vec3(.597,.395,.301),sand,.17+.83*shelf);
 
-  float layer=(world.y+42.*wash+11.*fleck)/90.;
+  float layer=(world.y+.034*world.x+.021*world.z+38.*wash+13.*fleck)/90.;
   float band=.5+.5*sin(layer*6.2831853);
   float bands=mix(.5,band,1.-smoothstep(.14,.58,fwidth(layer)));
-  vec3 mesas=mix(vec3(.622,.271,.208),vec3(.943,.558,.327),.77*tint+.23*bands);
+  vec3 mesas=mix(vec3(.622,.271,.208),vec3(.943,.558,.327),.69*tint+.31*bands);
   mesas=mix(mesas,sand,.57*shelf);
   vec3 base=mix(mix(meadow,alpine,high),mix(sand,mesas,high),dry);
   float beach=(1.-smoothstep(1.,13.,world.y+3.*wash))*smoothstep(.61,.95,n.y);
