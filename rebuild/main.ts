@@ -55,12 +55,18 @@ const sun = new T.DirectionalLight(0xffce8a,3)
 sun.position.set(-5,4,7)
 scene.add(sun)
 if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
-let resized=true
+let resized=true,frameQueued=false,frameReady=false
+function queueFrame(){
+  if(!frameReady||frameQueued)return
+  frameQueued=true
+  requestAnimationFrame(now=>{frameQueued=false;frame(now)})
+}
 function resize(){
   resized=true
   renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality ? .82 : 1.5))
   renderer.setSize(innerWidth,innerHeight,false)
   views.resize(innerWidth,innerHeight)
+  queueFrame()
 }
 resize()
 window.addEventListener('resize',resize)
@@ -214,6 +220,7 @@ function fly(resume=false){
   canvas.focus()
   sound.enter()
   last=performance.now()
+  queueFrame()
 }
 function pause(){
   if(phase!=='flying')return
@@ -230,6 +237,7 @@ function home(){
   p=launch()
   jet.mesh.visible=true
   showPanel('',objective)
+  queueFrame()
 }
 playButton.onclick=()=>fly(phase==='pause')
 el('restart').onclick=()=>fly()
@@ -241,7 +249,12 @@ function help(){
 el('help').onclick=help
 el('back').onclick=()=>manual.close()
 window.addEventListener('blur',pause)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pause()
+  else queueFrame()
+})
+el('customize').addEventListener('click',queueFrame)
+hangar.dialog.addEventListener('close',queueFrame)
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||hangar.dialog.open||manual.open||!el('loading').hidden)return
@@ -273,6 +286,7 @@ const fmt=(t:number)=>t.toFixed(2)+' s'
 // Keep menu composition independent of the player's three camera rigs.
 const portrait=new T.PerspectiveCamera(35,1,.1,views.camera.far)
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
+reduceMotion.addEventListener('change',queueFrame)
 function titleView(now:number){
   const narrow=innerWidth<=720 && innerHeight>540
   const drift=reduceMotion.matches?0:Math.sin(now*.00032)
@@ -323,10 +337,7 @@ function updateTerrain(x:number,z:number,dt=0){
 function frame(now:number){
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
-  if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying'){
-    requestAnimationFrame(frame)
-    return
-  }
+  if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
   resized=false
   if(phase==='flying'){
     advance(p,keys,dt,terrain,cylinder?.flight)
@@ -371,7 +382,8 @@ function frame(now:number){
     el('loading').hidden=true
     home()
   }
-  requestAnimationFrame(frame)
+  if(phase==='flying'||phase==='burst'||
+    (phase==='ready'&&!document.hidden&&(!reduceMotion.matches||hangar.dialog.open)))queueFrame()
 }
 if(import.meta.env.DEV && shot){
   // Freeze the ordinary renderer at time zero with the same world flags as free flight.
@@ -385,5 +397,6 @@ if(import.meta.env.DEV && shot){
   el('loading').hidden=true
   canvas.dataset.terrainShot=String(shot.id)
 }else{
-  requestAnimationFrame(frame)
+  frameReady=true
+  queueFrame()
 }
