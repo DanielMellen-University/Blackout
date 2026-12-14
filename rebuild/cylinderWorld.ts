@@ -20,10 +20,10 @@ export function cylinderPilot(field:CylinderTerrain){
   return pilot
 }
 
-export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true){
+export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,lowDetail=false){
   const scenery=new T.Group(), backdrop=new T.Scene()
   scene.add(scenery)
-  const clipmap=createCylinderClipmap(),art=createCylinderPaint()
+  const clipmap=createCylinderClipmap(),art=createCylinderPaint(lowDetail)
   const stream=workers?createCylinderStream():null
   stream?.restart(seed)
   const farLens=new T.PerspectiveCamera()

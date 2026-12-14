@@ -15,11 +15,12 @@ const choice=params.get('terrain')
 const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
 const place=isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
+const lowQuality=isCylinder&&params.get('quality')==='low'
 el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
-const renderer = new T.WebGLRenderer({canvas, antialias:true})
+const renderer = new T.WebGLRenderer({canvas, antialias:!lowQuality})
 const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
@@ -34,7 +35,7 @@ const shot=import.meta.env.DEV && params.has('terrainShot')
 const archipelago=v2 ? await import('./archipelagoArt') : null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
-const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,undefined,params.get('cylinderWorkers')!=='off'):null
+const cylinder=isCylinder?(await import('./cylinderWorld')).createCylinderWorld(scene,undefined,params.get('cylinderWorkers')!=='off',lowQuality):null
 const oldWorld=cylinder?null:createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -56,7 +57,7 @@ if(!isCylinder)scene.fog=new T.FogExp2(0xffc79b,0.00056)
 let resized=true
 function resize(){
   resized=true
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality ? .82 : 1.5))
   renderer.setSize(innerWidth,innerHeight,false)
   views.resize(innerWidth,innerHeight)
 }

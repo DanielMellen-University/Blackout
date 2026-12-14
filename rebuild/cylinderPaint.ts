@@ -25,7 +25,7 @@ export function cylinderGrain(){
   return map
 }
 
-export function createCylinderPaint(){
+export function createCylinderPaint(lowDetail=false){
   const origin={value:new T.Vector3()}, clock={value:0},grain={value:cylinderGrain()}
   const tone={value:new T.Vector2()}
   const zenith={value:new T.Color(.32,.56,.85)}, haze={value:new T.Color(.67,.78,.90)}
@@ -77,7 +77,7 @@ export function createCylinderPaint(){
   function surface(grid:CylinderGrid,water:boolean,far:boolean){
     const material=new T.ShaderMaterial({
       uniforms:{offset:{value:grid.offset},spacing:{value:grid.spacing},origin,clock,grain,tone,zenith,haze},
-      defines:{...(water?{WATER:1}:{}),...(far?{WALL:1}:{})},
+      defines:{...(water?{WATER:1}:{}),...(far?{WALL:1,...(lowDetail?{LEAN_WALL:1}:{})}:{})},
       side:T.DoubleSide,
       vertexShader:`
         attribute vec4 bed;
@@ -110,6 +110,13 @@ export function createCylinderPaint(){
       fragmentShader:context+(water?`
         void main(){
           if(elevation>waterLevel)discard;
+          #ifdef LEAN_WALL
+            float depth=max(0.,waterLevel-elevation);
+            float shallows=1.-smoothstep(2.,160.,depth);
+            vec3 sea=mix(vec3(.060,.227,.346),vec3(.19,.43,.52),shallows);
+            sea=mix(sea,vec3(.08,.35,.38),smoothstep(10.,120.,waterLevel)*.65);
+            gl_FragColor=vec4(air(sea),1.);
+          #else
           vec3 up=radial();
           vec3 look=normalize(cameraPosition-world);
           float view=1.-max(.0,dot(look,up));
@@ -129,11 +136,27 @@ export function createCylinderPaint(){
           vec3 color=sea+spec*.35+vec3(.56,.43,.27)*g+vec3(.065,.12,.14)*(wash+.22*lap)*clear;
           color=mix(color,vec3(.78,.94,.88),max(.64*reef,foam)*(.9-.27*view));
           gl_FragColor=vec4(air(color),1.);
+          #endif
         }
       `:`
         void main(){
           if(elevation<waterLevel)discard;
           vec3 up=radial();
+          #ifdef LEAN_WALL
+            vec3 along=vec3(up.y,-up.x,0.);
+            vec3 normal=normalize(up-along*gradeAt.x*R/(R-elevation)-vec3(0.,0.,gradeAt.y));
+            float slope=1.-dot(normal,up),warm=smoothstep(.37,.78,aridity);
+            vec3 soil=mix(vec3(.26,.445,.315),vec3(.69,.56,.28),warm);
+            vec3 stone=mix(vec3(.37,.41,.48),vec3(.62,.42,.34),warm);
+            vec3 col=mix(soil,stone,smoothstep(.08,.44,slope));
+            float coast=1.-smoothstep(3.,28.,elevation-waterLevel);
+            col=mix(col,vec3(.77,.68,.49),coast*.72);
+            float snow=smoothstep(-300.,520.,elevation-mix(2980.,5280.,warm))*(1.-smoothstep(.19,.57,slope));
+            col=mix(col,vec3(.83,.859,.88),snow);
+            float light=dot(normal,sun());
+            col=col*(.69+.28*smoothstep(-.19,.38,light))+vec3(.035,.049,.073)*(1.-smoothstep(-.14,.28,light));
+            gl_FragColor=vec4(air(col),1.);
+          #else
           vec3 face=normalize(cross(dFdx(world),dFdy(world)));
           if(dot(face,up)<0.)face=-face;
           vec3 along=vec3(up.y,-up.x,0.);
@@ -173,6 +196,7 @@ export function createCylinderPaint(){
             color*=1.+grit*.12+mottle*.20;
           #endif
           gl_FragColor=vec4(air(color),1.);
+          #endif
         }
       `)
     })
