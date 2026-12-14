@@ -138,5 +138,14 @@ export function landmarks(scene:T.Scene,seed:number,terrain:Ground){
     }
     return roof
   }
-  return {update,ground}
+  function reseed(next:number,nextGround:Ground){
+    seed=next
+    terrain=nextGround
+    cache.clear()
+    near=[]
+    cx=cz=Infinity
+    // Reuse the instance buffers, but never show or hit old structures.
+    mesh.count=0
+  }
+  return {update,ground,reseed}
 }

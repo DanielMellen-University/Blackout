@@ -188,5 +188,12 @@ export function level(step:number,seed=73){
     vertices.needsUpdate=true
     return count
   }
-  return {geo,update}
+  function reseed(next:number){
+    seed=next
+    // The next update must replace every cached height, zone and slope,
+    // even when a restart returns to the very same grid cell.
+    xs.fill(NaN)
+    lastX=lastZ=Infinity
+  }
+  return {geo,update,reseed}
 }
