@@ -60,6 +60,10 @@ export function customize(material:ShaderMaterial){
       button.setAttribute('aria-pressed',String(value===draft.pattern || value===draft.scheme))
     })
   }
+  function restoreSaved(){
+    draft={...saved}
+    refresh()
+  }
   function option(group:string,label:string,select:()=>void){
     const button=document.createElement('button')
     // Preserve the saved pattern ID from the first release.
@@ -84,9 +88,14 @@ export function customize(material:ShaderMaterial){
   open.onclick=()=>{
     reset()
     dropDrag()
+    // A prior dialog close event may still be queued on a quick reopen.
+    restoreSaved()
     dialog.showModal()
     dialog.scrollTop=0
-    dialog.querySelector<HTMLButtonElement>('#patterns [aria-pressed=true]')!.focus({preventScroll:true})
+    const selected=dialog.querySelector<HTMLButtonElement>('#patterns [aria-pressed=true]')!
+    selected.focus({preventScroll:true})
+    // A saved pattern can open below the sticky action footer in short windows.
+    selected.scrollIntoView({block:'nearest',inline:'nearest'})
   }
   dialog.querySelector('#cancel')!.addEventListener('click',()=>dialog.close())
   dialog.querySelector('#equip')!.addEventListener('click',()=>{
@@ -95,6 +104,11 @@ export function customize(material:ShaderMaterial){
     catch{open.textContent='Customize · temporary'}
     dialog.close()
   })
-  dialog.onclose=()=>{dropDrag();draft={...saved};refresh();open.focus()}
+  dialog.onclose=()=>{
+    if(dialog.open)return
+    dropDrag()
+    restoreSaved()
+    open.focus()
+  }
   return {dialog,pose}
 }

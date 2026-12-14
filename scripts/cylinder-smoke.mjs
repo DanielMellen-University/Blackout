@@ -14,6 +14,40 @@ async function browserOptions(){
   }
   return {channel:'chrome'}
 }
+async function checkSavedHangarFocus(browser){
+  const narrow=await browser.newPage({viewport:{width:480,height:270},reducedMotion:'reduce'})
+  try{
+    await narrow.addInitScript(()=>{
+      localStorage.setItem('blackout.paint.v1',JSON.stringify({pattern:'Slipstream',scheme:'Midnight'}))
+    })
+    await narrow.goto(server.resolvedUrls.local[0]+'?seed=157',{waitUntil:'domcontentloaded'})
+    await narrow.locator('#loading').waitFor({state:'hidden',timeout:20000})
+    await narrow.keyboard.press('Tab')
+    assert(await narrow.locator('#customize').evaluate(button=>button===document.activeElement))
+    await narrow.keyboard.press('Enter')
+    const chosen=narrow.locator('#patterns [aria-pressed=true]')
+    assert.equal(await chosen.textContent(),'Slipstream')
+    assert(await chosen.evaluate(button=>{
+      const dialog=button.closest('dialog'),a=button.getBoundingClientRect(),b=dialog.getBoundingClientRect()
+      const footer=dialog.querySelector('.actions').getBoundingClientRect()
+      const target=document.elementFromPoint(a.x+a.width*.5,a.y+a.height*.5)
+      return button===document.activeElement&&a.top>=b.top&&a.bottom<=footer.top&&button.contains(target)
+    }),'Focused saved paint must be visible above the Hangar footer')
+    const draft=narrow.locator('#patterns [data-choice="Kestrel"]')
+    await draft.focus()
+    await narrow.keyboard.press('Enter')
+    assert.equal(await draft.getAttribute('aria-pressed'),'true')
+    await narrow.keyboard.press('Escape')
+    await narrow.keyboard.press('Enter')
+    assert.equal(await chosen.textContent(),'Slipstream','Reopen kept the canceled paint draft')
+    assert(await chosen.evaluate(button=>button===document.activeElement),'Reopen focused the canceled paint draft')
+    await narrow.keyboard.press('Escape')
+    await narrow.waitForFunction(()=>!document.getElementById('hangar').open&&document.activeElement.id==='customize',
+      null,{polling:20,timeout:5000})
+    assert.deepEqual(await narrow.evaluate(()=>JSON.parse(localStorage.getItem('blackout.paint.v1'))),
+      {pattern:'Slipstream',scheme:'Midnight'})
+  }finally{await narrow.close()}
+}
 async function checkEarlyGraphicsLoss(browser){
   const boot=await browser.newPage({viewport:{width:640,height:360},reducedMotion:'reduce'})
   const errors=[]
@@ -350,7 +384,8 @@ try{
   assert.deepEqual(errors,[])
   await page.close()
   await checkEarlyGraphicsLoss(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide and screen detail.')
+  await checkSavedHangarFocus(browser)
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed link, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, keyboard guide, saved Hangar focus and screen detail.')
 }finally{
   await browser?.close()
   await server.close()
