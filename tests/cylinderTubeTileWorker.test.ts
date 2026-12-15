@@ -87,4 +87,33 @@ describe('streamed tube worker packets',()=>{
     const missing=createTubeTilePrefetch(73,'radius',()=>{throw Error('No Worker')})
     expect(missing.stats()).toMatchObject({enabled:false,cause:'unavailable'})
   })
+  it('lets a staged consumer claim one packet and abandons a stalled worker once',async()=>{
+    const m=mockPort(),b=createTubeTilePrefetch(616,'twist',()=>m.port)
+    const spec=(id:number):TubeTileSpec=>({id,detailed:false,stitch:[false,false]})
+    const result=b.waitFor(spec(0),100)
+    expect(()=>b.waitFor(spec(2),100)).toThrow('Only one staged')
+    const p=createTubeProfile(616,'twist'),f=createCylinderTerrain(616)
+    m.deliver({type:'tile',token:1,data:buildTubeTileData(p,f,0),buildMs:2})
+    expect((await result)?.data.id).toBe(0)
+    expect(b.stats()).toMatchObject({adopted:1,queued:null,ready:null})
+    expect(await b.waitFor(spec(2),10)).toBeNull()
+    m.deliver({type:'tile',token:2,data:buildTubeTileData(p,f,2),buildMs:2})
+    expect(b.stats()).toMatchObject({enabled:false,adopted:1,queued:null,ready:null})
+    expect(m.stops).toBe(1)
+  })
+  it('can cooperatively stage a full deterministic core without a worker',async()=>{
+    const p=createTubeProfile(43819,'twist'),f=createCylinderTerrain(43819),home=5.25*tubeTileSpan
+    const added:number[]=[],progress:number[]=[]
+    const w=createTubeWindow(p,f,home,{added:t=>added.push(t.id)},1,null,null,false,true)
+    const ready=w.prepare((done,total)=>{expect(total).toBe(3);progress.push(done)})
+    expect(added).toHaveLength(0);expect(progress).toEqual([0])
+    expect(await ready).toEqual({worker:0,sync:3,total:3})
+    expect(added).toEqual([4,5,6]);expect(progress).toEqual([0,1,2,3])
+    const fresh=createTubeWindow(p,createCylinderTerrain(43819),home,{},1)
+    for(let i=0;i<48;i++){
+      const u=circumference*i/48
+      expect(w.cast(u,home)).toEqual(fresh.cast(u,home))
+    }
+    await expect(w.prepare(()=>{})).rejects.toThrow('only be staged once')
+  })
 })

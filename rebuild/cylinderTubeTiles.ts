@@ -63,26 +63,28 @@ export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number,
 }
 export type TubeTile=ReturnType<typeof buildTubeTile>
 type Hooks={added?:(tile:TubeTile)=>void;removed?:(tile:TubeTile)=>void}
+type ReadyTile=ReturnType<TubeTilePrefetch['take']>
+export type TubeWarmup={worker:number;sync:number;total:number}
 
 export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius,
-  detail:readonly [number,number]|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false){
+  detail:readonly [number,number]|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
   if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
   let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
   let boot=true
   const builds:{id:number;source:'worker'|'sync';needed:boolean;mainMs:number;workerMs:number|null;latencyMs:number|null}[]=[]
   const fine=(id:number)=>detail!==null&&id>=detail[0]&&id<=detail[1]
-  function add(id:number,needed=true){
+  const spec=(id:number)=>({id,detailed:fine(id),stitch:[fine(id)&&!fine(id-1),fine(id)&&!fine(id+1)] as const})
+  function add(id:number,needed=true,prepared:ReadyTile=null){
     if(tiles.has(id))return
-    const dense=fine(id)
-    const stitch=[dense&&!fine(id-1),dense&&!fine(id+1)] as const
-    const packet=prefetch?.take(id)
-    if(!packet&&!needed&&prefetch?.request({id,detailed:dense,stitch}))return
+    const plan=spec(id)
+    const packet=prepared??prefetch?.take(id)
+    if(!packet&&!needed&&prefetch?.request(plan))return
     // A camera window never waits for a future message to cover a required
     // tile. The same deterministic builder takes over on misses or failure.
     if(needed&&!packet)prefetch?.neededNow(id)
     const sample=recordBuilds&&!boot,t=sample?performance.now():0
-    const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,dense,stitch)
+    const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,plan.detailed,plan.stitch)
     hooks.added?.(tile)
     tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
     if(sample){
@@ -145,8 +147,32 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     // hull's metric reach. Err toward the exact sampled hull at joins.
     clearsHull(u,h,z,reach){return tiles.get(tubeTileAt(z))?.surface.terrain.clearsHull?.(u,h,z,reach*1.05+.1)??false}
   }
-  fill()
-  boot=false
+  if(!deferred){fill();boot=false}
+  let preparing=false
+  async function prepare(progress:(done:number,total:number)=>void,aborted:()=>boolean=()=>false):Promise<TubeWarmup>{
+    if(!boot||preparing)throw new Error('A tube grid can only be staged once before flight.')
+    preparing=true
+    const first=owner-radius,last=owner+radius,total=last-first+1
+    const result={worker:0,sync:0,total}
+    const ask=(id:number)=>prefetch?.waitFor(spec(id),1800)??Promise.resolve(null)
+    const check=()=>{if(aborted())throw new Error('Variable tube preparation canceled.')}
+    progress(0,total)
+    let upcoming=ask(first)
+    for(let id=first;id<=last;id++){
+      const packet=await upcoming
+      check()
+      if(id<last)upcoming=ask(id+1)
+      // One main-thread activation or synchronous fallback per task.
+      // Permit actual browser input/loading paints even if worker-less.
+      await new Promise<void>(resolve=>setTimeout(resolve,0))
+      check()
+      add(id,true,packet)
+      if(packet)result.worker++;else result.sync++
+      progress(id-first+1,total)
+    }
+    boot=false
+    return result
+  }
   function stats(){
     let samples=0,refined=0
     for(const tile of tiles.values()){
@@ -157,5 +183,5 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
       first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius],
       ...(recordBuilds?{builds:builds.slice()}:{})}
   }
-  return {terrain,cast,maintain,stats,tile:(id:number)=>tiles.get(id)}
+  return {terrain,cast,maintain,stats,prepare,tile:(id:number)=>tiles.get(id)}
 }

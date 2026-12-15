@@ -7,7 +7,7 @@ import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
 import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
 import { createTubeTilePrefetch } from './cylinderTubeTilePrefetch'
-import { tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
+import { tubeTileSpan,tubeWindowRadius,type TubeWarmup } from './cylinderTubeTiles'
 import { start,type FlightSpace } from './race'
 import type { TerrainQuery } from './terrainQuery'
 
@@ -19,17 +19,18 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const params=new URLSearchParams(location.search),choice=params.get('shape')
   const mode:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
   const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
-  function prepare(worldSeed:number){
+  function prepare(worldSeed:number,deferred=false){
     const profile=createTubeProfile(worldSeed,mode),field=createCylinderTerrain(worldSeed),bay=profile.chamber(0)
     const home=Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
     const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode):null
-    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1')
+    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
     const motion=createTubeFlight(profile,origin)
-    const launchY=Math.max(23500,stream.window.terrain.surface(field.launchArc,home)+7000)
-    return {profile,field,home,prefetch,stream,motion,launchY}
+    return {profile,field,home,prefetch,stream,motion,launchY:NaN,warmup:null as TubeWarmup|null}
   }
-  let alive=true,active=prepare(seed),x=active.field.launchArc,y=active.launchY,z=active.home,triangles=0
+  type Prepared=ReturnType<typeof prepare>
+  type Progress=(done:number,total:number)=>void
+  let active:Prepared,pending:Prepared|null=null,alive=true,x=0,y=0,z=0,triangles=0
   const terrain:TerrainQuery={
     height:(u,v)=>active.stream.window.terrain.height(u,v),
     surface:(u,v)=>active.stream.window.terrain.surface(u,v),
@@ -43,15 +44,37 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     frame.move(active.profile,active.stream.rebase(z),terrain,{x,y,z})
   }
   const floor=frame.floor
-  function free(entry:typeof active){entry.prefetch?.close();entry.stream.dispose()}
-  function restart(requested?:number){
+  function free(entry:Prepared){entry.prefetch?.close();entry.stream.dispose()}
+  function nextSeed(requested?:number){
     const draw=requested??randomSeed()
-    seed=requested===undefined&&draw===seed?(draw+1)>>>0:draw
-    const next=prepare(seed),old=active
-    active=next;free(old)
+    return requested===undefined&&draw===seed?(draw+1)>>>0:draw
+  }
+  function finish(next:Prepared,newSeed:number){
+    const old=active
+    next.launchY=Math.max(23500,next.stream.window.terrain.surface(next.field.launchArc,next.home)+7000)
+    active=next;seed=newSeed
+    if(old)free(old)
     move(active.field.launchArc,active.launchY,active.home)
     setGroundHeightSampler(floor)
   }
+  function restart(requested?:number){
+    const newSeed=nextSeed(requested)
+    finish(prepare(newSeed),newSeed)
+  }
+  async function stage(newSeed:number,progress:Progress){
+    if(!alive||pending)throw new Error('A preview world is already being prepared or is closed.')
+    const next=prepare(newSeed,true)
+    pending=next
+    try{
+      next.warmup=await next.stream.window.prepare(progress,()=>!alive||pending!==next)
+      finish(next,newSeed)
+    }catch(error){
+      if(pending===next)free(next)
+      throw error
+    }finally{if(pending===next)pending=null}
+  }
+  const prime=(progress:Progress)=>stage(seed,progress)
+  const prepareRestart=(requested:number|undefined,progress:Progress)=>stage(nextSeed(requested),progress)
   function launch(){
     const p=start(cylinderPace.cruise)
     p.x=active.field.launchArc;p.y=active.launchY;p.z=active.home
@@ -94,17 +117,19 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function snapshot(){
     const hit=active.stream.window.cast(x,z)
-    return {seed,mode,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+    return {seed,mode,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
       sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
   }
   function dispose(){
     if(!alive)return
-    alive=false;free(active);setGroundHeightSampler(null)
+    alive=false
+    if(pending){free(pending);pending=null}
+    if(active)free(active)
+    setGroundHeightSampler(null)
   }
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
-  move(x,y,z);setGroundHeightSampler(floor)
   return {world:{terrain,restart,get seed(){return seed},get launchY(){return active.launchY}},
     flight,launch,move,draw,crashAt,floor,pauseStreaming,dispose,
     shadeJet(_a:number,_x:number,_z:number,key:T.Vector4){key.set(0,0,0,-1)},
-    stats:snapshot,snapshot}
+    stats:snapshot,snapshot,prime,prepareRestart}
 }

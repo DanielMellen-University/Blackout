@@ -82,6 +82,12 @@ const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
 const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
+const tubeLoader=previewTube&&cylinder&&'prime'in cylinder?cylinder:null
+function tubeLoadingProgress(done:number,total:number){
+  if((done===0||done%4===0||done===total)&&!el('loading').hasAttribute('data-waiting-for-graphics'))
+    el('stage').textContent='Preparing preview terrain · '+done+'/'+total
+}
+if(tubeLoader)await worldChunk(tubeLoader.prime(tubeLoadingProgress))
 const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
   landmarks:params.get('landmarks')==='1', field:stream?.createWorld ?? archipelago?.createArchipelago,
   createGrid:atlas?.createGrid
@@ -232,6 +238,7 @@ function launch(){
 }
 let p=launch(), phase:Phase='ready', last=performance.now()
 let pendingHandoff: 'ready'|'flying'|null=null
+let previewWaiting=false,previewPrepared=false,previewAfterGraphics:(()=>void)|null=null
 let deckReturnTap: {time:number,x:number,y:number}|undefined
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
@@ -326,7 +333,11 @@ function showPanel(title:string,detail:string){
 function fly(resume=false,fromLaunch=false){
   // A second R/Enter before the new view appears belongs to the
   // same handoff, not to a second world.
-  if(graphicsLost||pendingHandoff===phase)return
+  if(graphicsLost||pendingHandoff===phase||previewTube&&previewWaiting)return
+  if(previewTube&&tubeLoader&&!resume&&!previewPrepared&&(!fromLaunch||requestedWorld===undefined||world.seed!==requestedWorld)){
+    stageTubeLaunch(fromLaunch)
+    return
+  }
   burst.clear()
   keys.clear()
   phase='flying'
@@ -336,7 +347,8 @@ function fly(resume=false,fromLaunch=false){
       // A seed link is drawn in the menu already. Keep its prepared
       // terrain, but start the flight and cameras like any other launch.
       if(world.seed!==requestedWorld)cylinder.world.restart(requestedWorld)
-    }else world.restart()
+    }else if(!previewTube||!previewPrepared)world.restart()
+    if(previewTube)previewPrepared=false
     requestedWorld=undefined
     p=launch()
     daylight?.reset(world.seed)
@@ -352,6 +364,29 @@ function fly(resume=false,fromLaunch=false){
   sound.enter()
   last=performance.now()
   queueFrame()
+}
+function stageTubeLaunch(fromLaunch:boolean){
+  previewWaiting=true
+  keys.clear();sound.leave();pauseTerrainWork()
+  hud.hidden=true
+  const loading=el('loading')
+  loading.hidden=false
+  tubeLoadingProgress(0,33)
+  void tubeLoader!.prepareRestart(fromLaunch?requestedWorld:undefined,tubeLoadingProgress).then(()=>{
+    const finish=()=>{
+      previewWaiting=false;previewPrepared=true;loading.hidden=true
+      fly(false,fromLaunch)
+    }
+    if(graphicsLost)previewAfterGraphics=finish
+    else finish()
+  },()=>{
+    loading.dataset.loadError=''
+    el('stage').textContent='Preview terrain couldn’t prepare'
+    const help=el('loading-help'),retry=el('loading-retry')
+    help.textContent='Reload Blackout to try the preview again.'
+    help.hidden=false;retry.hidden=false;retry.onclick=()=>location.reload()
+    retry.focus()
+  })
 }
 const worldReadout=()=>cylinder?`   ·   World ${world.seed}`:''
 function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'+worldReadout()}
@@ -462,6 +497,10 @@ canvas.addEventListener('webglcontextrestored',()=>{
   playButton.removeAttribute('disabled')
   el('restart').removeAttribute('disabled')
   if(returnToPlay&&!deck.hidden&&!hangar.dialog.open&&!manual.open)playButton.focus({preventScroll:true})
+  if(previewTube&&previewAfterGraphics){
+    const finish=previewAfterGraphics
+    previewAfterGraphics=null;finish()
+  }
   last=performance.now()
   resize(true)
 })
@@ -561,7 +600,7 @@ function updateTerrain(x:number,z:number,dt=0){
   biomeMap?.(world.seed,x,z)
 }
 function frame(now:number){
-  if(graphicsLost)return
+  if(graphicsLost||previewTube&&previewWaiting)return
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return

@@ -1,7 +1,7 @@
 import { build,preview } from 'vite'
 import { chromium } from 'playwright-core'
 import binary from '@sparticuz/chromium'
-import { mkdir,writeFile } from 'node:fs/promises'
+import { mkdir,readFile,writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { compareTubePictures } from './cylinder-tube-pixels.mjs'
@@ -106,6 +106,9 @@ try{
   await page.locator('#play').focus();await page.keyboard.press('Enter')
   assert.equal((await tick(page,0)).phase,'flying')
   await page.keyboard.press('r')
+  await page.waitForFunction(()=>!document.getElementById('loading').hidden,null,{polling:20,timeout:5000})
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>document.getElementById('loading').hidden,null,{polling:20,timeout:45000})
   const restarted=await tick(page,0)
   assert(restarted.phase==='flying'&&restarted.seed===43819&&restarted.seed!==before.seed)
   assert.equal(restarted.speed,3000);assert.equal(restarted.time,0)
@@ -139,6 +142,12 @@ try{
   assert.equal(typedWorkers().length,0)
   assert.deepEqual(errors,[])
   assert(requests.some(v=>/cylinderTubePreviewWorld-/.test(v)))
+  const previous=process.env.TUBE_TITLE_REFERENCE,previewParity=[]
+  if(previous)for(const base of ['Title','orbit','cockpit','chase','Impact']){
+    const name='Blackout-Variable-Tube-Native-'+base+'.png'
+    const a=await readFile(resolve(previous,name)),b=await readFile(resolve(dir,name))
+    previewParity.push({name,...await compareTubePictures(page,a,b,'preserved variable preview '+base)})
+  }
   await page.close()
 
   const defaults=[]
@@ -171,7 +180,7 @@ try{
     assert.equal(comparisons[key].changed,0)
   }
   for(const s of defaults)await s.page.close()
-  const proof={before,boosted,views,paused,restarted,impact,report,standard:defaults.map(s=>s.hud),comparisons,errors}
+  const proof={before,boosted,views,paused,restarted,impact,report,standard:defaults.map(s=>s.hud),comparisons,previewParity,errors}
   await writeFile(resolve(dir,'native-title-proof.json'),JSON.stringify(proof,null,2)+'\n')
   console.log(JSON.stringify({mode:'tube-preview',seed:before.seed,boostSpeed:boosted.speed,worldSpeed:boosted.worldSpeed,
     travelKm:(boosted.station-before.station)/1000,cameras:views.map(p=>p.camera),newSeed:restarted.seed,

@@ -7,7 +7,7 @@ import { createTubeWindow,tubeTileAt,tubeWindowRadius } from './cylinderTubeTile
 import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
 
 export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false,offscreen=false,
-  prefetch:TubeTilePrefetch|null=null,recordBuilds=false){
+  prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
   const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const start=tubeTileAt(home)
@@ -21,7 +21,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
       const entry=visuals.get(t.id)!
       scene.remove(entry.scenery.scene);entry.scenery.dispose();visuals.delete(t.id)
     }
-  },tubeWindowRadius,detailed?[start-1,start+3]:null,prefetch,recordBuilds)
+  },tubeWindowRadius,detailed?[start-1,start+3]:null,prefetch,recordBuilds,deferred)
   let previous:ReturnType<typeof window.maintain>|undefined
   let space=createTubeFlight(profile,[0,0,0])
   function rebase(z:number){
