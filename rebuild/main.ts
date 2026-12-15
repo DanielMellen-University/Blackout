@@ -5,17 +5,18 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
+import { selectRebuildWorld } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
-const choice=params.get('terrain')
-const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
-// The ordinary production build cannot select the geometry experiment.
-// Even the special preview build requires an explicit URL opt-in.
-const previewTube=import.meta.env.MODE==='tube-preview'&&isCylinder&&params.get('preview')==='variable-cylinder'
-const place=previewTube?'Variable cylinder preview':isCylinder?'Cylinder':'Random World'
+const selection=selectRebuildWorld(params.get('terrain'),oldCapture)
+const variableTube=selection==='variable-cylinder'
+const isCylinder=variableTube||selection==='constant-cylinder'
+// Keep existing shared preview links usable without a special build mode.
+const previewLink=variableTube&&params.get('preview')==='variable-cylinder'
+const place=previewLink?'Variable cylinder preview':variableTube?'Variable cylinder':isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
@@ -26,11 +27,11 @@ let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
 
 el('stage').textContent='Preparing '+place
-el('flight-world-label').textContent=previewTube?'Variable cylinder · preview':isCylinder?'Cylinder habitat':'Random World'
+el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':variableTube?'Variable cylinder':isCylinder?'Cylinder habitat':'Random World'
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
 type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
-const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(previewTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
+const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(variableTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
 void pendingCylinder?.catch(()=>{})
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
@@ -64,7 +65,7 @@ const scene = new T.Scene()
 const views = new CameraSystem(canvas)
 views.attachToScene(scene)
 // Keep the original inlet and both historical archipelago links playable.
-const v2=!isCylinder&&choice!=='classic'
+const v2=selection==='archipelago'
 // The horizontal clipmap footprint is unchanged, but the vertical
 // separation of a summit and a valley can exceed the old 85 km plane.
 views.camera.far=isCylinder ? cylinderNearRange : v2 ? 260000 : 85000
@@ -82,10 +83,10 @@ const archipelago=fallback?.[1]??null,inletArt=fallback?.[2]??null
 const atlas=archipelago?.createTerrainAtlas()
 const stream=shot ? undefined : archipelago?.createTerrainStream()
 const cylinder=pendingCylinder?(await worldChunk(pendingCylinder)).createCylinderWorld(scene,requestedWorld,params.get('cylinderWorkers')!=='off',lowQuality):null
-const tubeLoader=previewTube&&cylinder&&'prime'in cylinder?cylinder:null
+const tubeLoader=variableTube&&cylinder&&'prime'in cylinder?cylinder:null
 function tubeLoadingProgress(done:number,total:number){
   if((done===0||done%4===0||done===total)&&!el('loading').hasAttribute('data-waiting-for-graphics'))
-    el('stage').textContent='Preparing preview terrain · '+done+'/'+total
+    el('stage').textContent='Preparing terrain · '+done+'/'+total
 }
 if(tubeLoader)await worldChunk(tubeLoader.prime(tubeLoadingProgress))
 const oldWorld=fallback?.[0].createFlightWorld(scene,shot?.seed,{
@@ -209,7 +210,7 @@ const sky=isCylinder?undefined:surface(new T.SphereGeometry(3400,48,24),archipel
   gl_FragColor=vec4(col,1.);
 `)
 if(sky){sky.material.depthWrite=false;sky.renderOrder=-2}
-const terrainDiagnostics=import.meta.env.DEV && !previewTube && params.get('terrainStats')==='1'
+const terrainDiagnostics=import.meta.env.DEV && !variableTube && params.get('terrainStats')==='1'
   ? await import('./terrainStats') : null
 const stats=!cylinder?terrainDiagnostics?.createTerrainStats(atlas?.bytes,stream?.stats):null
 type StockCylinder=ReturnType<typeof import('./cylinderWorld').createCylinderWorld>
@@ -259,12 +260,13 @@ if(isCylinder){
   })
 }
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
-if(previewTube){
+if(previewLink){
   const exit=document.createElement('button')
   exit.type='button';exit.id='exit-tube-preview';exit.textContent='Exit cylinder preview'
   exit.onclick=()=>{
     const url=new URL(location.href)
     for(const field of ['preview','previewStats','tileBuild','shape'])url.searchParams.delete(field)
+    url.searchParams.set('terrain','constant')
     location.assign(url.href)
   }
   el('home').after(exit)
@@ -289,11 +291,11 @@ if(isCylinder){
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 const speedReading=()=>Math.round(p.speed)
 const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(0,clearance))
-if(previewTube&&cylinder&&'snapshot'in cylinder&&params.get('previewStats')==='1'){
-  const read=cylinder.snapshot
+if(tubeLoader&&params.get('previewStats')==='1'){
+  const read=tubeLoader.snapshot
   Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
     station:p.z,arc:p.x,elevation:p.y,clearance:terrain.agl(p.x,p.y,p.z),speed:p.speed,
-    worldSpeed:p.speed*(cylinder.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
+    worldSpeed:p.speed*(tubeLoader.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
     impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
 }
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
@@ -333,8 +335,8 @@ function showPanel(title:string,detail:string){
 function fly(resume=false,fromLaunch=false){
   // A second R/Enter before the new view appears belongs to the
   // same handoff, not to a second world.
-  if(graphicsLost||pendingHandoff===phase||previewTube&&previewWaiting)return
-  if(previewTube&&tubeLoader&&!resume&&!previewPrepared&&(!fromLaunch||requestedWorld===undefined||world.seed!==requestedWorld)){
+  if(graphicsLost||pendingHandoff===phase||previewWaiting)return
+  if(tubeLoader&&!resume&&!previewPrepared&&(!fromLaunch||requestedWorld===undefined||world.seed!==requestedWorld)){
     stageTubeLaunch(fromLaunch)
     return
   }
@@ -347,8 +349,8 @@ function fly(resume=false,fromLaunch=false){
       // A seed link is drawn in the menu already. Keep its prepared
       // terrain, but start the flight and cameras like any other launch.
       if(world.seed!==requestedWorld)cylinder.world.restart(requestedWorld)
-    }else if(!previewTube||!previewPrepared)world.restart()
-    if(previewTube)previewPrepared=false
+    }else if(!previewPrepared)world.restart()
+    previewPrepared=false
     requestedWorld=undefined
     p=launch()
     daylight?.reset(world.seed)
@@ -381,9 +383,9 @@ function stageTubeLaunch(fromLaunch:boolean){
     else finish()
   },()=>{
     loading.dataset.loadError=''
-    el('stage').textContent='Preview terrain couldn’t prepare'
+    el('stage').textContent='Terrain couldn’t prepare'
     const help=el('loading-help'),retry=el('loading-retry')
-    help.textContent='Reload Blackout to try the preview again.'
+    help.textContent='Reload Blackout to try preparing the terrain again.'
     help.hidden=false;retry.hidden=false;retry.onclick=()=>location.reload()
     retry.focus()
   })
@@ -497,7 +499,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
   playButton.removeAttribute('disabled')
   el('restart').removeAttribute('disabled')
   if(returnToPlay&&!deck.hidden&&!hangar.dialog.open&&!manual.open)playButton.focus({preventScroll:true})
-  if(previewTube&&previewAfterGraphics){
+  if(previewAfterGraphics){
     const finish=previewAfterGraphics
     previewAfterGraphics=null;finish()
   }
@@ -600,7 +602,7 @@ function updateTerrain(x:number,z:number,dt=0){
   biomeMap?.(world.seed,x,z)
 }
 function frame(now:number){
-  if(graphicsLost||previewTube&&previewWaiting)return
+  if(graphicsLost||previewWaiting)return
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
