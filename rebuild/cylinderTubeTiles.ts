@@ -1,0 +1,122 @@
+import { Vector3 } from 'three'
+import { cylinderColumns,cylinderStep } from './cylinderCoordinates'
+import { tubePoint,type TubeVector } from './cylinderTubeProfile'
+import { buildTubeLattice,createTubeSurface,type TubeProfile,type TubeSampler } from './cylinderTubeSurface'
+import { joinTubeShore } from './cylinderTubeShore'
+import type { TerrainQuery } from './terrainQuery'
+
+const rowStep=1024,cells=24,columns=128,quantum=1/16
+export const tubeTileSpan=rowStep*cells*cylinderStep
+// The existing shader finishes blending into clear sky at 3.25 Mm.
+// Over 3.6 Mm of centreline remains in either direction, even on a shift.
+export const tubeWindowRadius=16
+export const tubeTileAt=(z:number)=>Math.floor(z/tubeTileSpan)
+const rounded=(x:number)=>Math.round(x/quantum)*quantum
+
+export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number){
+  if(!Number.isSafeInteger(id))throw new RangeError('Expected a whole tube tile number.')
+  const mid=(id+.5)*tubeTileSpan
+  const c=profile.section(mid).center,origin:TubeVector=[Math.round(c[0]),Math.round(c[1]),Math.round(c[2])]
+  const j0=id*cells*rowStep,j1=j0+cells*rowStep
+  const lattice=buildTubeLattice(profile,field,Array.from({length:cells+1},(_,i)=>j0+i*rowStep),
+    columns,origin,Math.floor(mid/65536)*65536,quantum)
+  const shore=joinTubeShore(lattice,quantum)
+  // Each side looks one row over the same boundary. Geometries can retire
+  // independently without changing the grade or paint of their neighbors.
+  function edges(sea:boolean){
+    const N=columns+1,k=sea?2:0,sample=new Float32Array(3)
+    const n=new Vector3(),a=new Vector3(),b=new Vector3(),du=new Vector3(),dz=new Vector3()
+    return [j0,j1].map(row=>{
+      const data=new Float32Array(N*3),section=profile.section(row*cylinderStep)
+      const prev=profile.section((row-rowStep)*cylinderStep),next=profile.section((row+rowStep)*cylinderStep)
+      const point=(target:Vector3,s:typeof section,i:number,j:number)=>{
+        const wrapped=(i+columns)%columns
+        field.renderSample(wrapped*cylinderColumns/columns,j,sample,0)
+        const p=tubePoint(s,wrapped/columns*2*Math.PI,sample[k]!)
+        return target.set(rounded(p[0]),rounded(p[1]),rounded(p[2]))
+      }
+      for(let i=0;i<columns;i++){
+        du.subVectors(point(a,section,i+1,row),point(b,section,i-1,row))
+        dz.subVectors(point(a,next,i,row+rowStep),point(b,prev,i,row-rowStep))
+        // The same face winding as the interior index buffer.
+        n.crossVectors(dz,du).normalize().toArray(data,i*3)
+      }
+      data.set(data.subarray(0,3),3*columns)
+      return data
+    }) as [Float32Array,Float32Array]
+  }
+  return {id,origin,lattice,shore,landEdges:edges(false),waterEdges:edges(true),surface:createTubeSurface(profile,lattice,shore)}
+}
+export type TubeTile=ReturnType<typeof buildTubeTile>
+type Hooks={added?:(tile:TubeTile)=>void;removed?:(tile:TubeTile)=>void}
+
+export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius){
+  if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
+  const tiles=new Map<number,TubeTile>()
+  let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
+  function add(id:number){
+    if(tiles.has(id))return
+    const tile=buildTubeTile(profile,field,id)
+    hooks.added?.(tile)
+    tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
+  }
+  function remove(id:number,tile:TubeTile){
+    hooks.removed?.(tile);tiles.delete(id);evicted++
+  }
+  function fill(){
+    for(let id=owner-radius;id<=owner+radius;id++)add(id)
+  }
+  function maintain(z:number){
+    const id=tubeTileAt(z)
+    if(id!==owner){
+      owner=id;shifts++
+      for(const [t,tile]of tiles)if(Math.abs(t-owner)>radius+1)remove(t,tile)
+      fill()
+    }
+    const fraction=z/tubeTileSpan-owner
+    if(fraction>.60)add(owner+radius+1)
+    else if(fraction<.40)add(owner-radius-1)
+    return tiles.get(owner)!
+  }
+  // Meter-scale grace only for closed, shared borders. This is not a
+  // fallback height field: every result is a triangle present on screen.
+  const halo=2
+  function cast(u:number,z:number,bare=false){
+    const id=tubeTileAt(z)
+    const local=tiles.get(id)?.surface.cast(u,z,bare,halo)??null
+    const frac=z-id*tubeTileSpan
+    const adjacent=frac<halo?id-1:tubeTileSpan-frac<halo?id+1:undefined
+    if(adjacent===undefined)return local
+    const other=tiles.get(adjacent)?.surface.cast(u,z,bare,halo)??null
+    return !local||other&&other.height>local.height?other:local
+  }
+  let lu=NaN,lz=NaN,last:NonNullable<ReturnType<typeof cast>>
+  function ground(u:number,z:number){
+    // A retired tile must never be returned out of the visible cache.
+    if(u!==lu||z!==lz||!tiles.has(tubeTileAt(z))){
+      const hit=cast(u,z)
+      if(hit===null)throw new RangeError('No drawn surface at this streamed flight position.')
+      lu=u;lz=z;last=hit
+    }
+    return last
+  }
+  const terrain:TerrainQuery={
+    height:(u,z)=>cast(u,z,true)?.height??ground(u,z).height,
+    surface:(u,z)=>ground(u,z).height,
+    agl:(u,h,z)=>h-ground(u,z).height,
+    isWater:(u,z)=>ground(u,z).water,
+    sampleMany(pairs,output){
+      if(pairs.length%2||pairs.length/2>output.length)throw new RangeError('Expected x,z pairs and enough output.')
+      for(let i=0;i<pairs.length;i+=2)output[i/2]=ground(pairs[i]!,pairs[i+1]!).height
+    },
+    // Bending can make the axial chart change by more than the rigid
+    // hull's metric reach. Err toward the exact sampled hull at joins.
+    clearsHull(u,h,z,reach){return tiles.get(tubeTileAt(z))?.surface.terrain.clearsHull?.(u,h,z,reach*1.05+.1)??false}
+  }
+  fill()
+  function stats(){
+    return {owner,shifts,created,evicted,peak,resident:tiles.size,
+      first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius]}
+  }
+  return {terrain,cast,maintain,stats,tile:(id:number)=>tiles.get(id)}
+}

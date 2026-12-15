@@ -2,19 +2,23 @@ import * as T from 'three'
 import { cylinderMaterials,terrainLayers } from './cylinderMaterials'
 import { cylinderGrain } from './cylinderPaint'
 import type { TubeLattice } from './cylinderTubeSurface'
+import type { TubeShore } from './cylinderTubeShore'
 
-export function createTubeScenery(lattice:TubeLattice){
-  const scene=new T.Scene(),grain=cylinderGrain()
-  const inward=new T.BufferAttribute(lattice.inward,3),bed=new T.BufferAttribute(lattice.bed,3),chart=new T.BufferAttribute(lattice.chart,2)
+type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;
+  landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
+export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
+  const scene=new T.Scene(),grain=options.grain??cylinderGrain()
+  const {shore}=options,data=shore??lattice
+  const inward=new T.BufferAttribute(data.inward,3),bed=new T.BufferAttribute(data.bed,3),chart=new T.BufferAttribute(data.chart,2)
   // A box covers the actual warped vertices of each complete axial strip.
   // No assumptions about tube direction, radius, camera, or what's land.
-  const boxPoint=new T.Vector3(),view=new T.Frustum(),clip=new T.Matrix4()
+  const boxPoint=new T.Vector3(),view=new T.Frustum(),clip=new T.Matrix4(),placed=new T.Box3()
   const bounds=Array.from({length:lattice.rows-1},(_,row)=>{
     const box=new T.Box3()
     for(const data of [lattice.rock,lattice.water])for(let k=row*lattice.span;k<(row+2)*lattice.span;k++){
       box.expandByPoint(boxPoint.fromArray(data,3*k))
     }
-    return box.expandByScalar(.05)
+    return box.expandByScalar(shore?.08:.05)
   })
   function offsets(faces:Uint32Array){
     const index=new Uint32Array(lattice.rows)
@@ -27,25 +31,41 @@ export function createTubeScenery(lattice:TubeLattice){
   }
   const make=(sea:boolean)=>{
     const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.BufferAttribute(sea?lattice.water:lattice.rock,3))
+    geometry.setAttribute('position',new T.BufferAttribute(sea?data.water:data.rock,3))
     geometry.setAttribute('inward',inward);geometry.setAttribute('bed',bed);geometry.setAttribute('chart',chart)
-    geometry.setIndex(new T.BufferAttribute(sea?lattice.waterFaces:lattice.landFaces,1))
+    geometry.setIndex(new T.BufferAttribute(sea?data.waterFaces:data.landFaces,1))
     geometry.computeVertexNormals()
-    const n=geometry.getAttribute('normal'),average=new T.Vector3()
+    const n=geometry.getAttribute('normal') as T.BufferAttribute,average=new T.Vector3()
     for(let row=0;row<lattice.rows;row++){
       const a=row*lattice.span,b=a+lattice.columns
       average.set(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize()
       n.setXYZ(a,average.x,average.y,average.z);n.setXYZ(b,average.x,average.y,average.z)
     }
+    const edges=sea?options.waterEdges:options.landEdges
+    if(edges){
+      const last=(lattice.rows-1)*lattice.span
+      n.set(edges[0]);n.set(edges[1],3*last)
+      if(shore)for(const [i,{a,b,t}]of shore.joins.entries()){
+        if(b>=lattice.span&&a<last)continue
+        average.set(
+          n.getX(a)*(1-t)+n.getX(b)*t,
+          n.getY(a)*(1-t)+n.getY(b)*t,
+          n.getZ(a)*(1-t)+n.getZ(b)*t
+        ).normalize()
+        n.setXYZ(shore.baseCount+i,average.x,average.y,average.z)
+      }
+    }
     const shader=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{grain:{value:grain}},defines:sea?{WATER:1}:{},
+      side:T.DoubleSide,uniforms:{grain:{value:grain}},
+      defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},
       vertexShader:`
         attribute vec3 bed,inward;
         attribute vec2 chart;
         varying vec3 point,rockNormal,upDraft,data;
         varying vec2 station;
         void main(){
-          point=position;rockNormal=normal;upDraft=inward;data=bed;station=chart;
+          point=${options.translated?'(modelMatrix*vec4(position,1.)).xyz':'position'};
+          rockNormal=normal;upDraft=inward;data=bed;station=chart;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader:`
@@ -58,10 +78,12 @@ export function createTubeScenery(lattice:TubeLattice){
         void main(){
           elevation=data.x;aridity=data.y;waterLevel=data.z;
           float bank=elevation-waterLevel;
-          #ifdef WATER
-            if(bank>0.)discard;
-          #else
-            if(bank<0.)discard;
+          #ifndef JOINED_SHORE
+            #ifdef WATER
+              if(bank>0.)discard;
+            #else
+              if(bank<0.)discard;
+            #endif
           #endif
           vec3 up=normalize(upDraft),normal=normalize(rockNormal),toEye=cameraPosition-point;
           if(dot(normal,up)<0.)normal=-normal;
@@ -89,14 +111,28 @@ export function createTubeScenery(lattice:TubeLattice){
     return mesh
   }
   const land=make(false),water=make(true)
-  const ranges=[{mesh:land,rows:offsets(lattice.landFaces)},{mesh:water,rows:offsets(lattice.waterFaces)}]
-  function select(camera:T.PerspectiveCamera,limited=true){
+  const byRow=(faces:Uint32Array,perFace?:Uint32Array)=>perFace
+    ?Uint32Array.from({length:lattice.rows},(_,row)=>perFace[row*lattice.columns*2]!)
+    :offsets(faces)
+  const ranges=[
+    {mesh:land,rows:byRow(data.landFaces,shore?.landAt)},
+    {mesh:water,rows:byRow(data.waterFaces,shore?.waterAt)}
+  ]
+  function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum){
     let first=0,end=bounds.length
     if(limited){
-      camera.updateMatrixWorld()
-      view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-      while(first<end&&!view.intersectsBox(bounds[first]!))first++
-      while(end>first&&!view.intersectsBox(bounds[end-1]!))end--
+      if(!sharedView){
+        camera.updateMatrixWorld()
+        view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      }
+      const frustum=sharedView??view
+      const visible=(box:T.Box3)=>{
+        if(!options.translated)return frustum.intersectsBox(box)
+        placed.copy(box).translate(scene.position)
+        return placed.distanceToPoint(camera.position)<3_255_000&&frustum.intersectsBox(placed)
+      }
+      while(first<end&&!visible(bounds[first]!))first++
+      while(end>first&&!visible(bounds[end-1]!))end--
     }
     for(const {mesh,rows}of ranges){
       const start=rows[first]!,count=rows[end]!-start
@@ -105,6 +141,6 @@ export function createTubeScenery(lattice:TubeLattice){
   }
   return {scene,select,dispose(){
     for(const m of [land,water]){m.geometry.dispose();m.material.dispose()}
-    grain.dispose()
+    if(!options.grain)grain.dispose()
   }}
 }

@@ -1,0 +1,39 @@
+import * as T from 'three'
+import { cylinderGrain } from './cylinderPaint'
+import { createTubeFlight } from './cylinderTubeFlight'
+import { createTubeScenery } from './cylinderTubeScenery'
+import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
+import { createTubeWindow } from './cylinderTubeTiles'
+
+export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number){
+  const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
+  const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
+  const window=createTubeWindow(profile,field,home,{
+    added(t){
+      const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,landEdges:t.landEdges,waterEdges:t.waterEdges})
+      visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
+    },
+    removed(t){
+      const entry=visuals.get(t.id)!
+      scene.remove(entry.scenery.scene);entry.scenery.dispose();visuals.delete(t.id)
+    }
+  })
+  let previous:ReturnType<typeof window.maintain>|undefined
+  let space=createTubeFlight(profile,[0,0,0])
+  function rebase(z:number){
+    const owner=window.maintain(z)
+    if(owner!==previous){space=createTubeFlight(profile,owner.origin);previous=owner}
+    return space
+  }
+  const select=(camera:T.PerspectiveCamera)=>{
+    if(!previous)throw new Error('Streamed tube camera needs a render origin.')
+    const [x,y,z]=previous.origin
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {scenery,origin}of visuals.values()){
+      scenery.scene.position.set(origin[0]-x,origin[1]-y,origin[2]-z)
+      scenery.select(camera,true,frustum)
+    }
+  }
+  return {scene,select,rebase,window}
+}

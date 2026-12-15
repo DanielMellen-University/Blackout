@@ -1,6 +1,7 @@
 import { Box3, Ray, Triangle, Vector3 } from 'three'
 import { circumference,cylinderColumns,cylinderRadius,cylinderStep } from './cylinderCoordinates'
 import { tubePoint,type createTubeProfile,type TubeVector } from './cylinderTubeProfile'
+import type { TubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
 
 export type TubeProfile=ReturnType<typeof createTubeProfile>
@@ -8,7 +9,7 @@ export type TubeSampler={renderSample:(i:number,j:number,out:Float32Array,k:numb
 
 /** Static survey mesh. The browser and contact solver share these exact buffers. */
 export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:readonly number[],
-  columns:number,origin:TubeVector,originStation:number){
+  columns:number,origin:TubeVector,originStation:number,quantum=0){
   if(!Number.isInteger(columns)||columns<8||cylinderColumns%columns||stations.length<2
     ||stations.some((s,i)=>!Number.isInteger(s)||i>0&&s<=stations[i-1]!))throw new RangeError('Invalid tube survey lattice')
   const span=columns+1,rows=stations.length,n=span*rows
@@ -16,7 +17,10 @@ export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:
   const inward=new Float32Array(n*3),chart=new Float32Array(n*2)
   const landFaces:number[]=[],waterFaces:number[]=[]
   function put(dst:Float32Array,k:number,world:TubeVector){
-    for(let i=0;i<3;i++)dst[k+i]=world[i]!-origin[i]!
+    for(let i=0;i<3;i++){
+      const v=world[i]!
+      dst[k+i]=(quantum?Math.round(v/quantum)*quantum:v)-origin[i]!
+    }
   }
   for(const [j,row]of stations.entries()){
     const station=row*cylinderStep,section=profile.section(station)
@@ -48,7 +52,7 @@ export type TubeLattice=ReturnType<typeof buildTubeLattice>
 
 type Bounds={box:Box3;x0:number;x1:number;z0:number;z1:number;children?:readonly [Bounds,Bounds]}
 const vertex=(dst:Vector3,a:Float32Array,i:number)=>dst.set(a[3*i]!,a[3*i+1]!,a[3*i+2]!)
-export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice){
+export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?:TubeShore){
   const {span,rock,water,origin,signed}=lattice
   const scratch=new Vector3()
   function partition(x0:number,x1:number,z0:number,z1:number):Bounds{
@@ -65,7 +69,7 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice){
       n.children=[partition(x0,x1,z0,mid),partition(x0,x1,mid,z1)]
     }
     if(n.children)box.union(n.children[0].box).union(n.children[1].box)
-    box.expandByScalar(.00001)
+    box.expandByScalar(shore?.06:.00001)
     return n
   }
   const root=partition(0,lattice.columns,0,lattice.rows-1)
@@ -73,7 +77,7 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice){
   let nearest=0,wet=false,triangle:[number,number,number]=[0,0,0]
   let bary:TubeVector=[1,0,0]
   function test(i:number,j:number,k:number,a:Float32Array,sea:boolean,unclipped:boolean){
-    const x=signed(i),y=signed(j),z=signed(k)
+    const x=unclipped?0:signed(i),y=unclipped?0:signed(j),z=unclipped?0:signed(k)
     if(!unclipped&&(sea?Math.min(x,y,z)>0:Math.max(x,y,z)<0))return
     if(!ray.intersectTriangle(vertex(A,a,i),vertex(B,a,j),vertex(C,a,k),false,hit))return
     const distance=hit.distanceToSquared(ray.origin)
@@ -84,19 +88,28 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice){
     if(!unclipped&&(sea?side>1e-7:side< -1e-7))return
     nearest=distance;wet=sea;best.copy(hit);triangle=[i,j,k];bary=[weights.x,weights.y,weights.z]
   }
+  function joinedFace(i:number){
+    const s=shore!
+    for(let j=s.landAt[i]!;j<s.landAt[i+1]!;j+=3)test(s.landFaces[j]!,s.landFaces[j+1]!,s.landFaces[j+2]!,s.rock,false,true)
+    for(let j=s.waterAt[i]!;j<s.waterAt[i+1]!;j+=3)test(s.waterFaces[j]!,s.waterFaces[j+1]!,s.waterFaces[j+2]!,s.water,true,true)
+  }
   function visit(n:Bounds,bare:boolean){
     if(!ray.intersectBox(n.box,boxHit))return
     if(!n.box.containsPoint(ray.origin)&&boxHit.distanceToSquared(ray.origin)>nearest)return
     if(n.children){visit(n.children[0],bare);visit(n.children[1],bare);return}
     for(let j=n.z0;j<n.z1;j++)for(let i=n.x0;i<n.x1;i++){
+      if(shore&&!bare){
+        const n=(j*lattice.columns+i)*2
+        joinedFace(n);joinedFace(n+1);continue
+      }
       const a=j*span+i,b=a+1,c=a+span,d=c+1
       test(a,c,b,rock,false,bare);test(b,c,d,rock,false,bare)
       if(!bare){test(a,c,b,water,true,false);test(b,c,d,water,true,false)}
     }
   }
   const min=lattice.stations[0]!*cylinderStep,max=lattice.stations.at(-1)!*cylinderStep
-  function cast(u:number,z:number,bare=false){
-    if(z<min||z>max)return null
+  function cast(u:number,z:number,bare=false,halo=0){
+    if(z<min-halo||z>max+halo)return null
     const section=profile.section(z),theta=u/circumference*2*Math.PI,c=Math.cos(theta),s=Math.sin(theta)
     ray.origin.set(section.center[0]-origin[0],section.center[1]-origin[1],section.center[2]-origin[2])
     ray.direction.set(section.down[0]*c+section.right[0]*s,section.down[1]*c+section.right[1]*s,
