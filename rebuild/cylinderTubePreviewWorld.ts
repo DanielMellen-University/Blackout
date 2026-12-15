@@ -2,6 +2,8 @@ import * as T from 'three'
 import { setGroundHeightSampler } from '../src/world/ground'
 import { cylinderPace,cylinderRadius } from './cylinderCoordinates'
 import { createCylinderTerrain } from './cylinderTerrain'
+import { createTubeLandscape } from './cylinderTubeLandscape'
+import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
@@ -18,15 +20,18 @@ const up=new T.Vector3(0,1,0)
 export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,_lowDetail=false){
   const params=new URLSearchParams(location.search),choice=params.get('shape')
   const mode:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
+  const regional=mode==='twist'&&params.get('landscape')!=='previous'&&params.get('preview')!=='variable-cylinder'
   const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
   function prepare(worldSeed:number,deferred=false){
-    const profile=createTubeProfile(worldSeed,mode),field=createCylinderTerrain(worldSeed),bay=profile.chamber(0)
+    const profile=createTubeProfile(worldSeed,mode),bay=profile.chamber(0)
+    const field=regional?createTubeLandscape(worldSeed,profile):createCylinderTerrain(worldSeed)
     const home=Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
-    const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode):null
-    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred)
+    const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode,undefined,regional):null
+    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
     const motion=createTubeFlight(profile,origin)
-    return {profile,field,home,prefetch,stream,motion,launchY:NaN,warmup:null as TubeWarmup|null}
+    return {profile,field,home,prefetch,stream,motion,launchY:NaN,launchArc:field.launchArc,launchYaw:.115,
+      warmup:null as TubeWarmup|null}
   }
   type Prepared=ReturnType<typeof prepare>
   type Progress=(done:number,total:number)=>void
@@ -51,10 +56,14 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function finish(next:Prepared,newSeed:number){
     const old=active
-    next.launchY=Math.max(23500,next.stream.window.terrain.surface(next.field.launchArc,next.home)+7000)
+    const ground=next.stream.window.terrain
+    if(regional){
+      const route=chooseTubeDeparture(next.profile,ground,next.home,next.field.launchArc,next.motion.flight)
+      next.launchArc=route.arc;next.launchYaw=route.yaw;next.launchY=route.height
+    }else next.launchY=Math.max(23500,ground.surface(next.launchArc,next.home)+7000)
     active=next;seed=newSeed
     if(old)free(old)
-    move(active.field.launchArc,active.launchY,active.home)
+    move(active.launchArc,active.launchY,active.home)
     setGroundHeightSampler(floor)
   }
   function restart(requested?:number){
@@ -77,8 +86,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const prepareRestart=(requested:number|undefined,progress:Progress)=>stage(nextSeed(requested),progress)
   function launch(){
     const p=start(cylinderPace.cruise)
-    p.x=active.field.launchArc;p.y=active.launchY;p.z=active.home
-    p.attitude.setFromAxisAngle(up,.115)
+    p.x=active.launchArc;p.y=active.launchY;p.z=active.home
+    p.attitude.setFromAxisAngle(up,active.launchYaw)
     p.hullPose.copy(p.attitude);p.direction.set(0,0,1).applyQuaternion(p.attitude)
     return p
   }
@@ -117,7 +126,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function snapshot(){
     const hit=active.stream.window.cast(x,z)
-    return {seed,mode,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+    return {seed,mode,regional,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+      habitat:'habitatAt'in active.field?active.field.habitatAt(x,z).habitat:null,
       sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
   }
   function dispose(){

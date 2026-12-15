@@ -1,7 +1,7 @@
 import type { TubeMode } from './cylinderTubeProfile'
 import type { TubeTileData } from './cylinderTubeTiles'
 export type TubeTileSpec={id:number;detailed:boolean;stitch:readonly [boolean,boolean]}
-export type TubeWorkerInput={type:'seed';seed:number;mode:TubeMode}
+export type TubeWorkerInput={type:'seed';seed:number;mode:TubeMode;regional?:boolean}
   | {type:'build';token:number;spec:TubeTileSpec}
 export type TubeWorkerOutput={type:'tile';token:number;data:TubeTileData;buildMs:number}
   | {type:'failed';token:number}

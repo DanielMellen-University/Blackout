@@ -9,7 +9,7 @@ type Packet=Extract<TubeWorkerOutput,{type:'tile'}>&{latencyMs:number}
 
 /** One worker job, one latest lookahead, one completed packet. No unbounded queue. */
 export function createTubeTilePrefetch(seed:number,mode:TubeMode,spawn:()=>Port=()=>
-  new Worker(new URL('./cylinderTubeTileWorker.ts',import.meta.url),{type:'module'}) as Port){
+  new Worker(new URL('./cylinderTubeTileWorker.ts',import.meta.url),{type:'module'}) as Port,regional=false){
   let port:Port|null=null,active:Work|null=null,queued:TubeTileSpec|null=null,ready:Packet|null=null
   let cause:'unavailable'|'error'|'closed'|null=null,tokens=0,requests=0,received=0,adopted=0,late=0,dropped=0,peakJobs=0
   let awaited:{id:number;finish:(packet:Packet|null)=>void;timer:ReturnType<typeof setTimeout>}|null=null
@@ -49,7 +49,7 @@ export function createTubeTilePrefetch(seed:number,mode:TubeMode,spawn:()=>Port=
     port.onmessage=arrive
     port.onerror=event=>{event.preventDefault();disable('error')}
     port.onmessageerror=()=>disable('error')
-    port.postMessage({type:'seed',seed,mode})
+    port.postMessage({type:'seed',seed,mode,regional})
   }catch{disable('unavailable')}
   function request(spec:TubeTileSpec){
     if(!port)return false
