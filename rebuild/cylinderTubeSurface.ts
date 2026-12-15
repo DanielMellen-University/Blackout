@@ -95,6 +95,7 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
   }
   const root=partition(0,lattice.columns,0,lattice.rows-1)
   const ray=new Ray(),A=new Vector3(),B=new Vector3(),C=new Vector3(),hit=new Vector3(),boxHit=new Vector3(),weights=new Vector3(),best=new Vector3(),probe=new Vector3()
+  const candidate=new Triangle(A,B,C),closest=new Vector3()
   let nearest=0,wet=false,triangle:[number,number,number]=[0,0,0]
   let bary:TubeVector=[1,0,0]
   function test(i:number,j:number,k:number,a:Float32Array,sea:boolean,unclipped:boolean){
@@ -150,9 +151,38 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     }
     return last
   }
-  function any(n:Bounds,reach:number):boolean{
+  let possibleLeaf=false
+  function nearFace(i:number,j:number,k:number,positions:Float32Array,reachSq:number){
+    if(i<0)return false
+    vertex(A,positions,i);vertex(B,positions,j);vertex(C,positions,k)
+    candidate.closestPointToPoint(probe,closest)
+    // A degenerate or non-finite result cannot prove clearance.
+    return !(probe.distanceToSquared(closest)>reachSq)
+  }
+  function any(n:Bounds,reach:number,reachSq:number):boolean{
     if(n.box.distanceToPoint(probe)>reach)return false
-    return n.children?any(n.children[0],reach)||any(n.children[1],reach):true
+    if(n.children)return any(n.children[0],reach,reachSq)||any(n.children[1],reach,reachSq)
+    // An axial/angle leaf can span kilometres. Its box includes lower
+    // neighboring slopes and even submerged bed, not a solid obstacle.
+    // Only the exact submitted surface can veto this cheap sphere check.
+    possibleLeaf=true
+    for(let j=n.z0;j<n.z1;j++)for(let i=n.x0;i<n.x1;i++){
+      if(shore){
+        const face=(j*lattice.columns+i)*2,end=face+2
+        const land=shore.landFaces,wet=shore.waterFaces
+        for(let k=shore.landAt[face]!;k<shore.landAt[end]!;k+=3)
+          if(nearFace(land[k]!,land[k+1]!,land[k+2]!,shore.rock,reachSq))return true
+        for(let k=shore.waterAt[face]!;k<shore.waterAt[end]!;k+=3)
+          if(nearFace(wet[k]!,wet[k+1]!,wet[k+2]!,shore.water,reachSq))return true
+      }else{
+        let close=false
+        lattice.faces(j,i,(a,b,c)=>{
+          if(a>=0&&!close)close=nearFace(a,b,c,rock,reachSq)||nearFace(a,b,c,water,reachSq)
+        })
+        if(close)return true
+      }
+    }
+    return false
   }
   const terrain:TerrainQuery={
     height(u,z){return cast(u,z,true)?.height??ground(u,z).height},
@@ -167,7 +197,15 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
       if(z-reach<min||z+reach>max||h>=profile.radiusAt(z)-8000||reach<0)return false
       const world=tubePoint(profile.section(z),u/cylinderRadius,h)
       probe.set(world[0]-origin[0],world[1]-origin[1],world[2]-origin[2])
-      return !any(root,reach+.02)
+      const padded=reach+.08
+      possibleLeaf=false
+      if(any(root,padded,padded*padded))return false
+      if(!possibleLeaf)return true
+      // If we refined the broad phase, establish that the sphere center
+      // is on the air side. Since the joined surface is continuous and
+      // no face intersects the padded sphere, the whole sweep is clear.
+      const center=cast(u,z)
+      return center!==null&&h>center.height+.02
     }
   }
   return {cast,terrain}
