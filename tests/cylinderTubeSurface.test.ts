@@ -5,6 +5,7 @@ import { createTubeProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { buildTubeLattice,createTubeSurface } from '../rebuild/cylinderTubeSurface'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createTubeScenery } from '../rebuild/cylinderTubeScenery'
+import { joinTubeShore } from '../rebuild/cylinderTubeShore'
 import { advance,start } from '../rebuild/race'
 
 function fixture(flooded=false){
@@ -77,6 +78,31 @@ it('reports actual land and water with the existing 8x swept flight controls',()
     expect(p.time).toBeLessThan(.01)
     const q=p.impact?.point!
     expect(q.y).toBeCloseTo(cast.cast(q.x,q.z)!.height,6)
+  }
+})
+
+it('proves low flight clear of coarse boxes without losing nearby visible contacts',()=>{
+  for(const flooded of [false,true]){
+    const {profile,lattice,station,space}=fixture(flooded)
+    const {terrain}=createTubeSurface(profile,lattice,joinTubeShore(lattice,1/16))
+    for(const arc of [-.02,.02,circumference*.219,circumference*.74]){
+      const z=station+157,h=terrain.surface(arc,z)
+      expect(terrain.clearsHull!(arc,h+150,z,25)).toBe(true)
+      expect(terrain.clearsHull!(arc,h+2,z,25)).toBe(false)
+      expect(terrain.clearsHull!(arc,h-4,z,25)).toBe(false)
+      expect(terrain.clearsHull!(arc,h+12000,lattice.stations[0]!*cylinderStep+.5,25)).toBe(false)
+    }
+    const run=(query:typeof terrain)=>{
+      const p=start(3000)
+      p.z=station;p.x=100;p.y=terrain.surface(p.x,p.z)+37
+      p.attitude.setFromAxisAngle(new Vector3(1,0,0),.42)
+      p.hullPose.copy(p.attitude);p.direction.set(0,0,1).applyQuaternion(p.attitude)
+      advance(p,new Set(),.045,query,space.flight)
+      return p
+    }
+    const fast=run(terrain),reference=run({...terrain,clearsHull:()=>false})
+    expect(fast.impact?.water).toBe(flooded)
+    expect(fast).toEqual(reference)
   }
 })
 
