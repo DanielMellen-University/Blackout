@@ -15,6 +15,8 @@ const el=<ElementType extends HTMLElement=HTMLElement>(id:string)=>document.getE
 const streamed=document.body.hasAttribute('data-streamed')
 const detailed=document.body.hasAttribute('data-detailed')
 const params=new URLSearchParams(location.search),seed=parseCylinderSeed(params.get('seed'))??616
+const offscreen=detailed&&params.get('submit')==='sectors'
+const measureSubmit=detailed&&params.get('submitStats')==='1'
 const choice=params.get('shape'),shape:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
 const profile=createTubeProfile(seed,shape),field=createCylinderTerrain(seed),bay=profile.chamber(0)
 const launchSite=streamed?'approach':params.get('start')==='wide'?'wide':params.get('start')==='neck'?'neck':'approach'
@@ -33,7 +35,7 @@ function createFinite(){
   const lattice=buildTubeLattice(profile,field,stations,128,origin,home)
   return {surface:createTubeSurface(profile,lattice),scenery:createTubeScenery(lattice),samples:lattice.bed.length/3}
 }
-const stream=streamed?createTubeStreamScenery(profile,field,home,detailed):null
+const stream=streamed?createTubeStreamScenery(profile,field,home,detailed,offscreen):null
 const finite=streamed?null:createFinite()
 const surface=stream?.window??finite!.surface,terrain=surface.terrain
 const physics=createTubeFlight(profile,origin),aircraft=new T.Scene(),jet=createRacer()
@@ -49,7 +51,7 @@ const kms=(n:number)=>(n*.001).toFixed(1)+' km'
 const keys=new Set<string>(),controls=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','Space'])
 const launch=el<HTMLButtonElement>('launch'),reset=el<HTMLButtonElement>('reset')
 let p=pilot(),state:'ready'|'flying'|'paused'|'impact'|'limit'|'error'='ready',dirty=true,last=0,status='Ready · isolated flight preview'
-let sceneryTriangles=0,sceneryDraws=0
+let sceneryTriangles=0,sceneryDraws=0,selectMilliseconds=0
 const distanceLimit=620000
 function pilot(){
   const q=start(cylinderPace.cruise)
@@ -126,8 +128,10 @@ function draw(){
     renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()
   }
   placeCamera()
+  const selectionTime=measureSubmit?performance.now():0
   if(stream)stream.select(farCamera)
   else finite!.scenery.select(farCamera,culling)
+  if(measureSubmit)selectMilliseconds=performance.now()-selectionTime
   renderer.clear();renderer.render((stream??finite!.scenery).scene,farCamera)
   sceneryTriangles=renderer.info.render.triangles
   sceneryDraws=renderer.info.render.calls
@@ -158,7 +162,9 @@ function snapshot(){
   return {seed,shape,launchSite,culling,detailed,state,station:p.z,arc:p.x,elevation:p.y,diameter:2*profile.radiusAt(p.z),height:under?.height,
     clearance:under?p.y-under.height:null,speed:p.speed,worldSpeed:p.speed*cylinderTraversalScale,time:p.time,
     direction:p.direction.toArray(),window:tileStats??[home-distanceLimit,home+distanceLimit],
-    sceneryTriangles,sceneryDraws,samples:tileStats?.samples??finite!.samples,
+    sceneryTriangles,sceneryDraws,offscreen,indexExtraBytes:stream?.indexExtraBytes()??0,
+    ...(measureSubmit?{selectMilliseconds}:{}),
+    samples:tileStats?.samples??finite!.samples,
     resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
     impact:impact?{water:impact.water,point:impact.point.toArray(),drawnHeight:surface.cast(impact.point.x,impact.point.z)?.height}:null}
 }

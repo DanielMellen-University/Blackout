@@ -5,13 +5,14 @@ import { createTubeScenery } from './cylinderTubeScenery'
 import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
 import { createTubeWindow,tubeTileAt,tubeWindowRadius } from './cylinderTubeTiles'
 
-export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false){
+export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false,offscreen=false){
   const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const start=tubeTileAt(home)
   const window=createTubeWindow(profile,field,home,{
     added(t){
-      const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,landEdges:t.landEdges,waterEdges:t.waterEdges})
+      const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,
+        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges})
       visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
     },
     removed(t){
@@ -36,5 +37,10 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
       scenery.select(camera,true,frustum)
     }
   }
-  return {scene,select,rebase,window}
+  function indexExtraBytes(){
+    let total=0
+    for(const v of visuals.values())total+=v.scenery.indexExtraBytes
+    return total
+  }
+  return {scene,select,rebase,window,indexExtraBytes}
 }

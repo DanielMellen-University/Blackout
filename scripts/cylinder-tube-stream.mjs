@@ -1,13 +1,16 @@
 import { build,preview } from 'vite'
 import { chromium } from 'playwright-core'
 import binary from '@sparticuz/chromium'
-import { mkdir,writeFile } from 'node:fs/promises'
+import { mkdir,readFile,writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { compareTubePictures } from './cylinder-tube-pixels.mjs'
 
 const detail=process.argv.includes('--detail')
+const offscreen=detail&&process.argv.includes('--offscreen')
 const entry=detail?'radius-detail.html':'radius-stream.html'
-const dir=resolve(process.env.TUBE_STREAM_OUT??(detail?'artifacts/variable-tube-detail/route':'artifacts/variable-tube-stream')),out=resolve(dir,'dist')
+const dir=resolve(process.env.TUBE_STREAM_OUT??(offscreen?'artifacts/variable-tube-offscreen/route':
+  detail?'artifacts/variable-tube-detail/route':'artifacts/variable-tube-stream')),out=resolve(dir,'dist')
 const tileSpan=72000*Math.PI
 await mkdir(dir,{recursive:true})
 await build({logLevel:'error',build:{outDir:out,emptyOutDir:true,rolldownOptions:{input:resolve(entry)}}})
@@ -72,12 +75,14 @@ try{
     },'data:image/png;base64,'+shot.toString('base64'))
   }
   async function launch(seed){
-    await page.goto(new URL(entry+'?shape=twist&seed='+seed,server.resolvedUrls.local[0]).href,{waitUntil:'domcontentloaded'})
+    const params='?shape=twist&seed='+seed+(offscreen?'&submit=sectors&submitStats=1':'')
+    await page.goto(new URL(entry+params,server.resolvedUrls.local[0]).href,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>!!window.tubeSurveyFlight,null,{timeout:35000})
     const before=await tick(0)
     assert.equal(before.state,'ready');assert.equal(before.worldSpeed,24000)
     assert(before.clearance>=6999);assert(before.window.shifts===0)
     assert.equal(before.window.detailed,detail)
+    assert.equal(before.offscreen,offscreen)
     await page.getByRole('button',{name:'Launch',exact:true}).click()
     assert.equal((await tick(0)).state,'flying')
     return before
@@ -176,7 +181,31 @@ try{
     minimumTurnClearance:Math.min(...[...straight,...turn,...returning].map(x=>x.clearance)),
     minimumLongClearance:Math.min(...long.map(x=>x.clearance)),counts,
     peakTiles:Math.max(...all.map(x=>x.window.peak)),peakGeometries:Math.max(...all.map(x=>x.resources.geometries)),errors}
-  await writeFile(resolve(dir,'stream-flight-proof.json'),JSON.stringify({summary,straight,turn,returning,long,contacts},null,2)+'\n')
+  const saved=process.env.TUBE_CULL_REFERENCE,paired={}
+  if(offscreen&&saved){
+    const base=JSON.parse(await readFile(resolve(saved,'stream-flight-proof.json'),'utf8'))
+    const track=p=>[p.state,p.station,p.arc,p.elevation,p.direction,p.speed,p.worldSpeed,p.height,p.clearance,p.time,p.impact]
+    for(const [name,frames]of Object.entries({straight,turn,returning,long})){
+      assert.deepEqual(frames.map(track),base[name].map(track),'offscreen submission changed '+name+' trajectory')
+      const delta=frames.map((p,i)=>{
+        const q=base[name][i]
+        assert(p.sceneryTriangles<=q.sceneryTriangles);assert(p.sceneryDraws<=q.sceneryDraws)
+        return 1-p.sceneryTriangles/q.sceneryTriangles
+      }).sort((a,b)=>a-b)
+      paired[name]={frames:delta.length,medianSaving:delta[Math.floor(delta.length/2)],highestSaving:delta.at(-1)}
+    }
+    assert.deepEqual(summary.impacts,base.summary.impacts)
+    const names=['Blackout-Streamed-Two-Window-Flight','Blackout-Streaming-Turn','Blackout-Streamed-Return',
+      'Blackout-Past-The-Finite-Corridor','Blackout-Streamed-Drawn-Land-Impact','Blackout-Streamed-Drawn-Water-Impact']
+    paired.pictures=[]
+    for(const key of names){
+      const file=key+'.png',a=await readFile(resolve(dir,file)),b=await readFile(resolve(saved,file))
+      paired.pictures.push({name:key,...await compareTubePictures(page,a,b,key)})
+    }
+    assert(paired.long.medianSaving>.10)
+    console.log('Paired offscreen checks',JSON.stringify(paired))
+  }
+  await writeFile(resolve(dir,'stream-flight-proof.json'),JSON.stringify({summary,straight,turn,returning,long,contacts,paired},null,2)+'\n')
   console.log(JSON.stringify(summary,null,1))
 }finally{
   await browser?.close()

@@ -3,12 +3,14 @@ import { cylinderMaterials,terrainLayers } from './cylinderMaterials'
 import { cylinderGrain } from './cylinderPaint'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
+import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;
+type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
   const {shore}=options,data=shore??lattice
+  const packets=options.offscreen&&shore?packTubeOffscreen(lattice,shore):null
   const inward=new T.BufferAttribute(data.inward,3),bed=new T.BufferAttribute(data.bed,3),chart=new T.BufferAttribute(data.chart,2)
   // A box covers the actual warped vertices of each complete axial strip.
   // No assumptions about tube direction, radius, camera, or what's land.
@@ -106,6 +108,9 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
           gl_FragColor=vec4(mix(clear,vec3(.79608,.86275,.92941),smoothstep(1390000.,3250000.,dist)),1.);
         }`
     })
+    // Keep the exact stock normal accumulation order. The packed buffer is
+    // used only for submission, after normals and material data are final.
+    if(packets)geometry.setIndex(new T.BufferAttribute(sea?packets.water:packets.land,1))
     const mesh=new T.Mesh(geometry,shader)
     mesh.frustumCulled=false;scene.add(mesh)
     return mesh
@@ -115,8 +120,8 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     ?Uint32Array.from({length:lattice.rows},(_,row)=>perFace[row*lattice.columns*2]!)
     :offsets(faces)
   const ranges=[
-    {mesh:land,rows:byRow(data.landFaces,shore?.landAt)},
-    {mesh:water,rows:byRow(data.waterFaces,shore?.waterAt)}
+    {mesh:land,rows:byRow(data.landFaces,shore?.landAt),wet:false},
+    {mesh:water,rows:byRow(data.waterFaces,shore?.waterAt),wet:true}
   ]
   function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum){
     let first=0,end=bounds.length
@@ -133,13 +138,18 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       }
       while(first<end&&!visible(bounds[first]!))first++
       while(end>first&&!visible(bounds[end-1]!))end--
+      if(first<end)packets?.setVisible(first,end,visible)
     }
-    for(const {mesh,rows}of ranges){
-      const start=rows[first]!,count=rows[end]!-start
+    for(const {mesh,rows,wet}of ranges){
+      let start=rows[first]!,count=rows[end]!-start
+      if(limited&&packets&&count>0){
+        const alt=packets.range(wet)
+        if(alt.count<count){start=alt.start;count=alt.count}
+      }
       mesh.visible=count>0;mesh.geometry.setDrawRange(start,count)
     }
   }
-  return {scene,select,dispose(){
+  return {scene,select,indexExtraBytes:packets?.extraBytes??0,dispose(){
     for(const m of [land,water]){m.geometry.dispose();m.material.dispose()}
     if(!options.grain)grain.dispose()
   }}

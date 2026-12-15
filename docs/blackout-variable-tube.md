@@ -76,3 +76,17 @@ node scripts/cylinder-tube-stream.mjs --detail
 ```
 
 The first script flies two matched low passes with identical positions, controls, and speeds, then captures the coarse and refined views. In 6,912 field probes per world, the 95th-percentile elevation error fell from 2,599 to 929 m in world 616 and from 2,776 to 896 m in world 43819. This resolves better shapes, not surface texture detail. Submitted draw counts did not change on these routes, but their median triangles rose from 107–109 thousand to 168–169 thousand. That is a geometric budget, not a hardware speed measurement. The second script flies the turn/return and passes the last refined tile in another world before testing dry and wet contacts. Keep this optional until a worker-driven, visibility-aware detail budget passes real-device tests.
+
+### Optional offscreen sector submission
+
+Add `&submit=sectors` to the detailed survey only. A fixed dense tile also keeps its existing faces in an angular packet order. Each packet has conservative bounds around the actual, already-joined land and water vertices. Choose the shorter of the original axial range and the circular range containing every visible packet. A compact 16-bit index buffer stores the original order plus two adjacent copies of the sector order, so even a range across the angular seam still uses one draw per layer. No vertices, normals, physical terrain queries, lights, or speeds change. Narrow triangles at fitted shores and the coarse/fine fan are in the same packet system as ordinary terrain.
+
+```sh
+node scripts/cylinder-tube-detail.mjs --offscreen
+node scripts/cylinder-tube-stream.mjs --detail
+TUBE_CULL_REFERENCE=artifacts/variable-tube-detail/route node scripts/cylinder-tube-stream.mjs --detail --offscreen
+```
+
+The matched low passes reduced the median paired triangle count by 18.3% and 24.5% without an extra draw. The 728.9 km flight reduced it by 14.0%, the turn by 26.7%, and the return leg by 10.8%. All flight poses, clearances and land/water contacts matched; 12 of 14 captures were byte-identical, and each of the other two differed by one isolated pixel by at most 3/255. Extra GPU index data was at most 0.80 MiB across the five tested dense tiles. This measures how much geometry is submitted; it does not measure real-device FPS.
+
+Production gate: prepare the packets off the render thread with the same authoritative mesh as the hull solver, freeing them when the surface tile retires. Test both quality presets with matched low dives, distant silhouettes, wet/dry transitions, turns, restarts, and angular wraps. Compare median and 95th-percentile frame times and the largest upload/management spike on real integrated and discrete GPUs; if the index-memory or CPU cost outweighs the smaller submissions, leave the unmodified path available. No version of this experiment enables it in the standard launch.
