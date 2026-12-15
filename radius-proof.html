@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackout | Inside the variable cylinder</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#eff5fa;background:#0b141d}*{box-sizing:border-box}
+body{margin:0;padding:23px 28px}h1,p{margin:0}h1{font-size:30px;letter-spacing:-.04em}header{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:17px}
+.eyebrow{color:#82dcd1;font:700 11px system-ui;letter-spacing:.16em;text-transform:uppercase;margin-bottom:4px}.sub{font-size:13px;color:#afc5d4}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}button{font:600 13px system-ui;color:#d7e7ef;border:1px solid #3c5263;border-radius:5px;background:#1a2b39;padding:8px 12px;cursor:pointer}button[aria-pressed=true]{background:#265352;border-color:#70c3b9;color:white}button:focus-visible{outline:2px solid #ffc87b}
+.labels{display:grid;grid-template-columns:1fr 1fr;gap:7px}.labels p{padding:9px;border-top:1px solid #354957;font-size:14px}.labels span{float:right;color:#bfdae8;font-size:12px}
+canvas{display:block;width:100%;height:clamp(285px,49vw,430px);border:1px solid #344859;border-radius:3px}footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:11px;font-size:13px;color:#c3d5df}
+#chart{width:100%;height:86px;margin-top:8px;display:block}.note{color:#91a9b8;font-size:12px;margin-top:6px}.note b{color:#ffca8d}
+</style></head><body>
+<header><div><p class="eyebrow">Blackout · environment study</p><h1>Inside the variable cylinder</h1></div><p class="sub">World 616 · matched chart position and lens</p></header>
+<nav aria-label="Compare geometry"><button data-stage="radius">Diameter</button><button data-stage="bend">Bend</button><button data-stage="twist">Twist</button><button id="pose">Look from the widest chamber</button></nav>
+<div class="labels"><p><b id="left"></b><span id="leftWidth"></span></p><p><b id="right"></b><span id="rightWidth"></span></p></div>
+<canvas id="scene" aria-label="Two actual views inside the compared landscapes"></canvas>
+<footer><p id="caption"></p><p>Minimum <b>96 km</b> · axial mean <b>192 km</b> · maximum <b>384 km</b></p></footer>
+<svg id="chart" viewBox="0 0 1000 86" preserveAspectRatio="none" aria-label="Diameter through the full chamber"></svg>
+<p class="note"><b>Fixed-camera prototype.</b> The geometry changes, not the camera lens or the default game.</p>
+<script type="module" src="/rebuild/cylinderRadiusProof.ts"></script></body></html>
