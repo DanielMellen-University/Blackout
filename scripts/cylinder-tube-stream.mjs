@@ -5,10 +5,12 @@ import { mkdir,writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
-const dir=resolve(process.env.TUBE_STREAM_OUT??'artifacts/variable-tube-stream'),out=resolve(dir,'dist')
+const detail=process.argv.includes('--detail')
+const entry=detail?'radius-detail.html':'radius-stream.html'
+const dir=resolve(process.env.TUBE_STREAM_OUT??(detail?'artifacts/variable-tube-detail/route':'artifacts/variable-tube-stream')),out=resolve(dir,'dist')
 const tileSpan=72000*Math.PI
 await mkdir(dir,{recursive:true})
-await build({logLevel:'error',build:{outDir:out,emptyOutDir:true,rolldownOptions:{input:resolve('radius-stream.html')}}})
+await build({logLevel:'error',build:{outDir:out,emptyOutDir:true,rolldownOptions:{input:resolve(entry)}}})
 const server=await preview({logLevel:'error',build:{outDir:out},preview:{host:'127.0.0.1',port:5894,strictPort:true}})
 let browser
 try{
@@ -22,6 +24,11 @@ try{
   // browser buttons/keys. Never write aircraft position or terrain state.
   await page.addInitScript(()=>{
     let next=[],time=1000
+    const realFrame=window.requestAnimationFrame.bind(window)
+    window.surveyPresent=()=>new Promise(resolve=>{
+      document.getElementById('sky')?.getContext('webgl2')?.finish()
+      realFrame(()=>realFrame(resolve))
+    })
     window.requestAnimationFrame=f=>(next.push(f),next.length)
     window.surveyTick=(ms)=>{
       const batch=next;next=[];time+=ms
@@ -43,7 +50,10 @@ try{
     assert(z-t.first*tileSpan>3_600_000)
     assert((t.last+1)*tileSpan-z>3_600_000)
   }
-  const grab=name=>page.screenshot({path:resolve(dir,name+'.png'),timeout:25000})
+  async function grab(name){
+    await page.evaluate(()=>window.surveyPresent())
+    return page.screenshot({path:resolve(dir,name+'.png'),timeout:45000})
+  }
   async function foreground(shot){
     return page.evaluate(async src=>{
       const img=new Image();img.src=src;await img.decode()
@@ -62,11 +72,12 @@ try{
     },'data:image/png;base64,'+shot.toString('base64'))
   }
   async function launch(seed){
-    await page.goto(new URL('radius-stream.html?shape=twist&seed='+seed,server.resolvedUrls.local[0]).href,{waitUntil:'domcontentloaded'})
+    await page.goto(new URL(entry+'?shape=twist&seed='+seed,server.resolvedUrls.local[0]).href,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>!!window.tubeSurveyFlight,null,{timeout:35000})
     const before=await tick(0)
     assert.equal(before.state,'ready');assert.equal(before.worldSpeed,24000)
     assert(before.clearance>=6999);assert(before.window.shifts===0)
+    assert.equal(before.window.detailed,detail)
     await page.getByRole('button',{name:'Launch',exact:true}).click()
     assert.equal((await tick(0)).state,'flying')
     return before
@@ -111,15 +122,25 @@ try{
   console.log('Actual flight crossed two window boundaries and returned through one; reset recovered the exact original terrain.')
   const longStart=await launch(43819)
   await page.keyboard.down('Shift')
-  const long=[]
-  for(let i=0;i<235;i++){
+  const long=[],goal=detail?728000:670000
+  let crossedDetailEdge
+  for(let i=0;i<(detail?250:235);i++){
     const row=await tick();limits(row);long.push(row)
-    if(row.station-longStart.station>670000)break
+    if(detail&&!row.window.detailed&&!crossedDetailEdge){
+      crossedDetailEdge=row
+      console.log('Passed the actual stitched edge into the coarse exterior at',
+        ((row.station-longStart.station)/1000).toFixed(1),'km')
+    }
+    if(row.station-longStart.station>goal)break
   }
   await page.keyboard.up('Shift')
   const beyond=long.at(-1)
-  assert(beyond.station-longStart.station>670000&&beyond.window.shifts>=3)
+  assert(beyond.station-longStart.station>goal&&beyond.window.shifts>=3)
   assert(beyond.window.evicted>=2&&beyond.window.created>=37)
+  if(detail){
+    assert(crossedDetailEdge&&crossedDetailEdge.window.owner===longStart.window.owner+4)
+    assert(beyond.clearance>0&&!beyond.window.detailed)
+  }
   await grab('Blackout-Past-The-Finite-Corridor')
   console.log('Independent actual flight went past the former 620 km limit; resident tile count stayed bounded.')
   const contacts=[]
@@ -150,7 +171,7 @@ try{
     const a=all.map(x=>x[key]).sort((a,b)=>a-b)
     return [key,{min:a[0],median:a[Math.floor(a.length/2)],max:a.at(-1)}]
   }))
-  const summary={frames:all.length,start,widened,back,longStart,beyond,
+  const summary={frames:all.length,start,widened,back,longStart,beyond,crossedDetailEdge,
     impacts:contacts.map(row=>({...row.impact.impact,foregroundFraction:row.foregroundFraction})),
     minimumTurnClearance:Math.min(...[...straight,...turn,...returning].map(x=>x.clearance)),
     minimumLongClearance:Math.min(...long.map(x=>x.clearance)),counts,

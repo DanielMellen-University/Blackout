@@ -2,7 +2,7 @@ import type { TubeLattice } from './cylinderTubeSurface'
 
 /** Explicit common shoreline for the streamed survey's unusually coarse cells. */
 export function joinTubeShore(lattice:TubeLattice,quantum:number){
-  const {columns,rows,span,origin,signed}=lattice
+  const {columns,rows,origin,signed}=lattice
   const baseCount=lattice.bed.length/3,joins:{a:number;b:number;t:number}[]=[]
   const byEdge=new Map<number,number>(),land:number[]=[],water:number[]=[]
   const count=(rows-1)*columns*2,landAt=new Uint32Array(count+1),waterAt=new Uint32Array(count+1)
@@ -25,8 +25,9 @@ export function joinTubeShore(lattice:TubeLattice,quantum:number){
   }
   let f=0
   function face(a:number,b:number,c:number){
-    const x=signed(a),y=signed(b),z=signed(c)
     landAt[f]=land.length;waterAt[f]=water.length;f++
+    if(a<0)return
+    const x=signed(a),y=signed(b),z=signed(c)
     if(Math.min(x,y,z)>=0)land.push(a,b,c)
     else if(Math.max(x,y,z)<=0)water.push(a,b,c)
     else{
@@ -35,8 +36,7 @@ export function joinTubeShore(lattice:TubeLattice,quantum:number){
     }
   }
   for(let j=0;j<rows-1;j++)for(let i=0;i<columns;i++){
-    const a=j*span+i,b=a+1,c=a+span
-    face(a,c,b);face(b,c,c+1)
+    lattice.faces(j,i,face)
   }
   landAt[f]=land.length;waterAt[f]=water.length
   const size=baseCount+joins.length

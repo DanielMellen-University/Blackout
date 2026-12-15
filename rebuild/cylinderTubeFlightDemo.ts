@@ -13,6 +13,7 @@ import { advance,start } from './race'
 
 const el=<ElementType extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as ElementType
 const streamed=document.body.hasAttribute('data-streamed')
+const detailed=document.body.hasAttribute('data-detailed')
 const params=new URLSearchParams(location.search),seed=parseCylinderSeed(params.get('seed'))??616
 const choice=params.get('shape'),shape:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
 const profile=createTubeProfile(seed,shape),field=createCylinderTerrain(seed),bay=profile.chamber(0)
@@ -32,7 +33,7 @@ function createFinite(){
   const lattice=buildTubeLattice(profile,field,stations,128,origin,home)
   return {surface:createTubeSurface(profile,lattice),scenery:createTubeScenery(lattice),samples:lattice.bed.length/3}
 }
-const stream=streamed?createTubeStreamScenery(profile,field,home):null
+const stream=streamed?createTubeStreamScenery(profile,field,home,detailed):null
 const finite=streamed?null:createFinite()
 const surface=stream?.window??finite!.surface,terrain=surface.terrain
 const physics=createTubeFlight(profile,origin),aircraft=new T.Scene(),jet=createRacer()
@@ -61,7 +62,7 @@ function pilot(){
 }
 function stamp(){
   el('world').textContent='World '+seed+' · '+shape+' geometry · '+cylinderTraversalScale+'× travel · '
-    +(streamed?'streamed survey':'finite test corridor')
+    +(detailed?'detailed survey':streamed?'streamed survey':'finite test corridor')
   el('speed').textContent=Math.round(p.speed).toLocaleString('en-CA')+' m/s'
   el('agl').textContent=meters(Math.max(0,terrain.agl(p.x,p.y,p.z)))
   el('diameter').textContent=kms(profile.radiusAt(p.z)*2)
@@ -153,11 +154,11 @@ function frame(time:number){
   requestAnimationFrame(frame)
 }
 function snapshot(){
-  const under=surface.cast(p.x,p.z),impact=p.impact
-  return {seed,shape,launchSite,culling,state,station:p.z,arc:p.x,elevation:p.y,diameter:2*profile.radiusAt(p.z),height:under?.height,
+  const under=surface.cast(p.x,p.z),impact=p.impact,tileStats=stream?.window.stats()
+  return {seed,shape,launchSite,culling,detailed,state,station:p.z,arc:p.x,elevation:p.y,diameter:2*profile.radiusAt(p.z),height:under?.height,
     clearance:under?p.y-under.height:null,speed:p.speed,worldSpeed:p.speed*cylinderTraversalScale,time:p.time,
-    direction:p.direction.toArray(),window:stream?.window.stats()??[home-distanceLimit,home+distanceLimit],
-    sceneryTriangles,sceneryDraws,samples:finite?.samples??(stream!.window.stats().resident*25*129),
+    direction:p.direction.toArray(),window:tileStats??[home-distanceLimit,home+distanceLimit],
+    sceneryTriangles,sceneryDraws,samples:tileStats?.samples??finite!.samples,
     resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
     impact:impact?{water:impact.water,point:impact.point.toArray(),drawnHeight:surface.cast(impact.point.x,impact.point.z)?.height}:null}
 }

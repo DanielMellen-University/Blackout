@@ -9,7 +9,7 @@ export type TubeSampler={renderSample:(i:number,j:number,out:Float32Array,k:numb
 
 /** Static survey mesh. The browser and contact solver share these exact buffers. */
 export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:readonly number[],
-  columns:number,origin:TubeVector,originStation:number,quantum=0){
+  columns:number,origin:TubeVector,originStation:number,quantum=0,stitch:readonly [boolean,boolean]=[false,false]){
   if(!Number.isInteger(columns)||columns<8||cylinderColumns%columns||stations.length<2
     ||stations.some((s,i)=>!Number.isInteger(s)||i>0&&s<=stations[i-1]!))throw new RangeError('Invalid tube survey lattice')
   const span=columns+1,rows=stations.length,n=span*rows
@@ -37,15 +37,26 @@ export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:
   }
   const signed=(i:number)=>bed[3*i]!-bed[3*i+2]!
   function tri(a:number,b:number,c:number){
+    if(a<0)return
     const x=signed(a),y=signed(b),z=signed(c)
     if(Math.max(x,y,z)>=0)landFaces.push(a,b,c)
     if(Math.min(x,y,z)<=0)waterFaces.push(a,b,c)
   }
-  for(let j=0;j<rows-1;j++)for(let i=0;i<columns;i++){
+  function faces(j:number,i:number,write:(a:number,b:number,c:number)=>void){
     const a=j*span+i,b=a+1,c=a+span
-    tri(a,c,b);tri(b,c,c+1)
+    // At a 2:1 transition the sparse neighbor owns the boundary. Only
+    // even vertices participate there; these are canonical shared samples,
+    // not fine vertices that merely approximate a coarse edge.
+    if(j===0&&stitch[0]){
+      if(i%2===0){write(a,c,c+1);write(a,c+1,a+2)}
+      else{write(b,c,c+1);write(-1,-1,-1)}
+    }else if(j===rows-2&&stitch[1]){
+      if(i%2===0){write(a,c,b);write(b,c,c+2)}
+      else{write(a,c+1,b);write(-1,-1,-1)}
+    }else{write(a,c,b);write(b,c,c+1)}
   }
-  return {rock,water,bed,inward,chart,columns,rows,span,stations,origin,signed,
+  for(let j=0;j<rows-1;j++)for(let i=0;i<columns;i++)faces(j,i,tri)
+  return {rock,water,bed,inward,chart,columns,rows,span,stations,origin,signed,faces,stitch,
     landFaces:Uint32Array.from(landFaces),waterFaces:Uint32Array.from(waterFaces)}
 }
 export type TubeLattice=ReturnType<typeof buildTubeLattice>
@@ -58,7 +69,9 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
   function partition(x0:number,x1:number,z0:number,z1:number):Bounds{
     const box=new Box3(),n:Bounds={box,x0,x1,z0,z1},dx=x1-x0,dz=z1-z0
     if(dx*dz<=15){
-      for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      const fan=(z0===0&&lattice.stitch[0])||(z1===lattice.rows-1&&lattice.stitch[1])
+      const upper=Math.min(lattice.columns,x1+(fan?1:0))
+      for(let j=z0;j<=z1;j++)for(let i=x0;i<=upper;i++){
         const k=j*span+i;box.expandByPoint(vertex(scratch,rock,k));box.expandByPoint(vertex(scratch,water,k))
       }
     }else if(dx>=dz){
@@ -102,9 +115,11 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
         const n=(j*lattice.columns+i)*2
         joinedFace(n);joinedFace(n+1);continue
       }
-      const a=j*span+i,b=a+1,c=a+span,d=c+1
-      test(a,c,b,rock,false,bare);test(b,c,d,rock,false,bare)
-      if(!bare){test(a,c,b,water,true,false);test(b,c,d,water,true,false)}
+      lattice.faces(j,i,(a,b,c)=>{
+        if(a<0)return
+        test(a,b,c,rock,false,bare)
+        if(!bare)test(a,b,c,water,true,false)
+      })
     }
   }
   const min=lattice.stations[0]!*cylinderStep,max=lattice.stations.at(-1)!*cylinderStep

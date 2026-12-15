@@ -118,4 +118,62 @@ describe('streamed variable cylinder survey',()=>{
     expect(w.tile(1)).not.toBe(original)
     expect(w.cast(u,station)).toEqual(originalContact)
   })
+  it('stitches both orientations of an exact 2:1 land/water edge with matching grade',()=>{
+    const window=createTubeWindow(profile,field,5.1*tubeTileSpan,{},2,[5,6])
+    const edge=(tile:NonNullable<ReturnType<typeof window.tile>>,last:boolean)=>{
+      const {shore,lattice,origin}=tile
+      const row=last?(lattice.rows-1)*lattice.span:0
+      const base=(i:number)=>i>=row&&i<row+lattice.span
+      function along(i:number){
+        if(i<shore.baseCount)return base(i)
+        const pair=shore.joins[i-shore.baseCount]!
+        return base(pair.a)&&base(pair.b)
+      }
+      const segments=new Set<string>()
+      for(const [faces,points]of [[shore.landFaces,shore.rock],[shore.waterFaces,shore.water]]as const){
+        for(let k=0;k<faces.length;k+=3)for(const [a,b]of [[0,1],[1,2],[2,0]]){
+          const i=faces[k+a!]!,j=faces[k+b!]!
+          if(along(i)&&along(j))segments.add([absolute(points,i,origin).join(','),absolute(points,j,origin).join(',')].sort().join('|'))
+        }
+      }
+      return [...segments].sort()
+    }
+    for(const join of [5,6,7]){
+      const A=window.tile(join-1)!,B=window.tile(join)!
+      const actualEdge=edge(A,true)
+      expect(actualEdge.length).toBeGreaterThanOrEqual(128)
+      expect(edge(B,false)).toEqual(actualEdge)
+      const fine=Math.min(A.lattice.columns,B.lattice.columns)
+      const sA=A.lattice.columns/fine,sB=B.lattice.columns/fine
+      for(const channel of ['landEdges','waterEdges']as const)for(let i=0;i<=fine;i++){
+        expect(A[channel][1].slice(i*sA*3,i*sA*3+3)).toEqual(B[channel][0].slice(i*sB*3,i*sB*3+3))
+      }
+      for(let i=0;i<512;i++){
+        const u=circumference*(i+.131)/512,z=join*tubeTileSpan
+        const a=window.cast(u,z-.035),b=window.cast(u,z+.035)
+        expect(a).not.toBeNull();expect(b).not.toBeNull()
+        expect(Math.abs(a!.height-b!.height)).toBeLessThan(.18)
+      }
+    }
+  })
+  it('retains more of the underlying valley and bank relief along the matched low passes',()=>{
+    for(const seed of [616,43819]){
+      const p=createTubeProfile(seed,'twist'),f=createCylinderTerrain(seed),bay=p.chamber(0)
+      const home=Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000,id=tubeTileAt(home)
+      const windows=[createTubeWindow(p,f,home,{},2),createTubeWindow(p,f,home,{},2,[id-1,id+3])]
+      const errors:number[][]=[[],[]]
+      for(let i=0;i<96;i++)for(let j=0;j<72;j++){
+        const u=wrapArc(f.launchArc+(i+.347-48)*650),z=home+11000+(j+.213)*1150
+        const truth=Math.max(f.height(u,z),f.water(u,z))
+        for(const [k,w]of windows.entries()){
+          const hit=w.cast(u,z)
+          if(!hit)throw new Error('No surface on low-flight field probe '+JSON.stringify({seed,u,z}))
+          errors[k]!.push(Math.abs(hit.height-truth))
+        }
+      }
+      for(const v of errors)v.sort((a,b)=>a-b)
+      const p95=Math.floor(96*72*.95)
+      expect(errors[1]![p95]!).toBeLessThan(errors[0]![p95]!*.45)
+    }
+  })
 })

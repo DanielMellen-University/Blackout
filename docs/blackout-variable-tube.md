@@ -63,3 +63,16 @@ node scripts/cylinder-tube-portable.mjs --stream
 ```
 
 The browser proof crosses two windows ahead and one back after a turn, goes past the old 620 km limit in another world, and checks both exact land/water contact and visible foreground on each contact frame. Captures and traces are under `artifacts/variable-tube-stream/` (override with `TUBE_STREAM_OUT`). The optional single-file version is `artifacts/variable-tube-stream-portable/Blackout-Streamed-Tube-Preview.html`.
+
+## Refine the playable survey belt
+
+`/radius-detail.html?seed=43819` is a separate opt-in preview. Its five launch-area tiles use 256 angular sectors and about 4.71 km axial sampling instead of 128 sectors and 9.42 km. Outside that fixed belt the existing streamed density continues. Density does not change as the aircraft approaches a point, even on reverse flight or after resetting, so terrain cannot pop into the collision path just because the view moved. The ordinary game, original stream page, and portable fallback do not select this belt.
+
+Each transition triangulates two dense cells onto the existing sparse edge using only its original vertices. Land, water openings, and material grade agree along the actual shared edge. The normal to a fitted shoreline is interpolated within the same border, and the renderer and collision ray use the very same fan triangles. Both tile directions and the angular wrap are covered by the tests.
+
+```sh
+node scripts/cylinder-tube-detail.mjs
+node scripts/cylinder-tube-stream.mjs --detail
+```
+
+The first script flies two matched low passes with identical positions, controls, and speeds, then captures the coarse and refined views. In 6,912 field probes per world, the 95th-percentile elevation error fell from 2,599 to 929 m in world 616 and from 2,776 to 896 m in world 43819. This resolves better shapes, not surface texture detail. Submitted draw counts did not change on these routes, but their median triangles rose from 107–109 thousand to 168–169 thousand. That is a geometric budget, not a hardware speed measurement. The second script flies the turn/return and passes the last refined tile in another world before testing dry and wet contacts. Keep this optional until a worker-driven, visibility-aware detail budget passes real-device tests.

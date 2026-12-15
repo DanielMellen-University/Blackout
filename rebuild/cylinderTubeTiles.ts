@@ -5,30 +5,33 @@ import { buildTubeLattice,createTubeSurface,type TubeProfile,type TubeSampler } 
 import { joinTubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
 
-const rowStep=1024,cells=24,columns=128,quantum=1/16
-export const tubeTileSpan=rowStep*cells*cylinderStep
+const coarseStep=1024,coarseCells=24,coarseColumns=128,quantum=1/16
+export const tubeTileSpan=coarseStep*coarseCells*cylinderStep
 // The existing shader finishes blending into clear sky at 3.25 Mm.
 // Over 3.6 Mm of centreline remains in either direction, even on a shift.
 export const tubeWindowRadius=16
 export const tubeTileAt=(z:number)=>Math.floor(z/tubeTileSpan)
 const rounded=(x:number)=>Math.round(x/quantum)*quantum
 
-export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number){
+export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number,
+  detailed=false,stitch:readonly [boolean,boolean]=[false,false]){
   if(!Number.isSafeInteger(id))throw new RangeError('Expected a whole tube tile number.')
   const mid=(id+.5)*tubeTileSpan
   const c=profile.section(mid).center,origin:TubeVector=[Math.round(c[0]),Math.round(c[1]),Math.round(c[2])]
+  const columns=coarseColumns*(detailed?2:1),cells=coarseCells*(detailed?2:1),rowStep=coarseStep/(detailed?2:1)
   const j0=id*cells*rowStep,j1=j0+cells*rowStep
   const lattice=buildTubeLattice(profile,field,Array.from({length:cells+1},(_,i)=>j0+i*rowStep),
-    columns,origin,Math.floor(mid/65536)*65536,quantum)
+    columns,origin,Math.floor(mid/65536)*65536,quantum,stitch)
   const shore=joinTubeShore(lattice,quantum)
   // Each side looks one row over the same boundary. Geometries can retire
   // independently without changing the grade or paint of their neighbors.
   function edges(sea:boolean){
     const N=columns+1,k=sea?2:0,sample=new Float32Array(3)
     const n=new Vector3(),a=new Vector3(),b=new Vector3(),du=new Vector3(),dz=new Vector3()
-    return [j0,j1].map(row=>{
+    return [j0,j1].map((row,end)=>{
       const data=new Float32Array(N*3),section=profile.section(row*cylinderStep)
-      const prev=profile.section((row-rowStep)*cylinderStep),next=profile.section((row+rowStep)*cylinderStep)
+      const angleStep=stitch[end]?2:1,axialStep=stitch[end]?coarseStep:rowStep
+      const prev=profile.section((row-axialStep)*cylinderStep),next=profile.section((row+axialStep)*cylinderStep)
       const point=(target:Vector3,s:typeof section,i:number,j:number)=>{
         const wrapped=(i+columns)%columns
         field.renderSample(wrapped*cylinderColumns/columns,j,sample,0)
@@ -36,8 +39,8 @@ export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number){
         return target.set(rounded(p[0]),rounded(p[1]),rounded(p[2]))
       }
       for(let i=0;i<columns;i++){
-        du.subVectors(point(a,section,i+1,row),point(b,section,i-1,row))
-        dz.subVectors(point(a,next,i,row+rowStep),point(b,prev,i,row-rowStep))
+        du.subVectors(point(a,section,i+angleStep,row),point(b,section,i-angleStep,row))
+        dz.subVectors(point(a,next,i,row+axialStep),point(b,prev,i,row-axialStep))
         // The same face winding as the interior index buffer.
         n.crossVectors(dz,du).normalize().toArray(data,i*3)
       }
@@ -45,18 +48,21 @@ export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number){
       return data
     }) as [Float32Array,Float32Array]
   }
-  return {id,origin,lattice,shore,landEdges:edges(false),waterEdges:edges(true),surface:createTubeSurface(profile,lattice,shore)}
+  return {id,origin,lattice,shore,detailed,landEdges:edges(false),waterEdges:edges(true),surface:createTubeSurface(profile,lattice,shore)}
 }
 export type TubeTile=ReturnType<typeof buildTubeTile>
 type Hooks={added?:(tile:TubeTile)=>void;removed?:(tile:TubeTile)=>void}
 
-export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius){
+export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius,
+  detail:readonly [number,number]|null=null){
   if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
   let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
+  const fine=(id:number)=>detail!==null&&id>=detail[0]&&id<=detail[1]
   function add(id:number){
     if(tiles.has(id))return
-    const tile=buildTubeTile(profile,field,id)
+    const dense=fine(id)
+    const tile=buildTubeTile(profile,field,id,dense,[dense&&!fine(id-1),dense&&!fine(id+1)])
     hooks.added?.(tile)
     tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
   }
@@ -115,7 +121,12 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
   }
   fill()
   function stats(){
-    return {owner,shifts,created,evicted,peak,resident:tiles.size,
+    let samples=0,refined=0
+    for(const tile of tiles.values()){
+      samples+=tile.lattice.bed.length/3
+      if(tile.detailed)refined++
+    }
+    return {owner,shifts,created,evicted,peak,resident:tiles.size,samples,refined,detailed:tiles.get(owner)!.detailed,
       first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius]}
   }
   return {terrain,cast,maintain,stats,tile:(id:number)=>tiles.get(id)}
