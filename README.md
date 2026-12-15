@@ -33,6 +33,8 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 ## The cylinder
 
+Ordinary Launch opens the bending, variable-width cylinder. The new regional terrain mixes rolling upland meadows, wet valleys and coasts, dry mesas and open canyons, and broad alpine ridges with sloping passes. Use `/?landscape=previous` to compare the earlier terrain in the same variable cylinder, or `/?terrain=constant` for the original fixed-radius cylinder. Keep the same `seed` to revisit the same world and chosen terrain.
+
 See the [cylinder landscape guide](docs/blackout-cylinder-landscape.md) for a first-flight climb, the six climates, three seed links and a repeatable high/low Chase comparison with `npm run cylinder:shots -- --landscape`.
 
 To inspect the full shell in flight, press C once for Orbit and drag upward with the middle mouse button held. Then drag sideways to look around the aircraft without changing its course. The distant wall bends around you; the open direction follows the cylinder’s long axis.
