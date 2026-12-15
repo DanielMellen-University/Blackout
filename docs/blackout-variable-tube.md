@@ -46,3 +46,20 @@ The flight script builds its own production entry and exercises actual keyboard 
 The current bounded course ends 620 km from its start and reserves clearance around the central axis. This is deliberate: no streamed movement outside the tested envelope, no conclusions about real hardware FPS, no claim that the coarse preview terrain is final. Its art, flight HUD, and radius-aware renderer are not substitutions in the default game.
 
 For a one-file demo, run `node scripts/cylinder-tube-portable.mjs`. Open `artifacts/variable-tube-portable/Blackout-Tube-Flight-Preview.html` in Chrome. The packaging script flies the file in offline Chromium, checks that it makes no HTTP requests, and leaves the proof and file hash alongside it. No development server is needed once the file exists.
+
+## Play the separate streaming experiment
+
+Open `/radius-stream.html?seed=616` on the Vite server. This is separate from both the bounded fallback and the normal game. It keeps the actual warped terrain moving in and out of memory around the aircraft rather than ending at 620 km. The old 96 km and 384 km exact starts remain on `radius-flight.html`. The streamed survey starts on the approach so window replacements can be flown without moving the aircraft artificially.
+
+- The tile grid has 128 angular sectors and 24 axial cells per tile, about 226.2 km long each. The closest 33 tiles are retained in both directions, with up to two prefetched neighbors. Outside terrain blends to the existing sky color by 3,250 km; the inner edge of the unloaded region is farther than that even after curvature and the largest radius are accounted for. There is no end cap or opaque backdrop.
+- Shared boundaries agree to the same 1/16 m stored world-position grid, on both axes. Integer-metre local render origins are adjusted at the window boundary; normals look across the boundary and the procedural material phase is registered. Retaining the overlapping tiles means the geometry under the aircraft does not change when a window moves or reverses.
+- A mixed land/water face uses a single fitted shoreline edge for both surfaces. Without it, interpolated material cuts on independently warped faces leave very narrow slits. HUD clearance, camera clearance and hull contact query the actual submitted triangles; there is no invisible fallback through the slit. The bare-land query is for the underlying bed, not water contact.
+- This first streamed survey uses one deliberately coarse mesh density and bounded, synchronous tile preparation. Fine shore shapes, mountain silhouettes, near/far resolution changes, worker scheduling, ordinary-game cameras and real-device frame pacing still need a production pass. Far objects can also be hidden by real hills or bends. Nothing here enables the prototype in the standard game.
+
+```sh
+npm test -- tests/cylinderTubeTiles.test.ts
+node scripts/cylinder-tube-stream.mjs
+node scripts/cylinder-tube-portable.mjs --stream
+```
+
+The browser proof crosses two windows ahead and one back after a turn, goes past the old 620 km limit in another world, and checks both exact land/water contact and visible foreground on each contact frame. Captures and traces are under `artifacts/variable-tube-stream/` (override with `TUBE_STREAM_OUT`). The optional single-file version is `artifacts/variable-tube-stream-portable/Blackout-Streamed-Tube-Preview.html`.
