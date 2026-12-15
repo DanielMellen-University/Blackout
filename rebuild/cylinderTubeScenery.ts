@@ -6,6 +6,25 @@ import type { TubeLattice } from './cylinderTubeSurface'
 export function createTubeScenery(lattice:TubeLattice){
   const scene=new T.Scene(),grain=cylinderGrain()
   const inward=new T.BufferAttribute(lattice.inward,3),bed=new T.BufferAttribute(lattice.bed,3),chart=new T.BufferAttribute(lattice.chart,2)
+  // A box covers the actual warped vertices of each complete axial strip.
+  // No assumptions about tube direction, radius, camera, or what's land.
+  const boxPoint=new T.Vector3(),view=new T.Frustum(),clip=new T.Matrix4()
+  const bounds=Array.from({length:lattice.rows-1},(_,row)=>{
+    const box=new T.Box3()
+    for(const data of [lattice.rock,lattice.water])for(let k=row*lattice.span;k<(row+2)*lattice.span;k++){
+      box.expandByPoint(boxPoint.fromArray(data,3*k))
+    }
+    return box.expandByScalar(.05)
+  })
+  function offsets(faces:Uint32Array){
+    const index=new Uint32Array(lattice.rows)
+    let i=0
+    for(let row=0;row<index.length;row++){
+      while(i<faces.length&&Math.min(faces[i]!,faces[i+1]!,faces[i+2]!)<row*lattice.span)i+=3
+      index[row]=i
+    }
+    return index
+  }
   const make=(sea:boolean)=>{
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.BufferAttribute(sea?lattice.water:lattice.rock,3))
@@ -70,7 +89,21 @@ export function createTubeScenery(lattice:TubeLattice){
     return mesh
   }
   const land=make(false),water=make(true)
-  return {scene,dispose(){
+  const ranges=[{mesh:land,rows:offsets(lattice.landFaces)},{mesh:water,rows:offsets(lattice.waterFaces)}]
+  function select(camera:T.PerspectiveCamera,limited=true){
+    let first=0,end=bounds.length
+    if(limited){
+      camera.updateMatrixWorld()
+      view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      while(first<end&&!view.intersectsBox(bounds[first]!))first++
+      while(end>first&&!view.intersectsBox(bounds[end-1]!))end--
+    }
+    for(const {mesh,rows}of ranges){
+      const start=rows[first]!,count=rows[end]!-start
+      mesh.visible=count>0;mesh.geometry.setDrawRange(start,count)
+    }
+  }
+  return {scene,select,dispose(){
     for(const m of [land,water]){m.geometry.dispose();m.material.dispose()}
     grain.dispose()
   }}

@@ -1,9 +1,10 @@
-import { Vector3 } from 'three'
+import { Mesh,PerspectiveCamera,Vector3 } from 'three'
 import { expect,it } from 'vitest'
 import { circumference,cylinderRadius,cylinderStep,deltaArc } from '../rebuild/cylinderCoordinates'
 import { createTubeProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { buildTubeLattice,createTubeSurface } from '../rebuild/cylinderTubeSurface'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
+import { createTubeScenery } from '../rebuild/cylinderTubeScenery'
 import { advance,start } from '../rebuild/race'
 
 function fixture(flooded=false){
@@ -77,4 +78,26 @@ it('reports actual land and water with the existing 8x swept flight controls',()
     const q=p.impact?.point!
     expect(q.y).toBeCloseTo(cast.cast(q.x,q.z)!.height,6)
   }
+})
+
+it('culls only off-camera axial strips and restores the full indices across a reversal',()=>{
+  const profile=createTubeProfile(616,'radius')
+  const lattice=buildTubeLattice(profile,{renderSample(i,j,v,k){
+    v[k]=2000*Math.cos(i/32768*2*Math.PI)+100*Math.sin(j*.001)
+    v[k+1]=.5;v[k+2]=200
+  }},[-8192,-4096,-2048,-1024,0,1024,2048,4096,8192],64,tubePoint(profile.section(0),0,18000),0)
+  const scenery=createTubeScenery(lattice),camera=new PerspectiveCamera(64,16/9,120,1e6)
+  const meshes=scenery.scene.children.filter((o):o is Mesh=>o instanceof Mesh)
+  const counts=()=>meshes.map(m=>[m.geometry.drawRange.start,m.geometry.drawRange.count])
+  scenery.select(camera,false);const whole=counts()
+  camera.lookAt(0,0,1);scenery.select(camera);const forward=counts()
+  camera.lookAt(0,0,-1);scenery.select(camera);const back=counts()
+  for(const selected of [forward,back])for(let i=0;i<selected.length;i++){
+    expect(selected[i]![1]).toBeGreaterThan(0)
+    expect(selected[i]![1]).toBeLessThan(whole[i]![1]!)
+  }
+  expect(forward).not.toEqual(back)
+  scenery.select(camera,false)
+  expect(counts()).toEqual(whole)
+  scenery.dispose()
 })

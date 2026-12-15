@@ -13,7 +13,9 @@ const el=<ElementType extends HTMLElement=HTMLElement>(id:string)=>document.getE
 const params=new URLSearchParams(location.search),seed=parseCylinderSeed(params.get('seed'))??616
 const choice=params.get('shape'),shape:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
 const profile=createTubeProfile(seed,shape),field=createCylinderTerrain(seed),bay=profile.chamber(0)
-const home=bay.start+bay.length*.27,reference=Math.floor(home/cylinderStep)
+const launchSite=params.get('start')==='wide'?'wide':params.get('start')==='neck'?'neck':'approach'
+const home=bay.start+bay.length*(launchSite==='wide'?.5:launchSite==='neck'?0:.27),reference=Math.floor(home/cylinderStep)
+const culling=params.get('rows')!=='all'
 const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
 const rows=[0]
 let offset=0
@@ -106,6 +108,7 @@ function draw(){
     renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()
   }
   placeCamera()
+  scenery.select(farCamera,culling)
   renderer.clear();renderer.render(scenery.scene,farCamera)
   sceneryTriangles=renderer.info.render.triangles
   renderer.clearDepth();renderer.render(aircraft,camera)
@@ -132,7 +135,7 @@ function frame(time:number){
 }
 function snapshot(){
   const under=surface.cast(p.x,p.z),impact=p.impact
-  return {seed,shape,state,station:p.z,arc:p.x,elevation:p.y,diameter:2*profile.radiusAt(p.z),height:under?.height,
+  return {seed,shape,launchSite,culling,state,station:p.z,arc:p.x,elevation:p.y,diameter:2*profile.radiusAt(p.z),height:under?.height,
     clearance:under?p.y-under.height:null,speed:p.speed,worldSpeed:p.speed*cylinderTraversalScale,time:p.time,
     direction:p.direction.toArray(),window:[home-distanceLimit,home+distanceLimit],
     sceneryTriangles,samples:lattice.bed.length/3,

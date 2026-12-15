@@ -32,7 +32,7 @@ The gallery is fixed-camera, but a separate **survey flight** now exercises step
 
 ## Play the bounded prototype
 
-Start the repository's Vite development server with `npm run dev` and open `/radius-flight.html?shape=twist&seed=616`. The shape can also be `radius` (straight centreline), `bend` (no explicit terrain twist), or `fixed`. Normal Launch never loads this prototype.
+Start the repository's Vite development server with `npm run dev` and open `/radius-flight.html?shape=twist&seed=616`. Add `&start=wide` to launch at 384 km or `&start=neck` to launch at 96 km. The shape can also be `radius` (straight centreline), `bend` (no explicit terrain twist), or `fixed`. Normal Launch never loads this prototype.
 
 The survey flight uses the normal keyboard/assistance logic and 8× travel. The slow-changing terrain data is fixed for this prototype: rock, water and contact share the same warped vertex buffers and triangle diagonal. Collision rejects a hit on the clipped side of a shoreline just like the shader, and the radial altitude indicator intersects that same terrain. A conservative box hierarchy skips contact work only when the hull is away from every nearby submitted surface. Physical moves are converted back to chart position, so the jet does not teleport outward as the room widens.
 
@@ -41,6 +41,6 @@ npm test -- tests/cylinderTubeProfile.test.ts tests/cylinderTubeSurface.test.ts
 node scripts/cylinder-tube-flight.mjs
 ```
 
-The flight script builds its own production entry and exercises actual keyboard and button events. World 616 crossed the angular seam, flew 115.5 km while the chamber widened from 160.6 km to 190.4 km, boosted, pitched, paused/resumed, reset, and made exact contact with a drawn land triangle. A separate unit fixture also sweeps into rendered water at 8×. Browser screenshot and numerical trace are in `artifacts/variable-tube-flight/`.
+The flight script builds its own production entry and exercises actual keyboard and button events. World 616 crossed the angular seam, flew 115.5 km while the chamber widened from 160.6 km to 190.4 km, boosted, pitched, paused/resumed, reset, and made exact contact with a drawn land triangle. World 73 made exact contact with drawn water. Two additional flights launched at 96 km and 384 km. The browser renders only the axial strips whose conservative bounds occupy the camera view; in the two matched endpoint flights it removed 45–50% of submitted triangles without changing a pixel. `&rows=all` opts out of that submission filter for auditing. The wire-up never changes the collision mesh. Browser screenshots and the numerical trace are in `artifacts/variable-tube-flight/` (override with `SURVEY_OUT`).
 
 The current bounded course ends 620 km from its start and reserves clearance around the central axis. This is deliberate: no streamed movement outside the tested envelope, no conclusions about real hardware FPS, no claim that the coarse preview terrain is final. Its art, flight HUD, and radius-aware renderer are not substitutions in the default game.
