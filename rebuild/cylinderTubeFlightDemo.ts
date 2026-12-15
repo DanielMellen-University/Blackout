@@ -8,6 +8,7 @@ import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubeScenery } from './cylinderTubeScenery'
 import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
 import { tubeTileSpan } from './cylinderTubeTiles'
+import { createTubeTilePrefetch } from './cylinderTubeTilePrefetch'
 import { createRacer } from './racer'
 import { advance,start } from './race'
 
@@ -18,6 +19,9 @@ const params=new URLSearchParams(location.search),seed=parseCylinderSeed(params.
 const offscreen=detailed&&params.get('submit')==='sectors'
 const measureSubmit=detailed&&params.get('submitStats')==='1'
 const choice=params.get('shape'),shape:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
+const tileWorker=streamed&&params.get('tileBuild')==='worker'?createTubeTilePrefetch(seed,shape):null
+const recordBuilds=streamed&&params.get('tileStats')==='1'
+if(tileWorker)window.addEventListener('pagehide',e=>{if(!e.persisted)tileWorker.close()})
 const profile=createTubeProfile(seed,shape),field=createCylinderTerrain(seed),bay=profile.chamber(0)
 const launchSite=streamed?'approach':params.get('start')==='wide'?'wide':params.get('start')==='neck'?'neck':'approach'
 const finiteHome=bay.start+bay.length*(launchSite==='wide'?.5:launchSite==='neck'?0:.27)
@@ -35,7 +39,7 @@ function createFinite(){
   const lattice=buildTubeLattice(profile,field,stations,128,origin,home)
   return {surface:createTubeSurface(profile,lattice),scenery:createTubeScenery(lattice),samples:lattice.bed.length/3}
 }
-const stream=streamed?createTubeStreamScenery(profile,field,home,detailed,offscreen):null
+const stream=streamed?createTubeStreamScenery(profile,field,home,detailed,offscreen,tileWorker,recordBuilds):null
 const finite=streamed?null:createFinite()
 const surface=stream?.window??finite!.surface,terrain=surface.terrain
 const physics=createTubeFlight(profile,origin),aircraft=new T.Scene(),jet=createRacer()
@@ -163,6 +167,7 @@ function snapshot(){
     clearance:under?p.y-under.height:null,speed:p.speed,worldSpeed:p.speed*cylinderTraversalScale,time:p.time,
     direction:p.direction.toArray(),window:tileStats??[home-distanceLimit,home+distanceLimit],
     sceneryTriangles,sceneryDraws,offscreen,indexExtraBytes:stream?.indexExtraBytes()??0,
+    tileWorker:tileWorker?.stats()??null,
     ...(measureSubmit?{selectMilliseconds}:{}),
     samples:tileStats?.samples??finite!.samples,
     resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},

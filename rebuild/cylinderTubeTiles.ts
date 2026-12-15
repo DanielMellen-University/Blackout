@@ -1,9 +1,10 @@
 import { Vector3 } from 'three'
 import { cylinderColumns,cylinderStep } from './cylinderCoordinates'
 import { tubePoint,type TubeVector } from './cylinderTubeProfile'
-import { buildTubeLattice,createTubeSurface,type TubeProfile,type TubeSampler } from './cylinderTubeSurface'
+import { buildTubeLattice,createTubeSurface,restoreTubeLattice,type TubeProfile,type TubeSampler } from './cylinderTubeSurface'
 import { joinTubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
+import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
 
 const coarseStep=1024,coarseCells=24,coarseColumns=128,quantum=1/16
 export const tubeTileSpan=coarseStep*coarseCells*cylinderStep
@@ -13,7 +14,7 @@ export const tubeWindowRadius=16
 export const tubeTileAt=(z:number)=>Math.floor(z/tubeTileSpan)
 const rounded=(x:number)=>Math.round(x/quantum)*quantum
 
-export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number,
+export function buildTubeTileData(profile:TubeProfile,field:TubeSampler,id:number,
   detailed=false,stitch:readonly [boolean,boolean]=[false,false]){
   if(!Number.isSafeInteger(id))throw new RangeError('Expected a whole tube tile number.')
   const mid=(id+.5)*tubeTileSpan
@@ -48,23 +49,47 @@ export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number,
       return data
     }) as [Float32Array,Float32Array]
   }
-  return {id,origin,lattice,shore,detailed,landEdges:edges(false),waterEdges:edges(true),surface:createTubeSurface(profile,lattice,shore)}
+  const {signed,faces,...flat}=lattice
+  return {id,origin,lattice:flat,shore,detailed,landEdges:edges(false),waterEdges:edges(true)}
+}
+export type TubeTileData=ReturnType<typeof buildTubeTileData>
+export function activateTubeTile(profile:TubeProfile,data:TubeTileData){
+  const lattice=restoreTubeLattice(data.lattice)
+  return {...data,lattice,surface:createTubeSurface(profile,lattice,data.shore)}
+}
+export function buildTubeTile(profile:TubeProfile,field:TubeSampler,id:number,
+  detailed=false,stitch:readonly [boolean,boolean]=[false,false]){
+  return activateTubeTile(profile,buildTubeTileData(profile,field,id,detailed,stitch))
 }
 export type TubeTile=ReturnType<typeof buildTubeTile>
 type Hooks={added?:(tile:TubeTile)=>void;removed?:(tile:TubeTile)=>void}
 
 export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius,
-  detail:readonly [number,number]|null=null){
+  detail:readonly [number,number]|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false){
   if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
   let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
+  let boot=true
+  const builds:{id:number;source:'worker'|'sync';needed:boolean;mainMs:number;workerMs:number|null;latencyMs:number|null}[]=[]
   const fine=(id:number)=>detail!==null&&id>=detail[0]&&id<=detail[1]
-  function add(id:number){
+  function add(id:number,needed=true){
     if(tiles.has(id))return
     const dense=fine(id)
-    const tile=buildTubeTile(profile,field,id,dense,[dense&&!fine(id-1),dense&&!fine(id+1)])
+    const stitch=[dense&&!fine(id-1),dense&&!fine(id+1)] as const
+    const packet=prefetch?.take(id)
+    if(!packet&&!needed&&prefetch?.request({id,detailed:dense,stitch}))return
+    // A camera window never waits for a future message to cover a required
+    // tile. The same deterministic builder takes over on misses or failure.
+    if(needed&&!packet)prefetch?.neededNow(id)
+    const sample=recordBuilds&&!boot,t=sample?performance.now():0
+    const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,dense,stitch)
     hooks.added?.(tile)
     tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
+    if(sample){
+      if(builds.length>=12)builds.shift()
+      builds.push({id,source:packet?'worker':'sync',needed,mainMs:performance.now()-t,
+        workerMs:packet?.buildMs??null,latencyMs:packet?.latencyMs??null})
+    }
   }
   function remove(id:number,tile:TubeTile){
     hooks.removed?.(tile);tiles.delete(id);evicted++
@@ -76,12 +101,13 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     const id=tubeTileAt(z)
     if(id!==owner){
       owner=id;shifts++
+      prefetch?.retain(owner-radius-1,owner+radius+1)
       for(const [t,tile]of tiles)if(Math.abs(t-owner)>radius+1)remove(t,tile)
       fill()
     }
     const fraction=z/tubeTileSpan-owner
-    if(fraction>.60)add(owner+radius+1)
-    else if(fraction<.40)add(owner-radius-1)
+    if(fraction>.60)add(owner+radius+1,false)
+    else if(fraction<.40)add(owner-radius-1,false)
     return tiles.get(owner)!
   }
   // Meter-scale grace only for closed, shared borders. This is not a
@@ -120,6 +146,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     clearsHull(u,h,z,reach){return tiles.get(tubeTileAt(z))?.surface.terrain.clearsHull?.(u,h,z,reach*1.05+.1)??false}
   }
   fill()
+  boot=false
   function stats(){
     let samples=0,refined=0
     for(const tile of tiles.values()){
@@ -127,7 +154,8 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
       if(tile.detailed)refined++
     }
     return {owner,shifts,created,evicted,peak,resident:tiles.size,samples,refined,detailed:tiles.get(owner)!.detailed,
-      first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius]}
+      first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius],
+      ...(recordBuilds?{builds:builds.slice()}:{})}
   }
   return {terrain,cast,maintain,stats,tile:(id:number)=>tiles.get(id)}
 }

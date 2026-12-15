@@ -6,6 +6,23 @@ import type { TerrainQuery } from './terrainQuery'
 
 export type TubeProfile=ReturnType<typeof createTubeProfile>
 export type TubeSampler={renderSample:(i:number,j:number,out:Float32Array,k:number)=>void}
+type FaceWriter=(a:number,b:number,c:number)=>void
+const signedBed=(bed:Float32Array)=>(i:number)=>bed[3*i]!-bed[3*i+2]!
+function faceReader(span:number,rows:number,stitch:readonly [boolean,boolean]){
+  return (j:number,i:number,write:FaceWriter)=>{
+    const a=j*span+i,b=a+1,c=a+span
+    // At a 2:1 transition the sparse neighbor owns the boundary. Only
+    // even vertices participate there; these are canonical shared samples,
+    // not fine vertices that merely approximate a coarse edge.
+    if(j===0&&stitch[0]){
+      if(i%2===0){write(a,c,c+1);write(a,c+1,a+2)}
+      else{write(b,c,c+1);write(-1,-1,-1)}
+    }else if(j===rows-2&&stitch[1]){
+      if(i%2===0){write(a,c,b);write(b,c,c+2)}
+      else{write(a,c+1,b);write(-1,-1,-1)}
+    }else{write(a,c,b);write(b,c,c+1)}
+  }
+}
 
 /** Static survey mesh. The browser and contact solver share these exact buffers. */
 export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:readonly number[],
@@ -35,31 +52,22 @@ export function buildTubeLattice(profile:TubeProfile,field:TubeSampler,stations:
       chart[2*v]=i/columns;chart[2*v+1]=(station-originStation)/1000
     }
   }
-  const signed=(i:number)=>bed[3*i]!-bed[3*i+2]!
+  const signed=signedBed(bed),faces=faceReader(span,rows,stitch)
   function tri(a:number,b:number,c:number){
     if(a<0)return
     const x=signed(a),y=signed(b),z=signed(c)
     if(Math.max(x,y,z)>=0)landFaces.push(a,b,c)
     if(Math.min(x,y,z)<=0)waterFaces.push(a,b,c)
   }
-  function faces(j:number,i:number,write:(a:number,b:number,c:number)=>void){
-    const a=j*span+i,b=a+1,c=a+span
-    // At a 2:1 transition the sparse neighbor owns the boundary. Only
-    // even vertices participate there; these are canonical shared samples,
-    // not fine vertices that merely approximate a coarse edge.
-    if(j===0&&stitch[0]){
-      if(i%2===0){write(a,c,c+1);write(a,c+1,a+2)}
-      else{write(b,c,c+1);write(-1,-1,-1)}
-    }else if(j===rows-2&&stitch[1]){
-      if(i%2===0){write(a,c,b);write(b,c,c+2)}
-      else{write(a,c+1,b);write(-1,-1,-1)}
-    }else{write(a,c,b);write(b,c,c+1)}
-  }
   for(let j=0;j<rows-1;j++)for(let i=0;i<columns;i++)faces(j,i,tri)
   return {rock,water,bed,inward,chart,columns,rows,span,stations,origin,signed,faces,stitch,
     landFaces:Uint32Array.from(landFaces),waterFaces:Uint32Array.from(waterFaces)}
 }
 export type TubeLattice=ReturnType<typeof buildTubeLattice>
+export type TubeLatticeData=Omit<TubeLattice,'signed'|'faces'>
+export function restoreTubeLattice(data:TubeLatticeData):TubeLattice{
+  return {...data,signed:signedBed(data.bed),faces:faceReader(data.span,data.rows,data.stitch)}
+}
 
 type Bounds={box:Box3;x0:number;x1:number;z0:number;z1:number;children?:readonly [Bounds,Bounds]}
 const vertex=(dst:Vector3,a:Float32Array,i:number)=>dst.set(a[3*i]!,a[3*i+1]!,a[3*i+2]!)
