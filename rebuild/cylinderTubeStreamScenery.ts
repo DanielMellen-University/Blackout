@@ -44,5 +44,9 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
     for(const v of visuals.values())total+=v.scenery.indexExtraBytes
     return total
   }
-  return {scene,select,rebase,window,indexExtraBytes}
+  function dispose(){
+    for(const {scenery}of visuals.values())scenery.dispose()
+    visuals.clear();scene.clear();grain.dispose()
+  }
+  return {scene,select,rebase,window,indexExtraBytes,dispose}
 }

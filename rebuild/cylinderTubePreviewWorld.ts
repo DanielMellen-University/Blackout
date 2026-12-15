@@ -1,0 +1,110 @@
+import * as T from 'three'
+import { setGroundHeightSampler } from '../src/world/ground'
+import { cylinderPace,cylinderRadius } from './cylinderCoordinates'
+import { createCylinderTerrain } from './cylinderTerrain'
+import { createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
+import { createTubeFlight } from './cylinderTubeFlight'
+import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
+import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
+import { createTubeTilePrefetch } from './cylinderTubeTilePrefetch'
+import { tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
+import { start,type FlightSpace } from './race'
+import type { TerrainQuery } from './terrainQuery'
+
+const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]!
+const up=new T.Vector3(0,1,0)
+
+/** World adapter only. Launch, input, HUD, cameras, sound and phase live in main.ts. */
+export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,_lowDetail=false){
+  const params=new URLSearchParams(location.search),choice=params.get('shape')
+  const mode:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
+  const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
+  function prepare(worldSeed:number){
+    const profile=createTubeProfile(worldSeed,mode),field=createCylinderTerrain(worldSeed),bay=profile.chamber(0)
+    const home=Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
+    const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode):null
+    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1')
+    const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
+    const motion=createTubeFlight(profile,origin)
+    const launchY=Math.max(23500,stream.window.terrain.surface(field.launchArc,home)+7000)
+    return {profile,field,home,prefetch,stream,motion,launchY}
+  }
+  let alive=true,active=prepare(seed),x=active.field.launchArc,y=active.launchY,z=active.home,triangles=0
+  const terrain:TerrainQuery={
+    height:(u,v)=>active.stream.window.terrain.height(u,v),
+    surface:(u,v)=>active.stream.window.terrain.surface(u,v),
+    isWater:(u,v)=>active.stream.window.terrain.isWater(u,v),
+    agl:(u,h,v)=>active.stream.window.terrain.agl(u,h,v),
+    sampleMany:(pairs,out)=>active.stream.window.terrain.sampleMany(pairs,out),
+    clearsHull:(u,h,v,r)=>active.stream.window.terrain.clearsHull!(u,h,v,r)
+  }
+  function move(arc:number,elevation:number,station:number,_time?:number,_vx?:number,_vz?:number){
+    x=arc;y=elevation;z=station
+    frame.move(active.profile,active.stream.rebase(z),terrain,{x,y,z})
+  }
+  const floor=frame.floor
+  function free(entry:typeof active){entry.prefetch?.close();entry.stream.dispose()}
+  function restart(requested?:number){
+    const draw=requested??randomSeed()
+    seed=requested===undefined&&draw===seed?(draw+1)>>>0:draw
+    const next=prepare(seed),old=active
+    active=next;free(old)
+    move(active.field.launchArc,active.launchY,active.home)
+    setGroundHeightSampler(floor)
+  }
+  function launch(){
+    const p=start(cylinderPace.cruise)
+    p.x=active.field.launchArc;p.y=active.launchY;p.z=active.home
+    p.attitude.setFromAxisAngle(up,.115)
+    p.hullPose.copy(p.attitude);p.direction.set(0,0,1).applyQuaternion(p.attitude)
+    return p
+  }
+  const flight:FlightSpace={pace:cylinderPace,travelScale:8,
+    move(p,a,b,c){
+      // Reserve the same 8.5 km around the axis as the survey. No
+      // position/pace changes while inside the supported flight envelope.
+      const room=active.profile.radiusAt(p.z)-8500-p.y
+      if(b>0&&room<6200){
+        const t=Math.max(0,Math.min(1,room/6200));b*=t*t*(3-2*t)
+      }
+      active.motion.flight.move(p,a,b,c)
+      p.y=Math.min(p.y,active.profile.radiusAt(p.z)-8500)
+    },
+    offset(p,v){active.motion.flight.offset(p,v)}
+  }
+  function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
+    frame.backdrop(view,farLens)
+    active.stream.select(farLens)
+    const auto=renderer.autoClear,alpha=renderer.getClearAlpha()
+    renderer.getClearColor(savedColor)
+    try{
+      renderer.autoClear=false;renderer.setClearColor(0xcbdced,1)
+      renderer.clear();renderer.render(active.stream.scene,farLens)
+      triangles=renderer.info.render.triangles
+      renderer.clearDepth();renderer.render(scene,view)
+    }finally{renderer.autoClear=auto;renderer.setClearColor(savedColor,alpha)}
+  }
+  function crashAt(impact:NonNullable<ReturnType<typeof start>['impact']>){
+    const point=frame.localPoint({x:impact.point.x,y:impact.point.y,z:impact.point.z},new T.Vector3())
+    return {point,water:impact.water}
+  }
+  function pauseStreaming(){
+    const owner=active.stream.window.stats().owner
+    active.prefetch?.retain(owner-tubeWindowRadius,owner+tubeWindowRadius)
+  }
+  function snapshot(){
+    const hit=active.stream.window.cast(x,z)
+    return {seed,mode,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+      sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
+  }
+  function dispose(){
+    if(!alive)return
+    alive=false;free(active);setGroundHeightSampler(null)
+  }
+  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
+  move(x,y,z);setGroundHeightSampler(floor)
+  return {world:{terrain,restart,get seed(){return seed},get launchY(){return active.launchY}},
+    flight,launch,move,draw,crashAt,floor,pauseStreaming,dispose,
+    shadeJet(_a:number,_x:number,_z:number,key:T.Vector4){key.set(0,0,0,-1)},
+    stats:snapshot,snapshot}
+}

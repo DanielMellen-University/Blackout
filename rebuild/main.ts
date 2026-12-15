@@ -12,7 +12,10 @@ const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
 const choice=params.get('terrain')
 const isCylinder=choice!=='flat'&&choice!=='v2'&&choice!=='classic'&&!oldCapture
-const place=isCylinder?'Cylinder':'Random World'
+// The ordinary production build cannot select the geometry experiment.
+// Even the special preview build requires an explicit URL opt-in.
+const previewTube=import.meta.env.MODE==='tube-preview'&&isCylinder&&params.get('preview')==='variable-cylinder'
+const place=previewTube?'Variable cylinder preview':isCylinder?'Cylinder':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
@@ -23,10 +26,11 @@ let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
 
 el('stage').textContent='Preparing '+place
-el('flight-world-label').textContent=isCylinder?'Cylinder habitat':'Random World'
+el('flight-world-label').textContent=previewTube?'Variable cylinder · preview':isCylinder?'Cylinder habitat':'Random World'
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
-const pendingCylinder=isCylinder?import('./cylinderWorld'):null
+type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
+const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(previewTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
 void pendingCylinder?.catch(()=>{})
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
@@ -199,10 +203,11 @@ const sky=isCylinder?undefined:surface(new T.SphereGeometry(3400,48,24),archipel
   gl_FragColor=vec4(col,1.);
 `)
 if(sky){sky.material.depthWrite=false;sky.renderOrder=-2}
-const terrainDiagnostics=import.meta.env.DEV && params.get('terrainStats')==='1'
+const terrainDiagnostics=import.meta.env.DEV && !previewTube && params.get('terrainStats')==='1'
   ? await import('./terrainStats') : null
 const stats=!cylinder?terrainDiagnostics?.createTerrainStats(atlas?.bytes,stream?.stats):null
-const cylinderStats=cylinder?terrainDiagnostics?.createCylinderStats(cylinder.stats):null
+type StockCylinder=ReturnType<typeof import('./cylinderWorld').createCylinderWorld>
+const cylinderStats=cylinder?terrainDiagnostics?.createCylinderStats((cylinder as StockCylinder).stats):null
 const biomeMap=import.meta.env.DEV && v2 && !shot && params.get('biomeMap')==='1'
   ? (await import('./biomeMap')).createBiomeMap() : null
 const levels=(oldWorld?.grids??[]).map(grid=>{
@@ -247,6 +252,16 @@ if(isCylinder){
   })
 }
 const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
+if(previewTube){
+  const exit=document.createElement('button')
+  exit.type='button';exit.id='exit-tube-preview';exit.textContent='Exit cylinder preview'
+  exit.onclick=()=>{
+    const url=new URL(location.href)
+    for(const field of ['preview','previewStats','tileBuild','shape'])url.searchParams.delete(field)
+    location.assign(url.href)
+  }
+  el('home').after(exit)
+}
 el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
 function hudText(node:HTMLElement){
@@ -267,6 +282,13 @@ if(isCylinder){
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 const speedReading=()=>Math.round(p.speed)
 const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(0,clearance))
+if(previewTube&&cylinder&&'snapshot'in cylinder&&params.get('previewStats')==='1'){
+  const read=cylinder.snapshot
+  Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
+    station:p.z,arc:p.x,elevation:p.y,clearance:terrain.agl(p.x,p.y,p.z),speed:p.speed,
+    worldSpeed:p.speed*(cylinder.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
+    impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
+}
 el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
 if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
