@@ -24,7 +24,7 @@ export const habitatVertex=`
 
 export const habitatFragment=`
   uniform sampler2D grain;
-  uniform float windowOrigin;
+  uniform float windowOrigin,distanceScale;
   varying vec3 point,rockNormal,upDraft,data;
   varying vec2 station;
   varying vec4 soil;
@@ -88,9 +88,9 @@ export const habitatFragment=`
     #endif
     // Cool air separates close ridges. The far wall picks up progressively
     // warmer scattered light toward the vanishing point.
-    float air=1.-exp(-dist*.0000037);
-    vec3 haze=mix(vec3(.46,.68,.85),${rgb(habitatSky)},smoothstep(270000.,890000.,dist));
+    float air=1.-exp(-dist*distanceScale*.0000037);
+    vec3 haze=mix(vec3(.46,.68,.85),${rgb(habitatSky)},smoothstep(270000.,890000.,dist*distanceScale));
     color=mix(color,haze,.81*air);
-    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(620000.,${habitatHorizon}.,dist)),1.);
+    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(950000.,620000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
 `

@@ -8,7 +8,7 @@ const turn=2*Math.PI
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 const clamp=(v:number)=>max(0,min(1,v))
 const band=(value:number,center:number,width:number)=>1-ramp(0,width,abs(value-center))
-export const tubeRockAxisReserve=18500
+export const tubeRockAxisReserve=12000
 
 // Ordered from cold ocean to hot desert. The same continuous coordinate
 // drives both the shape of each province and its material in the shader.
@@ -30,7 +30,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   const phase=(salt:number)=>turn*hash(0,salt,seed)/2**32
   const origin=phase(60),drift=phase(82),weather=phase(70),wind=phase(91)
   const handed=hash(0,13,seed)&1?1:-1
-  const home=profile.chamber(0).length*.43
+  const home=688000
   const launchArc=wrapArc((origin-profile.twistAt(home))*cylinderRadius)
   const period=260000+90000*hash(0,20,seed)/2**32
 
@@ -48,7 +48,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
     return {z,arc,mouth,narrow,scale:radius/cylinderRadius,
       width:(12300+3250*sin(d/41000+wind)+2300*cos(d/25300+drift)+mouth*11200)*(1-.54*narrow),
-      relief:radius-tubeRockAxisReserve,
+      relief:radius-min(18500,tubeRockAxisReserve+.4*(radius-15000)),
       climate:.5+.33*sin(d/121000+weather)+.16*cos(d/245000+wind),
       sea:sin(d/78000+wind)+.45*sin(d/36000+drift),
       saddle:sin(d/62500+drift)*.5+.5,

@@ -6,7 +6,7 @@ import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;
+type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
@@ -59,7 +59,8 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       }
     }
     const shader=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{grain:{value:grain},windowOrigin:{value:options.windowOrigin??0}},
+      side:T.DoubleSide,uniforms:{grain:{value:grain},windowOrigin:{value:options.windowOrigin??0},
+        distanceScale:options.distanceScale??{value:1}},
       defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},
       vertexShader:`
         attribute vec3 bed,inward;

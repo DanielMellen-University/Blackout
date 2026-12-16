@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { createHabitatProfile,habitatSpan,createTubeProfile,tubeStationSpan,tubeMinimumDiameter,tubeMeanDiameter,tubeMaximumDiameter,
+import { createHabitatProfile,createTubeProfile,tubeStationSpan,tubeMinimumDiameter,tubeMeanDiameter,tubeMaximumDiameter,
   tubeMaximumCurvature,tubePoint,type TubeVector } from '../rebuild/cylinderTubeProfile'
 const diff=(a:TubeVector,b:TubeVector):TubeVector=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 const dot=(a:TubeVector,b:TubeVector)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -74,20 +74,42 @@ it('joins the large habitats through unit-speed reversing bends in the narrow ne
   for(const seed of [0,616,43819,0xffffffff]){
     const p=createHabitatProfile(seed)
     for(const id of [-2,-1,0,1,2]){
-      const z=id*habitatSpan
-      expect(2*p.radiusAt(z)).toBe(56000)
-      expect(2*p.radiusAt(z+habitatSpan/2)).toBeGreaterThan(id%2===0?330000:530000)
-      const entry=p.section(z-80000),exit=p.section(z+80000)
-      expect(dot(entry.tangent,exit.tangent)).toBeLessThan(.25)
-      for(const d of [-800000,-625000,-410000,-160000,-80000,0,80000,160000,311000,625000,800000]){
+      const bay=p.byId(id),z=bay.start,{leg,angle}=bay.a
+      expect(p.chamber(z)).toEqual(bay)
+      expect(p.chamber(z-.1).id).toBe(id-1)
+      expect(2*p.radiusAt(z)).toBeGreaterThanOrEqual(30000)
+      expect(2*p.radiusAt(z)).toBeLessThanOrEqual(120000)
+      expect(p.radiusAt((bay.lo+bay.hi)/2)).toBeCloseTo(bay.peak,5)
+      const entry=p.section(z-leg),exit=p.section(z+leg)
+      expect(dot(entry.tangent,exit.tangent)).toBeCloseTo(Math.cos(2*angle),10)
+      expect(bay.a.throat/bay.a.turnRadius).toBeLessThan(.33)
+      for(const d of [-2*leg,-leg,0,leg,2*leg,bay.lo+bay.entry-z,bay.hi-bay.exit-z,bay.length/3,bay.hi-z]){
         const s=p.section(z+d),a=p.section(z+d-1),b=p.section(z+d+1)
         expect(dot(diff(b.center,a.center),s.tangent)/2).toBeCloseTo(1,7)
         expect((b.radius-a.radius)/2).toBeCloseTo(s.radiusSlope,4)
         expect(dot(s.down,s.right)).toBeCloseTo(0,12)
         expect(dot(s.tangent,s.right)).toBeCloseTo(0,12)
         expect(dot(s.tangent,s.down)).toBeCloseTo(0,12)
-        expect(Math.hypot(...diff(b.right,a.right))).toBeLessThan(.00003)
+        // Smoothstep peaks at 1.5. Bound both the extra neck roll
+        // and the underlying twist over the two-metre probe.
+        const rate=.94/480000+.29/157000+.75*Math.abs(bay.a.roll)/leg
+        expect(Math.hypot(...diff(b.right,a.right))).toBeLessThan(2*Math.hypot(rate,1/bay.a.turnRadius)+1e-8)
       }
     }
   }
+})
+
+it('varies bend spacing, sharpness and chamber sizes across an unbounded seeded axis',()=>{
+  const p=createHabitatProfile(73),q=createHabitatProfile(73)
+  const sizes=new Set<string>(),lengths=new Set<number>()
+  for(let i=-100;i<=100;i++){
+    const bay=p.byId(i),diameter=bay.peak*2
+    expect(bay).toEqual(q.chamber(bay.start+10))
+    expect(diameter).toBeLessThanOrEqual(1500000)
+    sizes.add(diameter>800000?'super':diameter>300000?'mega':'standard')
+    lengths.add(Math.floor(bay.length/100000))
+    expect(p.radiusAt(bay.hi)).toBeCloseTo(bay.b.throat,6)
+  }
+  expect(sizes.size).toBe(3)
+  expect(lengths.size).toBeGreaterThan(8)
 })

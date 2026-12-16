@@ -36,8 +36,8 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     const world=make(point.x+origin[0],point.y+origin[1],point.z+origin[2])
     let station=guess,section=profile.section(station)
     let v=make(world[0]-section.center[0],world[1]-section.center[1],world[2]-section.center[2])
-    // In a tight connector the wall radius is 28 km and the bend
-    // radius exceeds 117 km. Allow for the stronger contraction there.
+    // In the tightest turns the wall radius is under a third of the
+    // bend radius. Allow for the stronger contraction there.
     for(let i=0;i<20;i++){
       const along=dot(section.tangent,v)
       if(Math.abs(along)<1e-7)break

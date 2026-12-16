@@ -80,7 +80,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
   detail:readonly [number,number]|'follow'|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
   if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
-  let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
+  let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0,refined=0
   let boot=true
   const builds:{id:number;source:'worker'|'sync';needed:boolean;mainMs:number;workerMs:number|null;latencyMs:number|null}[]=[]
   let focus=owner
@@ -100,7 +100,13 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     if(needed&&!packet)prefetch?.neededNow(id)
     const sample=recordBuilds&&!boot,t=sample?performance.now():0
     const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,plan.detailed,plan.stitch)
+    // A fast crossing can outrun a pending downgrade. Enforce the
+    // one-tile overlap budget even if worker replies are starved.
+    if(rolling&&tile.detailed&&refined>=6){
+      for(const [i,t]of tiles)if(t.detailed&&!fine(i)){add(i,true);break}
+    }
     if(old)remove(id,old)
+    if(tile.detailed)refined++
     hooks.added?.(tile)
     tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
     if(sample){
@@ -110,6 +116,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     }
   }
   function remove(id:number,tile:TubeTile){
+    if(tile.detailed)refined--
     hooks.removed?.(tile);tiles.delete(id);evicted++;lu=NaN
   }
   function fill(){
@@ -210,10 +217,9 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     return result
   }
   function stats(){
-    let samples=0,refined=0
+    let samples=0
     for(const tile of tiles.values()){
       samples+=tile.lattice.bed.length/3
-      if(tile.detailed)refined++
     }
     return {owner,focus,shifts,created,evicted,peak,resident:tiles.size,samples,refined,detailed:tiles.get(owner)!.detailed,
       first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius],

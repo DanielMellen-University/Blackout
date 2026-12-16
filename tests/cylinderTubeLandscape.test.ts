@@ -119,7 +119,8 @@ it('keeps the contact mesh closed and the flight frame invertible through the ti
   const w=createTubeWindow(p,field,0,{},2)
   const space=createTubeFlight(p,p.section(0).center)
   const local=new Vector3()
-  for(const z of [-160001,-160000,-80001,-80000,-1,0,1,79999,80000,160000,160001]){
+  const {leg}=p.byId(0).a
+  for(const z of [-2*leg-1,-2*leg,-leg-1,-leg,-1,0,1,leg-1,leg,2*leg,2*leg+1]){
     for(let i=0;i<96;i++){
       const x=(i+.15)/96*cylinderColumns*cylinderStep
       const hit=w.cast(x,z)

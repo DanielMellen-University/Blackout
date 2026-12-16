@@ -127,7 +127,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function snapshot(){
     const hit=active.stream.window.cast(x,z)
-    return {seed,mode,regional,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+    const next='byId'in active.profile?active.profile.byId(1):null
+    const survey=next?{turn:next.start,leg:next.a.leg,wide:(next.lo+next.hi)/2}:null
+    return {seed,mode,regional,survey,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
       habitat:'habitatAt'in active.field?active.field.habitatAt(x,z).habitat:null,
       sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
   }

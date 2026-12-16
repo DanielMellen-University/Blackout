@@ -6,7 +6,7 @@ Press Enter to launch. The first stretch gives you about five seconds at cruise 
 
 **Low through the gorge** — Open `/?seed=73`. Stay at cruise. After about four seconds, hold D for roughly 0.7 seconds. Release, then hold A for about 1.4 seconds as the pass swings left. The first spur blocks straight flight after about 6.7 seconds. Start your turns earlier under boost.
 
-**Through the neck** — Open `/?seed=43819`. Hold Shift and climb with W for 1.2 seconds. Coast upward for another six seconds, then tap S for about 1.2 seconds to level out. Keep boosting to see the 56 km bend and the next 541 km chamber.
+**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 1.2 seconds. Coast upward for another six seconds, then tap S for about 1.2 seconds to level out. Keep boosting to see the 37 km bend and the next 1,466 km chamber.
 
 Reload the seed link to try the same run again. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
 
@@ -28,9 +28,9 @@ The main gorge weaves around paired ridges. Cross a saddle to reach a second dra
 
 ## How the world streams
 
-The shell wraps around the jet and streams in both axial directions. Every 1,600 km the cylinder contracts to a 56 km neck. Four circular arcs reverse the heading by about 78° between the tightest points. A seed sets the plane of each bend and the width of each chamber. The terrain rotates around that curved axis. Climbing takes you inward, with 8.5 km reserved around the axis.
+The shell wraps around the jet and streams in both axial directions. Necks span 30–120 km across and appear 1,600–3,040 km apart. Seeded bends change the heading by 57–88° and rotate the skylights through each turn. The largest chambers reach nearly 1,500 km in diameter. The terrain rotates around that curved axis. Climbing takes you inward, with 8.5 km reserved around the axis.
 
-The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The five detailed tiles follow the aircraft, with a two-second lookahead and shared rims that work at either resolution. The default world starts with 17 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,180 km. The renderer skips geometry beyond that distance.
+The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The five detailed tiles follow the aircraft, with a two-second lookahead and shared rims that work at either resolution. The default world starts with 19 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,180 km. The renderer skips geometry beyond that distance.
 
 ## Reproduce the checks
 

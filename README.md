@@ -33,7 +33,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 ## The cylinder
 
-The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 332 to nearly 640 km in diameter. Each narrows into a 56 km connector with a sharp reversing bend. Three skylight strips follow the wall as it twists.
+The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Three skylight strips follow the wall as it twists.
 
 Start with `/?seed=73`. At cruise, turn right into the first gap, then left around the next ridge. Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 

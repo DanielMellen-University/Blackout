@@ -68,49 +68,87 @@ export function tubePoint(section:TubeSection,angle:number,elevation:number):Tub
   return [center[0]+c*down[0]+s*right[0],center[1]+c*down[1]+s*right[1],center[2]+c*down[2]+s*right[2]]
 }
 
-// The narrow connectors have four equal circular arcs. Their transverse
-// offsets sum to zero, so any station can be evaluated independently.
-export const habitatSpan=1_600_000
-const throat=28000,leg=80000,angle=.68,turnRadius=leg/angle
-const run=turnRadius*Math.sin(angle),loss=4*(leg-run)
-const taper=465000
+// A knot is the centre of a seeded S-bend. Jitter stays below half
+// the nominal spacing, so lookup is constant time even on a new continent.
+export const habitatSpan=2_320_000
+const projectionLoss=26500
+const ease=(t:number)=>t*t*(3-2*t)
 
 export function createHabitatProfile(seed:number){
   const phase=turn*hash(0,0x832a,seed)/2**32
-  const twistAt=(z:number)=>.94*Math.sin(z/480000+phase)+.29*Math.sin(z/157000-phase)
-  const chamber=(z:number)=>({start:Math.floor(z/habitatSpan)*habitatSpan,length:habitatSpan})
-  const peak=(id:number)=>(id%2===0?166000:270000)+hash(id,91,seed)/2**32*50000
-  function radiusAt(z:number){
-    const id=Math.floor(z/habitatSpan),at=z-id*habitatSpan
-    const distance=Math.min(at,habitatSpan-at)
-    if(distance<=2*leg)return throat
-    const t=Math.min(1,(distance-2*leg)/taper)
-    return throat+(peak(id)-throat)*t*t*(3-2*t)
+  const unit=(id:number,salt:number)=>hash(id,salt,seed)/2**32
+  function knot(id:number){
+    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*720000
+    const pinch=unit(id,22)
+    const throat=pinch<.62?15000+15000*pinch/.62:30000+30000*(pinch-.62)/.38
+    // Vary sharpness inversely with the inner radius. Every bend loses
+    // exactly the same axial distance, avoiding any integrated drift.
+    const angle=.77-.27*pinch
+    const leg=projectionLoss/(4*(1-Math.sin(angle)/angle))
+    const turnRadius=leg/angle,bearing=turn*unit(id,24)
+    return {id,station,throat,angle,leg,turnRadius,run:turnRadius*Math.sin(angle),
+      ex:Math.cos(bearing),ey:Math.sin(bearing),roll:(unit(id,25)-.5)*3.6}
+  }
+  function region(id:number){
+    const a=knot(id),b=knot(id+1),length=b.station-a.station
+    const lo=a.station+2*a.leg,hi=b.station-2*b.leg
+    const size=unit(id,27)
+    // The departure bay has a broad level floor. Farther out the widest
+    // chambers occur only where both transitions have room to develop.
+    const peak=id===0?166000+unit(0,91)*50000:
+      size>.86&&hi-lo>1800000?400000+350000*unit(id,29):
+      size>.40||id===1?150000+250000*unit(id,29):60000+90000*unit(id,29)
+    const span=hi-lo
+    const entry=id===0?335000:span*(.30+.14*unit(id,30))
+    const exit=span*(.31+.14*unit(id,31))
+    return {id,a,b,start:a.station,length,lo,hi,entry,exit,peak}
+  }
+  const cache:Array<ReturnType<typeof region>|undefined>=new Array(8)
+  function byId(id:number){
+    const cached=cache[id&7]
+    if(cached?.id===id)return cached
+    return cache[id&7]=region(id)
+  }
+  function chamber(z:number){
+    const i=Math.floor(z/habitatSpan),bay=byId(i)
+    return z<bay.start?byId(i-1):z>=bay.b.station?byId(i+1):bay
+  }
+  function radiusAt(z:number,bay=chamber(z)){
+    if(z<bay.lo+bay.entry)return bay.a.throat+(bay.peak-bay.a.throat)*ease(Math.max(0,(z-bay.lo)/bay.entry))
+    if(z>bay.hi-bay.exit)return bay.b.throat+(bay.peak-bay.b.throat)*ease(Math.max(0,(bay.hi-z)/bay.exit))
+    return bay.peak
+  }
+  function twistAt(z:number,bay=chamber(z)){
+    const base=.94*Math.sin(z/480000+phase)+.29*Math.sin(z/157000-phase)
+    // An extra seeded rotation rises and falls smoothly in each neck.
+    const end=z<bay.lo?bay.a:z>bay.hi?bay.b:null
+    return end?base+end.roll*ease(1-Math.abs(z-end.station)/(2*end.leg)):base
   }
   function section(z:number):TubeSection{
-    const id=Math.floor(z/habitatSpan+.5),d=z-id*habitatSpan,dist=Math.abs(d)
-    const bay=d<0?id-1:id,t=Math.min(1,Math.max(0,(dist-2*leg)/taper))
-    const radius=radiusAt(z),radiusSlope=Math.sign(d)*(peak(bay)-throat)*6*t*(1-t)/taper
-    const twist=twistAt(z),c=Math.cos(twist),s=Math.sin(twist)
-    const base=id*(habitatSpan-loss)
-    if(dist>=2*leg)return {station:z,radius,radiusSlope,
-      center:[0,cylinderRadius,base+d-Math.sign(d)*loss/2],tangent:[0,0,1],
-      down:[s,-c,0],right:[c,s,0]}
+    const bay=chamber(z),radius=radiusAt(z,bay)
+    const twist=twistAt(z,bay),c=Math.cos(twist),s=Math.sin(twist)
+    if(z>=bay.lo&&z<=bay.hi){
+      const entering=z<bay.lo+bay.entry,span=entering?bay.entry:bay.exit
+      const t=Math.min(1,(entering?z-bay.lo:bay.hi-z)/span)
+      const gain=entering?bay.peak-bay.a.throat:bay.b.throat-bay.peak
+      return {station:z,radius,radiusSlope:gain*6*t*(1-t)/span,
+        center:[0,cylinderRadius,z-(bay.id+.5)*projectionLoss],tangent:[0,0,1],
+        down:[s,-c,0],right:[c,s,0]}
+    }
 
-    const bearing=turn*hash(id,0xbad1,seed)/2**32,ex=Math.cos(bearing),ey=Math.sin(bearing)
+    const {id,station,leg,angle,turnRadius,run,ex,ey}=z<bay.lo?bay.a:bay.b
+    const d=z-station,dist=Math.abs(d),base=station-id*projectionLoss
     const inner=dist<leg,a=(inner?dist:2*leg-dist)/turnRadius
     const sinA=-Math.sign(d)*Math.sin(a),cosA=Math.cos(a)
     const offset=turnRadius*(inner?1-2*Math.cos(angle)+cosA:1-cosA)
     const along=Math.sign(d)*(inner?turnRadius*Math.sin(a):2*run-turnRadius*Math.sin(a))
-    // Rotate the frame in the bend plane. The transverse perpendicular
-    // stays fixed, so a turn never adds an unintended roll.
     function rotate(x:number,y:number):TubeVector{
       const v=x*ex+y*ey
       return [x+ex*(cosA-1)*v,y+ey*(cosA-1)*v,-sinA*v]
     }
-    return {station:z,radius,radiusSlope,
+    return {station:z,radius,radiusSlope:0,
       center:[ex*offset,cylinderRadius+ey*offset,base+along],
       tangent:[ex*sinA,ey*sinA,cosA],down:rotate(s,-c),right:rotate(c,s)}
   }
-  return {chamber,radiusAt,twistAt,section}
+  return {chamber,radiusAt,twistAt,section,byId}
 }

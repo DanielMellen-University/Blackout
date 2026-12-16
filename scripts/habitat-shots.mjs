@@ -14,7 +14,7 @@ const shots=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const seed of [73,43819,50,3,0]){
+  for(const seed of [73,34,43819,3,0]){
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
@@ -58,7 +58,7 @@ try{
       assert.equal(phase,'flying')
       assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
       assert.equal(worker.enabled,true)
-      assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=19)
+      assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=21,JSON.stringify(tiles))
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
       shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
@@ -71,11 +71,11 @@ try{
       await fly(18,'a');await fly(77)
       await capture('left')
     }
-    if(seed===43819){
+    if(seed===34){
       await page.keyboard.down('Shift')
       await fly(15,'w');await fly(72);await fly(15,'s')
-      await capture('climb')
-      for(const [label,target]of [['neck',1520000],['turn',1600000],['exit',1680000],['chamber',2330000]]){
+      const {survey:{turn,leg,wide}}=await capture('climb')
+      for(const [label,target]of [['neck',turn-leg],['turn',turn],['exit',turn+leg],['chamber',wide]]){
         let z=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
         while(z<target){
           await fly(Math.max(1,Math.min(32,Math.floor((target-z)/3300))))
@@ -84,8 +84,8 @@ try{
           z=next
         }
         const s=await capture(label)
-        if(label==='chamber')assert(s.diameter>530000)
-        else assert.equal(s.diameter,56000)
+        if(label==='chamber')assert(s.diameter>1400000)
+        else assert(s.diameter>=30000&&s.diameter<40000)
       }
       await page.keyboard.up('Shift')
     }
