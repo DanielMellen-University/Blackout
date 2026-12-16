@@ -39,3 +39,13 @@ it('occludes both sides of a gully with equal lighting at the wrap and both reso
     expect(coarse[2*i+1]).toBe(fine[4*i+1])
   }
 })
+
+it('projects distant peaks at their actual radius instead of their footprint on the shell',()=>{
+  const profile=createHabitatProfile(73),z=72000*cylinderStep,r=profile.radiusAt(z)
+  const lattice=buildTubeLattice(profile,{renderSample(i,_j,out,k){
+    out[k]=i===8*256?.35*r:0
+  }},[72000,73024],128,[0,0,z],0)
+  const read=ridgeShelter(lattice)
+  expect(read[1]!/255).toBeCloseTo(.35/(2*.65*Math.sin(Math.PI/8)),2)
+  expect(read[0]).toBe(0)
+})

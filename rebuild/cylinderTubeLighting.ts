@@ -30,20 +30,26 @@ export function ridgeShelter(lattice:TubeLattice,shore?:TubeShore){
   const {rows,span,columns,water,bed}=lattice
   const out=new Uint8Array((shore??lattice).inward.length/3*2)
   const stride=Math.max(1,columns/128)
+  const steps=Math.min(8,columns/4)
+  const invSine=Float64Array.from({length:steps},(_,i)=>1/Math.sin(2*Math.PI*stride*(i+1)/columns))
   for(let row=0;row<rows;row++){
     const first=row*span,a=3*first,b=a+3*columns/2
     const radius=.5*Math.hypot(water[a]!-water[b]!,water[a+1]!-water[b+1]!,water[a+2]!-water[b+2]!)
-    const step=Math.max(1,radius*2*Math.PI*stride/columns)
+    // The higher the ridge, the smaller its radius. Project its chord
+    // onto the local tangent, subtracting the slope of the empty shell.
+    // A tall peak near the axis can subtend much more than its wall arc.
     for(let i=0;i<columns;i++){
       const h=Math.max(0,bed[3*(first+i)]!)
       let left=0,right=0
-      for(let j=1;j<=Math.min(8,columns/4);j++){
+      for(let j=1;j<=steps;j++){
         const low=(i+columns-j*stride)%columns,high=(i+j*stride)%columns
-        left=Math.max(left,(bed[3*(first+low)]!-h)/j)
-        right=Math.max(right,(bed[3*(first+high)]!-h)/j)
+        const l=bed[3*(first+low)]!,r=bed[3*(first+high)]!
+        const inv=invSine[j-1]!
+        if(l>h)left=Math.max(left,(l-h)*inv/Math.max(1,radius-l))
+        if(r>h)right=Math.max(right,(r-h)*inv/Math.max(1,radius-r))
       }
-      out[2*(first+i)]=Math.round(255*Math.min(1,left/(2*step)))
-      out[2*(first+i)+1]=Math.round(255*Math.min(1,right/(2*step)))
+      out[2*(first+i)]=Math.round(255*Math.min(1,left*.5))
+      out[2*(first+i)+1]=Math.round(255*Math.min(1,right*.5))
     }
     out[2*(first+columns)]=out[2*first]!
     out[2*(first+columns)+1]=out[2*first+1]!
