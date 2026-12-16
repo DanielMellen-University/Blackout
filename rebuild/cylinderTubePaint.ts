@@ -119,7 +119,13 @@ export const habitatFragment=`
       float sky=skyFill(vec2(dot(n,up),dot(n,east)));
       float open=smoothstep(0.,26000.,altitude);
       vec3 fill=vec3(.20,.25,.34)+vec3(.20,.25,.29)*sky;
-      vec3 key=vec3(.98,.82,.60)*direct;
+      // The lateral projection of the key rises .92 per .82 east.
+      // Compare it to the east horizon (packed slope / 2). A broad
+      // source and a pixel-wide penumbra soften the moving terminator.
+      float pitch=.5*.92/.82;
+      float penumbra=.17+min(.16,fwidth(horizons.y));
+      float shadow=smoothstep(pitch-penumbra,pitch+penumbra,horizons.y);
+      vec3 key=vec3(.98,.82,.60)*direct*(1.-.56*shadow);
       // Broad, low floors already see all three strips. Keep the extra
       // bounce on tilted faces so small rises still read in a tight neck.
       float wall=smoothstep(.025,.4,slope);
