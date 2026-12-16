@@ -19,7 +19,18 @@ export const schemes={
   'Foundry':['#798b8e','#141d26','#3c555d','#cb5737','#f6d094'],
   'Seabird':['#a8f1da','#071c2f','#257389','#ff5146','#fff3bb'],
   'Gilded':['#22222b','#090812','#645443','#efb848','#fff3cd'],
-  'Ube':['#dbc4ff','#200e41','#7953ac','#ce145c','#ffdd78']
+  'Ube':['#dbc4ff','#200e41','#7953ac','#ce145c','#ffdd78'],
+  'Porcelain':['#f9f6ed','#101833','#819bb7','#1953cf','#e59b37'],
+  'Wasabi':['#c8ed42','#102821','#609648','#084836','#fffbcd'],
+  'Magma':['#29252d','#100d17','#71372f','#ff4010','#ffdc45'],
+  'Horizon':['#3e99ea','#09244e','#2450a4','#fff7e1','#ff602b'],
+  'Peony':['#ffb7cc','#401232','#ae426b','#a90d47','#fff2d0'],
+  'Patina':['#a64e2d','#241521','#713a30','#6bffcc','#ffdfa9'],
+  'Infrared':['#3a1230','#12091f','#892865','#ff246a','#ffe753'],
+  'Monochrome':['#d7dce2','#090b10','#717880','#454951','#ffffff'],
+  'Ultraviolet':['#4221a6','#100a34','#7862dc','#bbff25','#e7ffab'],
+  'Dune':['#e7be86','#251d20','#966237','#71391d','#fffbdd'],
+  'Icebreaker':['#112d40','#03121a','#356785','#9ef4ff','#ff6323']
 } as const satisfies Record<string,Scheme>
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}

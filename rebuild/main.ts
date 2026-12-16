@@ -327,7 +327,7 @@ function showPanel(title:string,detail:string){
   hud.hidden=true
   deck.hidden=false
   plan.hidden=!ready
-  el('customize').hidden=!ready
+  el('customize').hidden=!ready && phase!=='impact'
   el('report').hidden=ready
   el('restart').hidden=phase!=='pause'
   el('home').hidden=ready
@@ -527,7 +527,7 @@ document.addEventListener('visibilitychange',()=>{
   else queueFrame()
 })
 el('customize').addEventListener('click',queueFrame)
-hangar.dialog.addEventListener('close',queueFrame)
+hangar.dialog.addEventListener('close',()=>{resized=true;queueFrame()})
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||hangar.dialog.open||manual.open||!el('loading').hidden)return
@@ -561,6 +561,50 @@ const fmt=(t:number)=>t.toFixed(2)+' s'
 const portrait=new T.PerspectiveCamera(35,1,.1,views.camera.far)
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 reduceMotion.addEventListener('change',queueFrame)
+// Share the exterior geometry and live paint, without moving the flight
+// model or reviving its exhaust and impact effects after a crash.
+function createStudio(){
+  const room=new T.Scene()
+  const model=jet.shell.clone()
+  model.scale.copy(jet.mesh.scale)
+  const layout=new T.Vector4()
+  const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,uniforms:{layoutSize:{value:layout}},
+    vertexShader:`varying vec2 coord;
+      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`varying vec2 coord;
+      uniform vec4 layoutSize;
+      float grid(vec2 q){
+        vec2 d=abs(fract(q+.5)-.5)/fwidth(q);
+        return 1.-smoothstep(.0,1.,min(d.x,d.y));
+      }
+      void main(){
+        vec2 p=(coord-layoutSize.zw)*layoutSize.xy;
+        float r=length(p);
+        vec3 paper=mix(vec3(.99,.998,1.),vec3(.73,.81,.88),smoothstep(.08,1.25,r));
+        float ink=.055*grid(p*20.)+.095*grid(p*4.);
+        float ring=1.-smoothstep(.0006,.003,abs(r-.51));
+        float shadow=exp(-dot(p-vec2(.02,-.09),p-vec2(.02,-.09))*17.);
+        gl_FragColor=vec4(paper-vec3(.66,.51,.36)*(ink+.18*ring+.38*shadow),1.);
+      }`
+  }))
+  backdrop.frustumCulled=false
+  backdrop.renderOrder=-1
+  room.add(backdrop,model)
+  return ()=>{
+    const stacked=innerWidth<=700
+    const span=stacked?Math.min(innerWidth*.77,innerHeight*.28):Math.min(innerWidth*.405,innerHeight*.68)
+    const range=22*innerHeight/span
+    layout.set(innerWidth/span,innerHeight/span,stacked?.5:.73,stacked?.84:.535)
+    model.quaternion.setFromEuler(rotation.set(Math.atan2(.76,.65)-hangar.pose.elevation,hangar.pose.yaw,0,'XYZ'))
+    portrait.position.set(0,range*.76,-range*.65)
+    portrait.lookAt(0,0,0)
+    portrait.setViewOffset(innerWidth,innerHeight,stacked?0:-innerWidth*.23,stacked?innerHeight*.34:innerHeight*.035,innerWidth,innerHeight)
+    jetKey.set(0,0,0,-1)
+    renderer.render(room,portrait)
+  }
+}
+let drawStudio:ReturnType<typeof createStudio>|undefined
 function titleView(now:number){
   const narrow=innerWidth<=720 && innerHeight>540
   const drift=reduceMotion.matches?0:Math.sin(now*.00032)
@@ -571,17 +615,6 @@ function titleView(now:number){
   jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
   portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
   portrait.lookAt(jet.position)
-  if(hangar.dialog.open){
-    const stacked=innerWidth<=700
-    const span=stacked?Math.min(innerWidth*.77,innerHeight*.28):Math.min(innerWidth*.405,innerHeight*.68)
-    const range=22*innerHeight/span
-    jet.orientation.setFromEuler(rotation.set(Math.atan2(.76,.65)-hangar.pose.elevation,hangar.pose.yaw,0,'XYZ'))
-    portrait.position.set(0,jet.position.y+range*.76,-range*.65)
-    portrait.lookAt(jet.position)
-    portrait.setViewOffset(innerWidth,innerHeight,stacked?0:-innerWidth*.23,stacked?innerHeight*.34:innerHeight*.035,innerWidth,innerHeight)
-    jet.animate(0)
-    return portrait
-  }
   const shift=compact ? .238 : .205
   portrait.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*shift,narrow?innerHeight*.275:0,innerWidth,innerHeight)
   jet.animate(reduceMotion.matches?0:now*.001)
@@ -615,6 +648,12 @@ function frame(now:number){
   if(graphicsLost||previewWaiting)return
   const dt=Math.min(.08,Math.max(0,(now-last)/1000))
   last=now
+  if(hangar.dialog.open){
+    drawStudio??=createStudio()
+    drawStudio()
+    if(!document.hidden&&windowFocused)queueFrame()
+    return
+  }
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
   resized=false
   if(phase==='flying'){
@@ -687,7 +726,7 @@ function frame(now:number){
     home()
   }
   if(phase==='flying'||phase==='burst'||
-    (phase==='ready'&&!document.hidden&&windowFocused&&(!reduceMotion.matches||hangar.dialog.open)))queueFrame()
+    (phase==='ready'&&!document.hidden&&windowFocused&&!reduceMotion.matches))queueFrame()
 }
 if(import.meta.env.DEV && shot){
   // Freeze the ordinary renderer at time zero with the same world flags as free flight.

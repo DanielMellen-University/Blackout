@@ -167,7 +167,7 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
 
 body:has(#hangar[open]) #panel{visibility:hidden}
 #hangar{margin:auto auto auto 4vw;width:min(41vw,30em);padding:1.35em;max-height:94dvh;box-shadow:0 12px 50px #01081266}
-#hangar::backdrop{background:linear-gradient(90deg,#030a1ce0,transparent 68%)}
+#hangar::backdrop{background:linear-gradient(90deg,#030a1c80,transparent 52%)}
 #hangar button{padding:.6em}
 .picker{display:flex;align-items:center;gap:.5em;margin:.65em 0 .4em}
 .picker b{margin-right:auto;font-size:.82em;text-transform:uppercase;letter-spacing:.1em;color:var(--sky)}
@@ -190,7 +190,7 @@ body:has(#hangar[open]) #panel{visibility:hidden}
 }
 @media(max-width:700px){
   #hangar{inset:auto 0 0;margin:0 auto;width:100%;max-height:62dvh;padding:1em;border-radius:16px 16px 0 0}
-  #hangar::backdrop{background:linear-gradient(0deg,#030a1cb0,transparent 85%)}
+  #hangar::backdrop{background:linear-gradient(0deg,#030a1c80,transparent 68%)}
   #hangar .eyebrow{display:none}
   #hangar h2{font-size:1.6em;margin:0}
   #hangar button{padding:.37em}

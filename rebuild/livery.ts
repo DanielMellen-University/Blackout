@@ -123,10 +123,10 @@ void main(){
     if(z<-.16 && y>.51){
       seam=max(seam,band(spine-.112,.016));
       seam=max(seam,band(z+2.954-.47*x,.014));
-      if(abs(z+1.33)<.48 && abs(x-.393)<.102){
-        paint=mix(slate,carbon,band(fract((z-.44*x)*6.)-.5,.329));
-      }
       if(pattern==0){
+        if(abs(z+1.33)<.48 && abs(x-.393)<.102){
+          paint=mix(slate,carbon,band(fract((z-.44*x)*6.)-.5,.329));
+        }
         float dart=x+.109*max(0.,-z-1.87);
         paint=mix(paint,carbon,band(dart,.201));
         paint=mix(paint,flare,band(dart,.146));
