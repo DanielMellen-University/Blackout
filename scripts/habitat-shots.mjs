@@ -5,7 +5,8 @@ import { build,preview } from 'vite'
 import { chromium } from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
-const dir=process.env.HABITAT_OUT??'artifacts/terrain/habitat'
+const lighting=process.argv.includes('--lighting')
+const dir=process.env.HABITAT_OUT??(lighting?'artifacts/terrain/lighting':'artifacts/terrain/habitat')
 await mkdir(dir,{recursive:true})
 await build({mode:'production',logLevel:'error'})
 const server=await preview({preview:{host:'127.0.0.1',port:5358,strictPort:true},logLevel:'error'})
@@ -14,7 +15,8 @@ const shots=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const route of [73,'saddle',34,14,20,28,19,4,37,41,48]){
+  const routes=lighting?[73,'saddle',34]:[73,'saddle',34,14,20,28,19,4,37,41,48]
+  for(const route of routes){
     const seed=route==='saddle'?73:route
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
     const errors=[]
@@ -43,7 +45,8 @@ try{
       window.tick(16)
       return document.querySelector('#loading').hidden
     },null,{polling:25})
-    await page.keyboard.press('Enter')
+    if(lighting)await page.locator('#play').click()
+    else await page.keyboard.press('Enter')
     async function fly(frames,key){
       if(key)await page.keyboard.down(key)
       await page.evaluate(n=>{for(let i=0;i<n;i++)window.tick(80,false)},frames)
@@ -60,9 +63,13 @@ try{
       assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
       assert.equal(worker.enabled,true)
       assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=21,JSON.stringify(tiles))
+      if(lighting&&!['right','saddle','neck','chamber'].includes(label))return state
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
-      shots.push({file,seed,worldSpeed:state.worldSpeed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
+      const pose={file,seed,worldSpeed:state.worldSpeed,station,diameter,clearance,habitat,time}
+      shots.push(lighting?
+        {...pose,camera:state.camera,arc:state.arc,elevation:state.elevation,direction:state.direction,contact:state.drawnHeight,owner:tiles.owner}:
+        {...pose,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
       return state
     }
     if(route==='saddle'){
