@@ -17,7 +17,7 @@ const variableTube=selection==='variable-cylinder'
 const isCylinder=variableTube||selection==='constant-cylinder'
 // Keep existing shared preview links usable without a special build mode.
 const previewLink=variableTube&&params.get('preview')==='variable-cylinder'
-const place=previewLink?'Variable cylinder preview':variableTube?'Variable cylinder':isCylinder?'Cylinder':'Random World'
+const place=previewLink?'Variable cylinder preview':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
@@ -27,7 +27,7 @@ let reducedPixels=lowQuality
 try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
 
 el('stage').textContent='Preparing '+place
-el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':variableTube?'Variable cylinder':isCylinder?'Cylinder habitat':'Random World'
+el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':place
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
 type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
@@ -550,6 +550,7 @@ window.addEventListener('keydown',e=>{
 function pose(){
   if(cylinder)jet.position.set(0,0,0)
   else jet.position.set(p.x,p.y,p.z)
+  views.steeringLean=habitatFlight?p.lean:0
   jet.orientation.copy(p.hullPose)
   jet.velocity.copy(p.direction).multiplyScalar(p.speed)
   if(phase!=='ready')jet.animate(p.time,p.burning,cruiseSpeed)

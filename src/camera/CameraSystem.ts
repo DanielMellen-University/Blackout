@@ -137,6 +137,9 @@ export class CameraSystem {
   /** Optional turn damping for the high-speed cylinder. Only smooth the
    * nose vector so manual roll remains synchronous with the airframe. */
   smoothTurns = false
+  // Cosmetic turn lean is independent of intentional Q/E roll.
+  steeringLean = 0
+  private readonly chasePose = new Quaternion()
   private readonly chaseNose = new Vector3()
   private readonly nose = new Vector3()
   private readonly chaseRotation = new Quaternion()
@@ -610,7 +613,10 @@ export class CameraSystem {
     let orientation = aircraft.displayOrientation
     if (rigid) {
       if (this.smoothTurns) {
-        this.nose.set(0, 0, 1).applyQuaternion(orientation)
+        orientation = this.chasePose.copy(orientation).multiply(
+          this.chaseRotation.setFromAxisAngle(this.nose.set(0, 0, 1), -.76 * this.steeringLean),
+        )
+        this.nose.applyQuaternion(orientation)
         if (snap || dt <= 0 || !this.lookReady) this.chaseNose.copy(this.nose)
         else {
           // A short exponential follow with a six-degree angular limit
@@ -632,9 +638,13 @@ export class CameraSystem {
       // frame with no lag. Carry the current lens and look point around the
       // pivot by the heading change, so the follow lerp below still eases
       // zoom and speed framing but never trails a turn.
-      const orbitTarget = this.aircraftHeading(aircraft)
+      let orbitTarget = this.aircraftHeading(aircraft)
       if (!snap && dt > 0) {
-        const turn = deltaAngle(this.orbitHeading, orbitTarget)
+        // At the top of a loop the projected heading reverses in one
+        // frame. Traverse that discontinuity without cutting to the nose.
+        const delta = deltaAngle(this.orbitHeading, orbitTarget)
+        const turn = this.smoothTurns ? MathUtils.clamp(delta, -3 * dt, 3 * dt) : delta
+        orbitTarget = this.orbitHeading + turn
         if (turn !== 0) {
           _orbitTurn.subVectors(this.camera.position, _pivot).applyAxisAngle(_Y_UP, turn)
           this.camera.position.copy(_pivot).add(_orbitTurn)

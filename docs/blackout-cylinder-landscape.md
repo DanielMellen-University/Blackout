@@ -4,9 +4,9 @@ Press Enter to launch. The first stretch gives you about two seconds at cruise t
 
 ## Three routes
 
-**Low through the gorge** — Open `/?seed=73`. At cruise, wait 1.2 seconds, steer right with D for 0.32 seconds, coast for half a second, then steer left with A for 0.56 seconds. Tap D again just before the next ridge. Straight flight hits the first spur in about 2.35 seconds.
+**Low through the gorge** — Open `/?seed=73`. At cruise, wait 1.04 seconds, steer right with D for 0.4 seconds, coast for 0.32 seconds, then steer left with A for 0.8 seconds. Coast for 1.6 seconds and steer right again for 0.4 seconds. Straight flight hits the first spur in about 2.35 seconds.
 
-**High over the saddle** — On `/?seed=73`, tap W for 0.16 seconds at launch. After another 0.56 seconds, hold A for 0.32 seconds. Coast for 0.56 seconds, hold D for 0.48 seconds, then tap S to level out. After half a second, tap A for 0.24 seconds to straighten out. Missing the initial climb puts you into the ridge.
+**High over the saddle** — On `/?seed=73`, hold W for 0.24 seconds at launch. After another 0.32 seconds, hold A for 0.48 seconds. Coast for 0.32 seconds, hold D for 0.72 seconds, then hold S for 0.24 seconds to level out. After 0.32 seconds, hold A for 0.4 seconds to straighten out. Missing the initial climb puts you into the ridge.
 
 **Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 0.4 seconds. Coast upward for another 2.24 seconds, then tap S for 0.32 seconds. Release Shift at five seconds. Keep flying toward the 37 km bend and the next 1,466 km chamber.
 

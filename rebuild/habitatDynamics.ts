@@ -12,10 +12,11 @@ const axis=new Vector3(),nose=new Vector3(0,0,1),rotation=new Quaternion(),targe
 // A key winds up command pressure. Braking through neutral is much faster
 // than winding up, so a correction doesn't have to fight the last turn.
 function pressure(value:number,key:number,dt:number,attack:number){
-  if(!key)return sign(value)*max(0,abs(value)-dt/.078)
+  // Bleed off full deflection over 300 ms. Light taps settle sooner.
+  if(!key)return sign(value)*max(0,sqrt(abs(value))-dt/.30)**2
   if(value*key<0){
     const braking=abs(value)*.045
-    if(dt<braking)return value+key*dt/.055
+    if(dt<braking)return value+key*dt/.045
     dt-=braking
     value=0
   }
@@ -28,15 +29,15 @@ const follow=(from:number,to:number,rate:number,dt:number)=>to+(from-to)*exp(-ra
  * represents the lateral load. Manual roll rotates the control frame. */
 export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:number,dt:number,gravity:number){
   const inputs=j.command
-  inputs.x=pressure(inputs.x,pitch,dt,.195)
-  inputs.y=pressure(inputs.y,turn,dt,.195)
-  inputs.z=pressure(inputs.z,roll,dt,.205)
+  inputs.x=pressure(inputs.x,pitch,dt,.36)
+  inputs.y=pressure(inputs.y,turn,dt,.36)
+  inputs.z=pressure(inputs.z,roll,dt,.38)
   const speedRatio=j.speed/habitatCruise
   // Retain authority at speed, while the radius of a full turn grows.
-  const authority=sqrt(.48+.52*speedRatio)
-  const yawRate=2.85*authority*response(inputs.y)
-  j.pitchRate=2.45*authority*response(inputs.x)
-  j.rollRate=3.05*response(inputs.z)
+  const authority=min(1.22,sqrt(.48+.52*speedRatio))
+  const yawRate=1.52*authority*response(inputs.y)
+  j.pitchRate=1.32*authority*response(inputs.x)
+  j.rollRate=1.65*response(inputs.z)
   j.steer=inputs.y
   if(turn||roll)j.levelDelay=levelAfter
   else if(Number.isFinite(j.levelDelay)){
@@ -56,7 +57,7 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   j.pitch=Math.asin(min(1,max(-1,target.y)))
   if(abs(target.y)<.99999999)j.yaw=Math.atan2(target.x,target.z)
   const load=yawRate*yawRate+j.pitchRate*j.pitchRate
-  j.lean=follow(j.lean,-.83*Math.tanh(yawRate*.56),roll?16:10,dt)
+  j.lean=follow(j.lean,-.83*Math.tanh(yawRate*.56),roll?10:6,dt)
   j.hullPose.copy(j.attitude).multiply(rotation.setFromAxisAngle(nose,j.lean))
 
   // Velocity turns toward the nose. A high-speed pull carries a little

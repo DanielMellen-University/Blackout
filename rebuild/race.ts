@@ -1,3 +1,4 @@
+import { lengthScale } from './scale'
 import { Quaternion, Vector3 } from 'three'
 import { boostSeconds,levelAfter,stepHabitat } from './habitatDynamics'
 import type { TerrainQuery } from './terrainQuery'
@@ -113,7 +114,7 @@ const hull = [
     [side*2,0,-1,.45], [side*4.3,-.12,-2,.2], [side*6.35,-.1,-2.85,.14],
     [side*3.85,-.4,-5.85,.15], [side*2.67,2.35,-5.3,.15]
   ])
-].map(([x,y,z,r])=>({offset:new Vector3(x,y,z), radius:r!}))
+].map(([x,y,z,r])=>({offset:new Vector3(x,y,z!*lengthScale), radius:r!}))
 // Bound every rotated sphere, including its radius, for a broad phase.
 const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 // One allocation-free batch per sweep step, checked in the original hull order.

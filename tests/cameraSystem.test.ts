@@ -33,6 +33,31 @@ describe('external camera framing', () => {
     setGroundHeightSampler(null)
   })
 
+  it('crosses vertical in orbit without a half-turn cut and tracks ordinary heading wrap', () => {
+    const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    vi.stubGlobal('window', target)
+    const rig = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
+    const jet = createRacer()
+    jet.position.y=20000
+    rig.smoothTurns=true
+    const x=new Vector3(1,0,0), y=new Vector3(0,1,0)
+    try {
+      for(const axis of [y,x]){
+        jet.orientation.identity()
+        rig.setMode('orbit',jet)
+        rig.update(jet,1/60)
+        let peak=0
+        for(let degree=1;degree<=270;degree++){
+          const before=rig.camera.quaternion.clone()
+          jet.orientation.setFromAxisAngle(axis,Math.min(axis===y?190:180,degree)*Math.PI/180)
+          rig.update(jet,1/60)
+          peak=Math.max(peak,before.angleTo(rig.camera.quaternion))
+        }
+        expect(peak*180/Math.PI).toBeLessThan(4)
+        expect(rig.camera.position.z).toBeGreaterThan(12)
+      }
+    }finally{rig.dispose()}
+  })
   it('eases sharp chase turns within six degrees, follows roll and resets on switch', () => {
     const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('window', target)
@@ -52,6 +77,10 @@ describe('external camera framing', () => {
       jet.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), .7))
       rig.update(jet, .016)
       expect(rig.camera.up.angleTo(new Vector3(0, 1, 0).applyQuaternion(jet.orientation))).toBeLessThan(.001)
+      rig.steeringLean=.7
+      rig.update(jet,.016)
+      expect(rig.camera.up.angleTo(new Vector3(0,1,0))).toBeCloseTo(.7*.24,4)
+      rig.steeringLean=0
       rig.setMode('orbit', jet)
       jet.orientation.identity()
       rig.setMode('chase', jet)
