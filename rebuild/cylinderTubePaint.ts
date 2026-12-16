@@ -11,7 +11,17 @@ const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5))
 export const habitatVertex=`
   varying vec4 soil;
   varying vec3 mineral;
+  #ifndef WATER
+    uniform float windowOrigin;
+    varying vec2 ring;
+  #endif
   void province(float climate){
+    #ifndef WATER
+      // Angular offset to the first of three equal skylights. Interpolate
+      // the unit circle so the fill stays continuous across the chart cut.
+      float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
+      ring=vec2(cos(angle),sin(angle));
+    #endif
     float p=climate*${provinces.length-1}.;
     ${provinces.map(({soil,stone,snow},i)=>{
       const base=`vec4(${rgb(soil)},${snow}.)`
@@ -29,6 +39,19 @@ export const habitatFragment=`
   varying vec2 station;
   varying vec4 soil;
   varying vec3 mineral;
+  #ifndef WATER
+    varying vec2 ring;
+    // Project each strip onto the local wall normal and tangent. The
+    // chord to the strip is (1-cos(a), sin(a)) in this basis. Weighting
+    // by its opening angle cancels the normalization and fades a strip
+    // as it becomes edge-on, without a singularity directly on the deck.
+    float skyFill(vec2 surface){
+      const mat2 third=mat2(-.5,.8660254,-.8660254,-.5);
+      vec2 a=normalize(ring),b=third*a,c=third*b;
+      vec3 light=surface.x*(1.-vec3(a.x,b.x,c.x))+surface.y*vec3(a.y,b.y,c.y);
+      return dot(max(light,vec3(0.)),vec3(1./3.));
+    }
+  #endif
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
   void main(){
     vec3 up=normalize(upDraft),n=normalize(rockNormal);
@@ -70,9 +93,13 @@ export const habitatFragment=`
         *(1.-smoothstep(.19,.59,slope+.14*fractures));
       vec3 color=mix(mix(ground,stone,exposed),vec3(.86,.95,.99)+.09*vein,snow);
       float direct=max(0.,dot(n,sun));
-      float ambient=.72+.28*smoothstep(0.,21000.,altitude);
-      color*=vec3(.38,.45,.57)*ambient+vec3(.86,.77,.59)*direct;
-      color+=vec3(.075,.10,.13)*pow(1.-abs(dot(n,view)),3.);
+      float sky=skyFill(vec2(dot(n,up),dot(n,east)));
+      float open=smoothstep(0.,26000.,altitude);
+      vec3 fill=vec3(.20,.25,.34)+vec3(.20,.25,.29)*sky;
+      vec3 key=vec3(.98,.82,.60)*direct;
+      color*=fill*(.82+.18*open)+key;
+      color+=vec3(.10,.16,.22)*sky*(1.-direct);
+      color+=vec3(.09,.13,.18)*pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
       // Recessed longitudinal mirrors, framed by two rails. Their
       // cross members repeat exactly at the chart's 65.536 km rebase.
       float panel=abs(fract(3.*(uv.x-windowOrigin))-.5);
