@@ -55,6 +55,16 @@ export const habitatFragment=`
       vec3 light=surface.x*(1.-vec3(a.x,b.x,c.x))+surface.y*vec3(a.y,b.y,c.y);
       return dot(max(light,vec3(0.)),vec3(1./3.));
     }
+    // Integral of a periodic strip. Filtering the unwrapped coordinate
+    // preserves the mean light when a pixel spans several frames.
+    float covered(float x,float width){
+      return floor(x)*width+min(fract(x),width);
+    }
+    float strip(float x,float halfWidth){
+      float span=max(.00001,fwidth(x));
+      float lo=x+halfWidth-.5*span;
+      return clamp((covered(lo+span,2.*halfWidth)-covered(lo,2.*halfWidth))/span,0.,1.);
+    }
   #endif
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
   void main(){
@@ -114,20 +124,18 @@ export const habitatFragment=`
       color+=vec3(.09,.13,.18)*pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
       // Recessed longitudinal mirrors, framed by two rails. Their
       // cross members repeat exactly at the chart's 65.536 km rebase.
-      float panel=abs(fract(3.*(uv.x-windowOrigin))-.5);
-      float aa=max(.00001,fwidth(panel));
-      float frame=1.-smoothstep(.040-aa,.040+aa,panel);
-      float pane=1.-smoothstep(.035-aa,.035+aa,panel);
-      float brace=abs(fract(uv.y+.5)-.5);
-      float rib=smoothstep(.019,.019+max(.001,fwidth(uv.y)),brace);
+      float across=3.*(uv.x-windowOrigin)-.5;
+      float panel=abs(fract(across+.5)-.5);
+      float frame=strip(across,.040),pane=strip(across,.035);
+      float rib=1.-strip(uv.y,.019);
       // Keep a bright core and cooler edges. Apply reflected light to
       // the adjacent ground only, so it cannot blow out the panel ribs.
       float core=1.-smoothstep(.003,.036,panel);
       vec3 glass=mix(vec3(.64,.83,.92),vec3(.99,.96,.82),core)+.045*cloud;
       vec3 rail=vec3(.22,.32,.37)+.18*sky;
-      vec3 deck=mix(rail,glass,pane*(.40+.60*rib));
+      vec3 deck=mix(rail,glass,.40+.60*rib);
       color+=vec3(.18,.15,.10)*(1.-smoothstep(.040,.094,panel));
-      color=mix(color,deck,frame);
+      color=mix(color,rail,frame)+(deck-rail)*min(pane,frame);
     #endif
     // Cool air separates close ridges. The far wall picks up progressively
     // warmer scattered light toward the vanishing point.
