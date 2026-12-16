@@ -13,8 +13,7 @@ export const habitatVertex=`
   varying vec3 mineral;
   #ifndef WATER
     uniform float windowOrigin;
-    attribute vec3 lightAxis;
-    attribute vec2 shelter;
+    attribute vec4 lighting;
     varying vec2 ring;
     varying vec3 along;
     varying vec2 horizons;
@@ -24,8 +23,9 @@ export const habitatVertex=`
       // Angular offset to the first of three equal skylights. Interpolate
       // the unit circle so the fill stays continuous across the chart cut.
       float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
-      along=lightAxis;
-      horizons=shelter;
+      vec2 xy=(lighting.xy*255.-128.)/127.;
+      along=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+      horizons=lighting.zw;
       ring=vec2(cos(angle),sin(angle));
     #endif
     float p=climate*${provinces.length-1}.;
