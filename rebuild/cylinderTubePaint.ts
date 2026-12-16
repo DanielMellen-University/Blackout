@@ -120,10 +120,14 @@ export const habitatFragment=`
       float pane=1.-smoothstep(.035-aa,.035+aa,panel);
       float brace=abs(fract(uv.y+.5)-.5);
       float rib=smoothstep(.019,.019+max(.001,fwidth(uv.y)),brace);
-      vec3 glass=mix(vec3(.81,.94,1.),vec3(1.,.976,.79),.5+.5*cloud);
-      vec3 deck=mix(vec3(.14,.22,.29),glass,pane*(.36+.64*rib));
+      // Keep a bright core and cooler edges. Apply reflected light to
+      // the adjacent ground only, so it cannot blow out the panel ribs.
+      float core=1.-smoothstep(.003,.036,panel);
+      vec3 glass=mix(vec3(.64,.83,.92),vec3(.99,.96,.82),core)+.045*cloud;
+      vec3 rail=vec3(.22,.32,.37)+.18*sky;
+      vec3 deck=mix(rail,glass,pane*(.40+.60*rib));
+      color+=vec3(.18,.15,.10)*(1.-smoothstep(.040,.094,panel));
       color=mix(color,deck,frame);
-      color+=vec3(.32,.24,.12)*(1.-smoothstep(.035,.083,panel));
     #endif
     // Cool air separates close ridges. The far wall picks up progressively
     // warmer scattered light toward the vanishing point.
