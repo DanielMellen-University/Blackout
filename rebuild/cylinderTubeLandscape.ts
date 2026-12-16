@@ -36,6 +36,15 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   const launchArc=wrapArc((origin-profile.twistAt(home))*cylinderRadius)
   const period=260000+90000*hash(0,20,seed)/2**32
 
+  // Constant-radius bends join two regions at their shared station.
+  // Extend the level deck past the last coarse mesh row on both sides.
+  function distanceFromBend(z:number){
+    const bay=profile.chamber(z)
+    if('lo' in bay && 'hi' in bay && typeof bay.lo==='number' && typeof bay.hi==='number')
+      return min(z-bay.lo,bay.hi-z)
+    return Infinity
+  }
+  function gridWeight(z:number){return 1-ramp(10000,32000,distanceFromBend(z))}
   function section(z:number){
     const radius=profile.radiusAt(z),d=z-home
     // Start in the wide mouth. The first blind spur comes after the
@@ -48,7 +57,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    return {z,arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -68,6 +77,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   }
   function renderSample(i:number,j:number,out:Float32Array,k:number){
     const u=wrapArc(i*cylinderStep),s=at(j),z=s.z
+    if(s.natural===0){
+      out[k]=1200;out[k+1]=.5;out[k+2]=0
+      return
+    }
     const mass=wrappedNoise(u,z,10,118000,seed+101)
     const fold=wrappedNoise(u+mass*7600,z,26,47800,seed+102)
     const cut=wrappedNoise(u+fold*2600,z,60,21700,seed+103)
@@ -120,7 +133,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     // Smooth compression leaves an open axial core. Water is a continuous
     // radial datum shared by the drawn shoreline and the contact triangles.
     const knee=.77*s.relief
-    out[k]=height<knee?max(-13500,height):knee+.23*s.relief*(1-Math.exp((knee-height)/(.23*s.relief)))
+    const rock=height<knee?max(-13500,height):knee+.23*s.relief*(1-Math.exp((knee-height)/(.23*s.relief)))
+    out[k]=s.natural===1?rock:mix(1200,rock,s.natural)
     out[k+1]=climate
     out[k+2]=0
   }
@@ -130,7 +144,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
     const province=provinces[Math.round(aridity*(provinces.length-1))]!
     const window=abs(3*wrapArc(arc-launchArc)/circumference%1-.5)
-    return {habitat:window<.04?'window':height<waterLevel?'water':province.name,height,aridity,waterLevel}
+    return {habitat:gridWeight(z)>.5?'grid':window<.04?'window':height<waterLevel?'water':province.name,height,aridity,waterLevel}
   }
-  return {renderSample,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
+  return {renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
 }

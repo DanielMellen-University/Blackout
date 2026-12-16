@@ -2,17 +2,27 @@ import * as T from 'three'
 import { cylinderMaterials,terrainLayers } from './cylinderMaterials'
 import { habitatHorizon,habitatVertex,habitatFragment } from './cylinderTubePaint'
 import { cylinderGrain } from './cylinderPaint'
+import { cylinderStep } from './cylinderCoordinates'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
+type TubeSceneryOptions={gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
   const {shore}=options,data=shore??lattice
   const packets=options.offscreen&&shore?packTubeOffscreen(lattice,shore):null
   const inward=new T.BufferAttribute(data.inward,3),bed=new T.BufferAttribute(data.bed,3),chart=new T.BufferAttribute(data.chart,2)
+  // One normalized byte per vertex. Shore intersections can only occur
+  // beyond the dry transition, so appended shore vertices stay at zero.
+  const grid=options.regional?new T.BufferAttribute(new Uint8Array(bed.count),1,true):null
+  if(grid&&options.gridWeight){
+    for(const [j,row] of lattice.stations.entries()){
+      const value=Math.round(255*options.gridWeight(row*cylinderStep))
+      grid.array.fill(value,j*lattice.span,(j+1)*lattice.span)
+    }
+  }
   // A box covers the actual warped vertices of each complete axial strip.
   // No assumptions about tube direction, radius, camera, or what's land.
   const boxPoint=new T.Vector3(),view=new T.Frustum(),clip=new T.Matrix4(),placed=new T.Box3()
@@ -36,6 +46,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.BufferAttribute(sea?data.water:data.rock,3))
     geometry.setAttribute('inward',inward);geometry.setAttribute('bed',bed);geometry.setAttribute('chart',chart)
+    if(grid)geometry.setAttribute('gridWeight',grid)
     geometry.setIndex(new T.BufferAttribute(sea?data.waterFaces:data.landFaces,1))
     geometry.computeVertexNormals()
     const n=geometry.getAttribute('normal') as T.BufferAttribute,average=new T.Vector3()
@@ -69,7 +80,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
         varying vec2 station;
         ${options.regional?habitatVertex:''}
         void main(){
-          ${options.regional?'province(bed.y);':''}
+          ${options.regional?'province(bed.y);connector=gridWeight;':''}
           point=${options.translated?'(modelMatrix*vec4(position,1.)).xyz':'position'};
           rockNormal=normal;upDraft=inward;data=bed;station=chart;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);

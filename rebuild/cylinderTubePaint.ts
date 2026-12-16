@@ -9,6 +9,8 @@ const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5))
 // Interpolate the broad soil and mineral palette per vertex. Keep deposits,
 // exposed ledges, ice and shallow water attached to the interpolated surface.
 export const habitatVertex=`
+  attribute float gridWeight;
+  varying float connector;
   varying vec4 soil;
   varying vec3 mineral;
   void province(float climate){
@@ -23,6 +25,7 @@ export const habitatVertex=`
 `
 
 export const habitatFragment=`
+  varying float connector;
   uniform sampler2D grain;
   uniform float windowOrigin,distanceScale;
   varying vec3 point,rockNormal,upDraft,data;
@@ -30,6 +33,23 @@ export const habitatFragment=`
   varying vec4 soil;
   varying vec3 mineral;
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
+  float line(float q,float width){
+    float px=max(.00001,fwidth(q));
+    float d=abs(fract(q+.5)-.5);
+    return (1.-smoothstep(width-px*.5,width+px*.5,d))*(1.-smoothstep(.22,.6,px));
+  }
+  vec3 gridDeck(vec2 uv){
+    // Both periods divide the full circumference and the axial rebase.
+    vec2 cell=uv*vec2(32.,16.);
+    float joint=max(line(cell.x,.014),line(cell.y,.014));
+    float rail=line(cell.x*.25,.012);
+    float hoop=line(cell.y*.125,.012);
+    float light=max(line(cell.x*.25,.003),line(cell.y*.125,.003));
+    vec3 white=mix(vec3(.74,.84,.92),vec3(.99,1.,1.),.5+.5*cos(6.283185*cell.x*.25));
+    vec3 panel=mix(white,vec3(.26,.39,.52),joint);
+    panel=mix(panel,vec3(.035,.13,.22),max(rail,hoop));
+    return mix(panel,vec3(.14,.96,1.),light);
+  }
   void main(){
     vec3 up=normalize(upDraft),n=normalize(rockNormal);
     if(dot(n,up)<0.) n=-n;
@@ -41,6 +61,13 @@ export const habitatFragment=`
     float altitude=data.x,bank=altitude-data.z;
     // Integer angular turns and whole periods at every axial rebase.
     vec2 uv=vec2(station.x,station.y/65.536);
+    #ifndef WATER
+    if(connector>.999){
+      vec3 panel=gridDeck(uv);
+      gl_FragColor=vec4(mix(panel,${rgb(habitatSky)},smoothstep(120000.,620000.,dist)),1.);
+      return;
+    }
+    #endif
     float cloud=fleck(vec2(uv.x*5.+uv.y,uv.y*2.-uv.x*3.)+altitude*0.000014);
     float vein=fleck(vec2(29.*uv.x-uv.y*4.,8.*uv.y+uv.x*11.)
       +vec2(.14,-.21)*cloud+altitude*vec2(.000027,-.000042));
@@ -91,6 +118,9 @@ export const habitatFragment=`
     float air=1.-exp(-dist*distanceScale*.0000037);
     vec3 haze=mix(vec3(.46,.68,.85),${rgb(habitatSky)},smoothstep(270000.,890000.,dist*distanceScale));
     color=mix(color,haze,.81*air);
+    #ifndef WATER
+    if(connector>0.)color=mix(color,mix(gridDeck(uv),${rgb(habitatSky)},smoothstep(120000.,620000.,dist)),connector);
+    #endif
     gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(950000.,620000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
 `

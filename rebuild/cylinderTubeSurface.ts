@@ -5,7 +5,7 @@ import type { TubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
 
 export type TubeProfile=ReturnType<typeof createTubeProfile>
-export type TubeSampler={windowOrigin?:number;renderSample:(i:number,j:number,out:Float32Array,k:number)=>void}
+export type TubeSampler={gridWeight?:(z:number)=>number;windowOrigin?:number;renderSample:(i:number,j:number,out:Float32Array,k:number)=>void}
 type FaceWriter=(a:number,b:number,c:number)=>void
 const signedBed=(bed:Float32Array)=>(i:number)=>bed[3*i]!-bed[3*i+2]!
 function faceReader(span:number,rows:number,stitch:readonly [boolean,boolean]){

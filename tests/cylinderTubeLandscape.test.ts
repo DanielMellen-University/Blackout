@@ -34,8 +34,28 @@ it('keeps water and wrap exact while making only broad chambers tall enough for 
     }
   }
   expect(water).toBeGreaterThan(100)
-  expect(habitats).toEqual(new Set(['water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
+  expect(habitats).toEqual(new Set(['grid','water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
   expect(highest).toBeGreaterThan(88_000)
+})
+
+it('lines each bend with the same level dry deck across the zone boundary',()=>{
+  for(const seed of [616,73,43819]){
+    const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile)
+    for(const id of [-2,0,1,3]){
+      const left=profile.byId(id-1),right=profile.byId(id)
+      for(const z of [left.hi,left.hi+right.a.leg,right.start,right.lo-right.a.leg,right.lo]){
+        expect(land.gridWeight(z)).toBe(1)
+        for(let i=0;i<32;i++){
+          const sample=land.habitatAt(i*cylinderRadius*Math.PI/16,z)
+          expect(sample.habitat).toBe('grid')
+          expect(sample.height).toBe(1200)
+          expect(sample.waterLevel).toBeLessThan(sample.height)
+        }
+      }
+      expect(land.gridWeight(right.lo+21000)).toBeCloseTo(.5)
+      expect(land.gridWeight(right.lo+105000)).toBe(0)
+    }
+  }
 })
 
 it('gives separately built fine and coarse tiles exactly the same shared regional seam',()=>{
