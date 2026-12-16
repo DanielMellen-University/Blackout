@@ -1,7 +1,10 @@
-import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
-import { buildTubeTile } from '../rebuild/cylinderTubeTiles'
-import { Vector3,Vector4 } from 'three'
+import { createHash } from 'node:crypto'
+import { Mesh,Vector3,Vector4 } from 'three'
 import { expect,it } from 'vitest'
+import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
+import { buildTubeTile,buildTubeTileData,activateTubeTile } from '../rebuild/cylinderTubeTiles'
+import { tubeTileBuffers } from '../rebuild/cylinderTubeWorkerProtocol'
+import { createTubeScenery } from '../rebuild/cylinderTubeScenery'
 import { cylinderStep } from '../rebuild/cylinderCoordinates'
 import { aircraftLight,landLighting } from '../rebuild/cylinderTubeLighting'
 import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
@@ -103,5 +106,33 @@ it.each([[34,8],[34,14],[73,3]] as const)('matches both adjoining tile rims on s
   for(const detailed of [false,true]){
     expect(lighting(id-1,detailed).last).toEqual(middle.first)
     expect(lighting(id+1,detailed).first).toEqual(middle.last)
+  }
+})
+
+it('leaves worker contact buffers, water and legacy materials untouched when adding light',()=>{
+  const profile=createHabitatProfile(34)
+  const packet=buildTubeTileData(profile,createTubeLandscape(34,profile),3,true,[true,true])
+  const delivered=structuredClone(packet,{transfer:tubeTileBuffers(packet)})
+  const digest=()=>{
+    const hash=createHash('sha256')
+    for(const buffer of tubeTileBuffers(delivered))hash.update(new Uint8Array(buffer))
+    return hash.digest('hex')
+  }
+  const before=digest()
+  const {lattice,shore,landEdges,waterEdges}=activateTubeTile(profile,delivered)
+  for(const regional of [true,false]){
+    const scene=createTubeScenery(lattice,{shore,landEdges,waterEdges,regional,offscreen:true})
+    try{
+      const [land,water]=scene.scene.children as [Mesh,Mesh]
+      expect(land.geometry.getAttribute('position').array).toBe(shore.rock)
+      expect(water.geometry.getAttribute('position').array).toBe(shore.water)
+      expect(water.geometry.getAttribute('lighting')).toBeUndefined()
+      const lighting=land.geometry.getAttribute('lighting')
+      if(regional){
+        expect(lighting.normalized).toBe(true)
+        expect(lighting.array.byteLength).toBe(shore.rock.length/3*4)
+      }else expect(lighting).toBeUndefined()
+    }finally{scene.dispose()}
+    expect(digest()).toBe(before)
   }
 })
