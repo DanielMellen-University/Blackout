@@ -1,4 +1,5 @@
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
+import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { wrappedNoise } from './cylinderTerrain'
 import type { TubeProfile } from './cylinderTubeSurface'
 import { hash,ramp } from './terrainNoise'
@@ -46,7 +47,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    return {z,arc,mouth,narrow,scale:radius/cylinderRadius,
+    return {z,arc,mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+      // Keep mountains navigable when the habitat opens hundreds of
+      // kilometres wider than the original chamber.
+      riseScale:radius<=230000?1:Math.sqrt(230000/radius),
       width:(12300+3250*sin(d/41000+wind)+2300*cos(d/25300+drift)+mouth*11200)*(1-.54*narrow),
       relief:radius-min(18500,tubeRockAxisReserve+.4*(radius-15000)),
       climate:.5+.33*sin(d/121000+weather)+.16*cos(d/245000+wind),
@@ -74,44 +78,32 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const salt=band(zone,7,1),sand=ramp(7,8,zone)
     const fjord=band(zone,1,1.5),prairie=band(zone,4,.95)
     const shore=fjord+.52*limestone+.45*salt
-    // Separate crags, rounded divides, tablelands and eroded dune fields.
-    const ridge=1-abs(fold+.38*mass)
-    const spires=ramp(.04,.54,fold+.38*cut)
-    const bench=ramp(-.19,.13,mass+.38*fold)+.42*ramp(.20,.48,fold)
     const angle=turn*u/circumference
-    const windward=angle*14+z/9100+3*mass+2*fold
-    const dune=sin(windward)+.31*sin(2*windward)
-    // Volcanic crowns surround sunken bowls. Long tidal cuts split
-    // the cold coast, while dry salt flats retain broad level beds.
-    const crater=cos(9*angle+2*mass+wind)+cos(z/17400+fold+drift)
-    const caldera=band(crater,1.15,.65)*.33-.21*ramp(1.18,1.86,crater)
+    const ridge=1-abs(fold+.38*mass)
+    const bench=ramp(-.19,.13,mass+.38*fold)+.42*ramp(.20,.48,fold)
+    const dune=sin(angle*14+z/9100+3*mass+2*fold)
     const tide=1-ramp(.06,.38,abs(sin(angle*8+z/57400+1.9*mass+.52*cut)))
-    const plains=.115+.31*mass+.12*fold+.049*cut-.15*shore-.105*salt
-    const mountains=(.33*ridge*ridge+.125*cut+.21*mass)*ramp(-.14,.36,mass+.32*fold)
-    let country=plains+mountains*(1+.63*ice)
-    country=mix(country,plains+.33*spires,limestone)
-    country=mix(country,.035+.19*mass+.055*fold+.018*cut,prairie)
-    country=mix(country,.04+plains*.55+.32*bench,red)
-    country=mix(country,.15+.21*mass+.10*fold+caldera,lava)
-    country=mix(country,.012+.007*cut+.20*ramp(.12,.46,mass+.26*fold),salt)
-    country=mix(country,.055+.062*dune+.096*ridge+.11*mass,sand)
-    country-=fjord*.34*tide
+    let country=provinceHeight(zone,u,z,mass,fold,cut,wind)
+    if(s.impact)country=impactHeight(s.impact,u,s.scale,country,cut)
 
     // Broken paired escarpments: stagger the two walls, interrupt them
     // with transverse passes, and open a second flooded valley beyond.
     const x=deltaArc(u,s.arc)*s.scale,across=abs(x)
     const edge=s.width*(1+.32*fold+.19*cut)
-    const toe=ramp(edge,edge+(24500+8500*ice+10500*s.mouth)*(1-.57*s.narrow),across)
+    const toeSpan=(24500+14000*ice+10500*s.mouth+8100*prairie-10800*red)*(1-.57*s.narrow)
+    const shoulder=ramp(edge,edge+toeSpan,across)
+    const toe=mix(shoulder,terrace(shoulder,3),red)
     const rim=1-ramp(38000,94000+mass*28000,across)
     const spur=ramp(-.33,.39,fold+.55*mass+.31*cut)
     const pass=ramp(-.42,.06,mass+.48*fold+.24*cut)
-    const wall=(.24+.20*spur+.16*ridge+.10*cut+.09*red*bench)
-      *mix(.28,1,pass)*(1-.4*sand)
+    const crag=.22+.17*spur+.15*ridge+.09*cut+.10*red*bench
+    const wall=mix(crag,.14+.80*max(0,country),.46+.27*limestone)
+      *mix(.36,1,pass)*(1-.35*sand-.29*prairie)
     // The entry opens onto the far wall before the relief closes in.
     // Preserve the full massifs away from the rift, even at departure.
     const apron=1-ramp(43000,142000,across)
     const rise=mix(1,.53-.27*s.mouth+.45*s.narrow,apron)
-    const divide=mix(country*.76,max(country*.76,wall),rim)*rise
+    const divide=mix(country,max(country,wall),rim)*rise*s.riseScale
     const fork=abs(deltaArc(u,s.fork)*s.scale+7300*fold)
     const inlet=1-ramp(4200,28600+24000*shore,fork)
     const channel=3700+3600*s.sea-6400*shore+2000*fold+1250*cut-4100*tide*fjord+1800*dune*sand

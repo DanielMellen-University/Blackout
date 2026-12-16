@@ -14,7 +14,7 @@ const shots=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const seed of [73,34,43819,3,0]){
+  for(const seed of [73,34,14,20,28,19,4,37,41,48]){
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))

@@ -14,17 +14,19 @@ Reload the seed link to try the same run again. Restart, R and Fly again generat
 
 The main gorge weaves around paired ridges. Cross a saddle to reach a second drainage. The three bright longitudinal strips are solid skylight decks. They follow the twist of the cylinder and can help you judge the direction of a bend.
 
-| Region | Terrain |
-| --- | --- |
-| Glacier | Snowfields and high ice divides |
-| Fjord | Long flooded cuts and narrow headlands |
-| Highland | Folded ridges with sloping passes |
-| Karst | Limestone spires and wet valleys |
-| Prairie | Open rolling ground |
-| Basalt | Volcanic rims and sunken bowls |
-| Canyon | Stepped sandstone benches |
-| Salt pan | Pale flats with raised margins |
-| Dunes | Asymmetric wind-shaped ridges |
+| Region | Terrain | Launch seed |
+| --- | --- | --- |
+| Glacier | U-shaped troughs and fractured ice divides | 14 |
+| Fjord | Intersecting flooded cuts and narrow headlands | 37 |
+| Highland | Folded ridges with sloping passes | 4 |
+| Karst | Clusters of limestone needles above wet valleys | 73 |
+| Prairie | Open rolling ground | 48 |
+| Basalt | Volcanic rims, radial channels and sunken bowls | 19 |
+| Canyon | Slot canyons through stepped sandstone benches | 20 |
+| Salt pan | Pale flats with raised margins | 41 |
+| Dunes | Asymmetric wind-shaped ridges | 28 |
+
+Impact basins interrupt the ground in wider chambers. Look for a central peak inside a circular rim.
 
 ## How the world streams
 

@@ -4,6 +4,7 @@
 
 - The fine terrain mesh follows the jet in both directions. The renderer uses the narrow openings to skip hidden terrain.
 - Chamber lengths, neck diameters and bend angles now vary by seed. Rare chambers span nearly 1,500 km.
+- Each climate now shapes its own relief. Impact basins, stepped slots, ice troughs and flooded cuts break up the long slopes.
 
 ## v0.14.0 - 2026-12-15
 
