@@ -1,3 +1,4 @@
+import { lengthScale } from './scale'
 import * as T from 'three'
 import { racingFinish, Region } from './livery'
 
@@ -155,6 +156,7 @@ function exterior() {
 
 export function createRacer(){
   const mesh=new T.Group()
+  mesh.scale.z=lengthScale
   const shell=new T.Mesh(exterior(),racingFinish())
   shell.name='Exterior'
   mesh.add(shell)
@@ -223,7 +225,7 @@ export function createRacer(){
   trail.position.z=-6.4
   mesh.add(trail)
   return {
-    finish:shell.material, mesh, position:mesh.position, displayPosition:mesh.position,
+    finish:shell.material, shell, mesh, position:mesh.position, displayPosition:mesh.position,
     orientation:mesh.quaternion, displayOrientation:mesh.quaternion,
     velocity:new T.Vector3(), status:'flying', engineState:{afterburnerActive:false},
     get speed(){return this.velocity.length()},

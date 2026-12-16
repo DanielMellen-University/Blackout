@@ -72,6 +72,11 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
 @media(min-width:721px) and (max-width:900px){
   #panel{padding-inline:4vw}.deck{width:42vw}
 }
+@media(max-height:740px),(max-width:700px){
+  #hangar [data-choice]{padding:.24em .1em;gap:.22em;min-height:36px}
+  #patterns svg{height:1.55em}
+  #schemes span{height:1em}
+}
 @media(max-height:540px){
   #panel{padding-block:12px}.wordmark{font-size:2.9em;margin-bottom:.25em}
   .destination,button,.primary{padding-block:.5em}.destination svg{height:1.8em}
@@ -161,25 +166,47 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
 @media(prefers-reduced-motion:reduce){#dial *:after{animation:none}}
 
 body:has(#hangar[open]) #panel{visibility:hidden}
-#hangar{margin:auto auto auto 4vw;width:min(41vw,27em);padding:1.35em;max-height:94dvh;box-shadow:0 12px 50px #01081266}
-#hangar::backdrop{background:linear-gradient(90deg,#030a1ce0,transparent 68%)}
-#hangar .rule{margin:.95em 0 .5em}
-#patterns,#schemes{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+#hangar{margin:auto auto auto 4vw;width:min(41vw,30em);padding:1.35em;max-height:94dvh;box-shadow:0 12px 50px #01081266}
+#hangar::backdrop{background:linear-gradient(90deg,#030a1c80,transparent 52%)}
 #hangar button{padding:.6em}
-#hangar [aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#303449;box-shadow:inset 3px 0 var(--sun)}
-#schemes{grid-template-columns:repeat(3,minmax(0,1fr))}
-#schemes button{min-width:0;flex-direction:column;gap:.34em}
-#schemes span{display:flex;width:86%;height:.85em;transform:skew(-17deg);border-radius:2px;overflow:hidden}
+.picker{display:flex;align-items:center;gap:.5em;margin:.65em 0 .4em}
+.picker b{margin-right:auto;font-size:.82em;text-transform:uppercase;letter-spacing:.1em;color:var(--sky)}
+.picker span{font:700 .82em ui-monospace,monospace;white-space:nowrap}
+#hangar .picker button{width:2.65em;height:2.65em;min-height:34px;padding:0;border-radius:50%}
+.picker button:before{content:'';width:.52em;height:.52em;border:solid currentColor;border-width:2px 2px 0 0;transform:translateX(-12%) rotate(45deg)}
+.picker button:first-of-type:before{transform:translateX(12%) rotate(-135deg)}
+#patterns,#schemes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:5px}
+#hangar [data-choice]{min-width:0;flex-direction:column;gap:.28em;font-size:clamp(11px,1vw,15px);padding:.42em .1em;line-height:1.1}
+#hangar [data-choice]:focus-visible{outline-offset:-4px;outline-width:2px}
+#hangar [aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:linear-gradient(#32374c,#242637);box-shadow:inset 0 -3px var(--sun)}
+#patterns svg{width:76%;height:2.1em;fill:var(--graphic);background:var(--trim);border-radius:4px}
+#schemes span{display:flex;width:76%;height:1.2em;transform:skew(-13deg);border-radius:3px;overflow:hidden}
 #schemes i{flex:1;height:100%;width:auto;border-radius:0}
 #schemes i:first-child{flex:2}
+#finishName{position:absolute;top:4vh;width:100%;text-align:center;font:700 1em ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 6px #000;background:#061024aa;padding:.6em;pointer-events:none}
 #hangar .primary{width:50%;justify-content:center}
+@media(min-width:701px) and (max-width:952px),(max-width:375px){
+  #patterns,#schemes{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,1fr)}
+}
 @media(max-width:700px){
   #hangar{inset:auto 0 0;margin:0 auto;width:100%;max-height:62dvh;padding:1em;border-radius:16px 16px 0 0}
-  #hangar::backdrop{background:linear-gradient(0deg,#030a1cb0,transparent 85%)}
+  #hangar::backdrop{background:linear-gradient(0deg,#030a1c80,transparent 68%)}
   #hangar .eyebrow{display:none}
   #hangar h2{font-size:1.6em;margin:0}
-  #patterns{grid-template-columns:repeat(3,minmax(0,1fr))}
   #hangar button{padding:.37em}
+  #finishName{top:0;font-size:.8em}
+  .picker{margin:.45em 0}
+}
+@media(max-height:740px),(max-width:700px){
+  #hangar [data-choice]{padding:.24em .1em;gap:.22em;min-height:36px}
+  #patterns svg{height:1.55em}
+  #schemes span{height:1em}
+}
+@media(max-height:540px){
+  #finishName{display:none}
+  .picker{margin:.35em 0}
+  #hangar [data-choice]{padding:.4em .15em;gap:.28em}
+  #patterns svg{height:1.7em}
 }
 #turntable{position:fixed;inset:0 0 0 46%;touch-action:none;cursor:grab;user-select:none}
 #turntable:active{cursor:grabbing}
@@ -192,7 +219,6 @@ body:has(#hangar[open]) #panel{visibility:hidden}
 
 @media(max-height:760px) and (min-width:701px){
   #hangar{padding:1em}
-  #hangar .rule{margin:.5em 0 .35em}
   #hangar button{padding:.39em;min-height:34px}
   #hangar h2{font-size:1.85em}
 }

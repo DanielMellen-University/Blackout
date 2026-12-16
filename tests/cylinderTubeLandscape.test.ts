@@ -34,8 +34,28 @@ it('keeps water and wrap exact while making only broad chambers tall enough for 
     }
   }
   expect(water).toBeGreaterThan(100)
-  expect(habitats).toEqual(new Set(['water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
+  expect(habitats).toEqual(new Set(['grid','water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
   expect(highest).toBeGreaterThan(88_000)
+})
+
+it('lines each bend with the same level dry deck across the zone boundary',()=>{
+  for(const seed of [616,73,43819]){
+    const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile)
+    for(const id of [-2,0,1,3]){
+      const left=profile.byId(id-1),right=profile.byId(id)
+      for(const z of [left.hi,left.hi+right.a.leg,right.start,right.lo-right.a.leg,right.lo]){
+        expect(land.gridWeight(z)).toBe(1)
+        for(let i=0;i<32;i++){
+          const sample=land.habitatAt(i*cylinderRadius*Math.PI/16,z)
+          expect(sample.habitat).toBe('grid')
+          expect(sample.height).toBe(1200)
+          expect(sample.waterLevel).toBeLessThan(sample.height)
+        }
+      }
+      expect(land.gridWeight(right.lo+21000)).toBeCloseTo(.5)
+      expect(land.gridWeight(right.lo+105000)).toBe(0)
+    }
+  }
 })
 
 it('gives separately built fine and coarse tiles exactly the same shared regional seam',()=>{
@@ -112,7 +132,7 @@ it('demands steering while keeping both legs of the S pass flyable at cruise',()
   expect(straight.jet.time).toBeGreaterThan(2)
   expect(straight.jet.time).toBeLessThan(2.5)
   const {jet,home,fly,terrain}=flightAt(73)
-  fly(15);fly(4,'KeyD');fly(6);fly(7,'KeyA');fly(24);fly(4,'KeyD');fly(10)
+  fly(13);fly(5,'KeyD');fly(4);fly(10,'KeyA');fly(20);fly(5,'KeyD');fly(10)
   expect(jet.state).toBe('flying')
   expect(jet.z-home).toBeGreaterThan(340000)
   expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
@@ -121,17 +141,17 @@ it('demands steering while keeping both legs of the S pass flyable at cruise',()
 it.each([73,20,34,4])('clears the raised branch and its merge with real pitch and yaw on seed %i',seed=>{
   const {jet,home,fly,terrain}=flightAt(seed)
   const outward=seed===4?'KeyD':'KeyA',inward=seed===4?'KeyA':'KeyD'
-  fly(2,'KeyW');fly(7);fly(4,outward);fly(7);fly(6,inward)
+  fly(3,'KeyW');fly(4);fly(6,outward);fly(4);fly(9,inward)
   expect(jet.y).toBeGreaterThan(26000)
   expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(1000)
-  fly(2,'KeyS');fly(6);fly(3,outward);fly(15)
+  fly(3,'KeyS');fly(4);fly(5,outward);fly(15)
   expect(jet.state).toBe('flying')
   expect(jet.z-home).toBeGreaterThan(270000)
 })
 
 it('blocks the same line at level cruise below the saddle',()=>{
   const {jet,fly}=flightAt(73)
-  fly(9);fly(4,'KeyA');fly(7);fly(6,'KeyD')
+  fly(7);fly(6,'KeyA');fly(4);fly(9,'KeyD')
   expect(jet.state).toBe('impact')
   expect(jet.time).toBeGreaterThan(1.4)
 })

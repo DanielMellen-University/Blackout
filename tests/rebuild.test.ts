@@ -22,6 +22,9 @@ it('launches directly into unrestricted flight and restarts after contact',()=>{
 
 it('keeps the racer centered in the original rig and hides every part in cockpit', () => {
   const jet = createRacer()
+  jet.mesh.updateMatrixWorld(true)
+  const shell = new Box3().setFromObject(jet.mesh.getObjectByName('Exterior')!,true)
+  expect(shell.max.z-shell.min.z).toBeCloseTo(15.7,3)
   const bounds = new Box3().setFromObject(jet.mesh)
   expect(bounds.min.x).toBeCloseTo(-bounds.max.x)
   expect(bounds.max.z).toBeGreaterThan(7)

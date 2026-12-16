@@ -41,14 +41,14 @@ it('travels 72 km in one second, boosts through the former ceiling and coasts wh
 
 it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>{
   const {jet,fly}=pilot()
-  fly(.05,'KeyA');fly(.2)
+  fly(.1,'KeyA');fly(.2)
   expect(jet.yaw).toBeGreaterThan(.004)
   expect(jet.yaw).toBeLessThan(.025)
-  fly(.45,'KeyD')
+  fly(.85,'KeyD')
   expect(jet.yaw).toBeLessThan(-.8)
   fly(.06,'KeyA')
   expect(jet.steer).toBeGreaterThan(0)
-  fly(.12)
+  fly(.31)
   const heading=jet.yaw
   fly(.3)
   expect(jet.yaw).toBeCloseTo(heading,7)
@@ -56,7 +56,7 @@ it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>
 
 it('loses lift when banked, inverted or braking, with less pull near the axis',()=>{
   const bank=pilot(),brake=pilot(),inverted=pilot(),high=pilot(145000)
-  bank.fly(.9,'KeyA')
+  bank.fly(1.65,'KeyA')
   brake.fly(.9,'Space')
   expect(bank.jet.y).toBeLessThan(17100)
   expect(brake.jet.y).toBeLessThan(16600)
@@ -96,5 +96,22 @@ it('conserves path length at both joins of a sharp S bend in either direction',(
     expect(position(p).distanceTo(before)).toBeCloseTo(240,2)
     motion.move(p,0,0,-dir*240)
     expect(p.z).toBeCloseTo(z,5)
+  }
+})
+
+it('coasts briefly on all three axes and settles before hands-off leveling',()=>{
+  for(const key of ['KeyA','KeyD','KeyW','KeyS','KeyQ','KeyE']){
+    const {fly,jet}=pilot(95000)
+    fly(.5,key)
+    const release=jet.attitude.clone()
+    fly(.08)
+    const first=release.angleTo(jet.attitude)
+    expect(first).toBeGreaterThan(.04)
+    expect(first).toBeLessThan(.13)
+    fly(.25)
+    const rested=jet.attitude.clone()
+    expect(release.angleTo(rested)).toBeGreaterThan(first)
+    fly(.1)
+    expect(rested.angleTo(jet.attitude)).toBeLessThan(.00001)
   }
 })

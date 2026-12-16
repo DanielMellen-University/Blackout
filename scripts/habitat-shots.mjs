@@ -66,15 +66,15 @@ try{
       return state
     }
     if(route==='saddle'){
-      await fly(2,'w');await fly(7);await fly(4,'a');await fly(7)
+      await fly(3,'w');await fly(4);await fly(6,'a');await fly(4)
       await capture('saddle')
-      await fly(6,'d');await fly(2,'s');await fly(6);await fly(3,'a');await fly(15)
+      await fly(9,'d');await fly(3,'s');await fly(4);await fly(5,'a');await fly(15)
       await capture('merge')
     }else await capture('launch')
     if(route===73){
-      await fly(15);await fly(4,'d');await capture('bank');await fly(6)
+      await fly(13);await fly(5,'d');await capture('bank');await fly(4)
       await capture('right')
-      await fly(7,'a');await fly(24)
+      await fly(10,'a');await fly(20)
       await capture('left')
     }
     if(seed===34){
