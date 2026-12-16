@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { cylinderGrain } from './cylinderPaint'
 import { createTubeFlight } from './cylinderTubeFlight'
+import { habitatHorizon } from './cylinderTubePaint'
 import { createTubeScenery } from './cylinderTubeScenery'
 import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
-import { createTubeWindow,tubeTileAt,tubeWindowRadius } from './cylinderTubeTiles'
+import { createTubeWindow,tubeTileAt,tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
 import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
 
 export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false,offscreen=false,
@@ -11,17 +12,20 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const start=tubeTileAt(home)
+  // Even through a bend the axial projection runs at least cos(.68), and
+  // shell-to-eye offsets can subtract at most 80 km along that axis.
+  const radius=regional?Math.ceil((habitatHorizon+80000)/(.77*tubeTileSpan)):tubeWindowRadius
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,
-        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional})
+        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,windowOrigin:field.windowOrigin})
       visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
     },
     removed(t){
       const entry=visuals.get(t.id)!
       scene.remove(entry.scenery.scene);entry.scenery.dispose();visuals.delete(t.id)
     }
-  },tubeWindowRadius,detailed?[start-1,start+3]:null,prefetch,recordBuilds,deferred)
+  },radius,detailed?[start-1,start+3]:null,prefetch,recordBuilds,deferred)
   let previous:ReturnType<typeof window.maintain>|undefined
   let space=createTubeFlight(profile,[0,0,0])
   function rebase(z:number){

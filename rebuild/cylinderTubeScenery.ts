@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { cylinderMaterials,terrainLayers } from './cylinderMaterials'
+import { habitatHorizon,habitatVertex,habitatFragment } from './cylinderTubePaint'
 import { cylinderGrain } from './cylinderPaint'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;
+type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
@@ -58,19 +59,21 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       }
     }
     const shader=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{grain:{value:grain}},
-      defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{}),...(options.regional?{REGIONAL_TUBE:1}:{})},
+      side:T.DoubleSide,uniforms:{grain:{value:grain},windowOrigin:{value:options.windowOrigin??0}},
+      defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},
       vertexShader:`
         attribute vec3 bed,inward;
         attribute vec2 chart;
         varying vec3 point,rockNormal,upDraft,data;
         varying vec2 station;
+        ${options.regional?habitatVertex:''}
         void main(){
+          ${options.regional?'province(bed.y);':''}
           point=${options.translated?'(modelMatrix*vec4(position,1.)).xyz':'position'};
           rockNormal=normal;upDraft=inward;data=bed;station=chart;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
-      fragmentShader:`
+      fragmentShader:options.regional?habitatFragment:`
         uniform sampler2D grain;
         varying vec3 point,rockNormal,upDraft,data;
         varying vec2 station;
@@ -134,7 +137,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       const visible=(box:T.Box3)=>{
         if(!options.translated)return frustum.intersectsBox(box)
         placed.copy(box).translate(scene.position)
-        return placed.distanceToPoint(camera.position)<3_255_000&&frustum.intersectsBox(placed)
+        return placed.distanceToPoint(camera.position)<(options.regional?habitatHorizon:3_255_000)&&frustum.intersectsBox(placed)
       }
       while(first<end&&!visible(bounds[first]!))first++
       while(end>first&&!visible(bounds[end-1]!))end--

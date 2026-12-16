@@ -8,7 +8,7 @@ import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
 
 const coarseStep=1024,coarseCells=24,coarseColumns=128,quantum=1/16
 export const tubeTileSpan=coarseStep*coarseCells*cylinderStep
-// The existing shader finishes blending into clear sky at 3.25 Mm.
+// The legacy shader finishes blending into clear sky at 3.25 Mm.
 // Over 3.6 Mm of centreline remains in either direction, even on a shift.
 export const tubeWindowRadius=16
 export const tubeTileAt=(z:number)=>Math.floor(z/tubeTileSpan)
@@ -26,8 +26,17 @@ export function buildTubeTileData(profile:TubeProfile,field:TubeSampler,id:numbe
   const shore=joinTubeShore(lattice,quantum)
   // Each side looks one row over the same boundary. Geometries can retire
   // independently without changing the grade or paint of their neighbors.
+  // Read all in-tile heights from the finished lattice. Only one
+  // exterior row per end needs sampling, shared by land and water.
+  const exterior=[j0,j1].map((row,end)=>{
+    const values=new Float32Array(columns*3)
+    const step=stitch[end]?coarseStep:rowStep
+    for(let i=0;i<columns;i++)
+      field.renderSample(i*cylinderColumns/columns,row+(end?step:-step),values,i*3)
+    return values
+  })
   function edges(sea:boolean){
-    const N=columns+1,k=sea?2:0,sample=new Float32Array(3)
+    const N=columns+1,k=sea?2:0
     const n=new Vector3(),a=new Vector3(),b=new Vector3(),du=new Vector3(),dz=new Vector3()
     return [j0,j1].map((row,end)=>{
       const data=new Float32Array(N*3),section=profile.section(row*cylinderStep)
@@ -35,8 +44,9 @@ export function buildTubeTileData(profile:TubeProfile,field:TubeSampler,id:numbe
       const prev=profile.section((row-axialStep)*cylinderStep),next=profile.section((row+axialStep)*cylinderStep)
       const point=(target:Vector3,s:typeof section,i:number,j:number)=>{
         const wrapped=(i+columns)%columns
-        field.renderSample(wrapped*cylinderColumns/columns,j,sample,0)
-        const p=tubePoint(s,wrapped/columns*2*Math.PI,sample[k]!)
+        const height=j<j0||j>j1?exterior[end]![3*wrapped+k]!:
+          lattice.bed[3*((j-j0)/rowStep*N+wrapped)+k]!
+        const p=tubePoint(s,wrapped/columns*2*Math.PI,height)
         return target.set(rounded(p[0]),rounded(p[1]),rounded(p[2]))
       }
       for(let i=0;i<columns;i++){
@@ -145,7 +155,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     },
     // Bending can make the axial chart change by more than the rigid
     // hull's metric reach. Err toward the exact sampled hull at joins.
-    clearsHull(u,h,z,reach){return tiles.get(tubeTileAt(z))?.surface.terrain.clearsHull?.(u,h,z,reach*1.05+.1)??false}
+    clearsHull(u,h,z,reach){return tiles.get(tubeTileAt(z))?.surface.terrain.clearsHull?.(u,h,z,reach*1.6+.1)??false}
   }
   if(!deferred){fill();boot=false}
   let preparing=false

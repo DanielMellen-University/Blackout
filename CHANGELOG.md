@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.14.0 - 2026-12-15
 
-Copper Narrows is now the standalone root entry. Earlier release history lives on LEGACY.
+- **11.046** Infinite habitat. Fly a winding gorge inside an endless O’Neill cylinder. Seeded chambers expand to nearly 640 km across and connect through 56 km S-bends.
+- Nine climates shape the terrain, from flooded fjords to volcanic bowls and salt flats. Three bands of skylights twist along the shell.
+- Terrain and water share the flight contact mesh. The renderer skips terrain beyond the atmospheric fade, and adjacent tiles reuse height samples for lighting.
+- Seed links still select the first launch. The new generator changes the geography for existing numbers.
 
 ## v0.13.0 - 2026-11-22
 

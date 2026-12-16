@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { createTubeProfile,tubeStationSpan,tubeMinimumDiameter,tubeMeanDiameter,tubeMaximumDiameter,
+import { createHabitatProfile,habitatSpan,createTubeProfile,tubeStationSpan,tubeMinimumDiameter,tubeMeanDiameter,tubeMaximumDiameter,
   tubeMaximumCurvature,tubePoint,type TubeVector } from '../rebuild/cylinderTubeProfile'
 const diff=(a:TubeVector,b:TubeVector):TubeVector=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 const dot=(a:TubeVector,b:TubeVector)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -68,4 +68,26 @@ it('rotates the actual terrain chart without modifying its diameter or centrelin
     shift=Math.max(shift,Math.hypot(...diff(tubePoint(s,.37,942),tubePoint(a,.37,942))))
   }
   expect(shift).toBeGreaterThan(15000)
+})
+
+it('joins the large habitats through unit-speed reversing bends in the narrow necks',()=>{
+  for(const seed of [0,616,43819,0xffffffff]){
+    const p=createHabitatProfile(seed)
+    for(const id of [-2,-1,0,1,2]){
+      const z=id*habitatSpan
+      expect(2*p.radiusAt(z)).toBe(56000)
+      expect(2*p.radiusAt(z+habitatSpan/2)).toBeGreaterThan(id%2===0?330000:530000)
+      const entry=p.section(z-80000),exit=p.section(z+80000)
+      expect(dot(entry.tangent,exit.tangent)).toBeLessThan(.25)
+      for(const d of [-800000,-625000,-410000,-160000,-80000,0,80000,160000,311000,625000,800000]){
+        const s=p.section(z+d),a=p.section(z+d-1),b=p.section(z+d+1)
+        expect(dot(diff(b.center,a.center),s.tangent)/2).toBeCloseTo(1,7)
+        expect((b.radius-a.radius)/2).toBeCloseTo(s.radiusSlope,4)
+        expect(dot(s.down,s.right)).toBeCloseTo(0,12)
+        expect(dot(s.tangent,s.right)).toBeCloseTo(0,12)
+        expect(dot(s.tangent,s.down)).toBeCloseTo(0,12)
+        expect(Math.hypot(...diff(b.right,a.right))).toBeLessThan(.00003)
+      }
+    }
+  }
 })

@@ -1,0 +1,98 @@
+// Replay real controls against the production terrain, workers and cameras.
+import assert from 'node:assert/strict'
+import { mkdir,writeFile } from 'node:fs/promises'
+import { build,preview } from 'vite'
+import { chromium } from 'playwright-core'
+import binary from '@sparticuz/chromium'
+
+const dir='artifacts/terrain/habitat'
+await mkdir(dir,{recursive:true})
+await build({mode:'production',logLevel:'error'})
+const server=await preview({preview:{host:'127.0.0.1',port:5358,strictPort:true},logLevel:'error'})
+let browser
+const shots=[]
+try{
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
+    args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+  for(const seed of [73,43819,50,3,0]){
+    const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    await page.addInitScript(()=>{
+      let now=0,pending=[],paint=true
+      window.requestAnimationFrame=f=>pending.push(f)
+      Object.defineProperty(performance,'now',{value:()=>now})
+      // Skip GPU submissions between photographs. This measures no FPS.
+      const gl=WebGL2RenderingContext.prototype
+      for(const name of ['drawElements','drawArrays']){
+        const draw=gl[name]
+        gl[name]=function(...args){if(paint)return draw.apply(this,args)}
+      }
+      window.tick=(ms,draw=true)=>{
+        paint=draw
+        now+=ms
+        const batch=pending
+        pending=[]
+        for(const f of batch)f(now)
+      }
+    })
+    await page.goto(server.resolvedUrls.local[0]+'?previewStats=1&seed='+seed,{waitUntil:'domcontentloaded'})
+    await page.waitForFunction(()=>{
+      window.tick(16)
+      return document.querySelector('#loading').hidden
+    },null,{polling:25})
+    await page.keyboard.press('Enter')
+    async function fly(frames,key){
+      if(key)await page.keyboard.down(key)
+      await page.evaluate(n=>{for(let i=0;i<n;i++)window.tick(80,false)},frames)
+      if(key)await page.keyboard.up(key)
+    }
+    async function capture(label){
+      const state=await page.evaluate(()=>{
+        window.tick(0)
+        return window.blackoutTubePreview.snapshot()
+      })
+      const {phase,station,diameter,clearance,habitat,time,window:tiles,worker}=state
+      console.log(seed,label,phase,habitat,'diameter',Math.round(diameter),'AGL',Math.round(clearance))
+      assert.equal(phase,'flying')
+      assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
+      assert.equal(worker.enabled,true)
+      const file=seed+'-'+label+'.png'
+      await page.screenshot({path:dir+'/'+file,timeout:90000})
+      shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident})
+      return state
+    }
+    await capture('launch')
+    if(seed===73){
+      await fly(48);await fly(9,'d');await fly(21)
+      await capture('right')
+      await fly(18,'a');await fly(77)
+      await capture('left')
+    }
+    if(seed===43819){
+      await page.keyboard.down('Shift')
+      await fly(15,'w');await fly(72);await fly(15,'s')
+      await capture('climb')
+      for(const [label,target]of [['neck',1520000],['turn',1600000],['exit',1680000],['chamber',2330000]]){
+        let z=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
+        while(z<target){
+          await fly(Math.max(1,Math.min(32,Math.floor((target-z)/3300))))
+          const next=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
+          assert(next>z,'Stopped before '+label)
+          z=next
+        }
+        const s=await capture(label)
+        if(label==='chamber')assert(s.diameter>530000)
+        else assert.equal(s.diameter,56000)
+      }
+      await page.keyboard.up('Shift')
+    }
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+  await writeFile(dir+'/routes.json',JSON.stringify(shots,null,2)+'\n')
+}finally{
+  await browser?.close()
+  await server.close()
+}

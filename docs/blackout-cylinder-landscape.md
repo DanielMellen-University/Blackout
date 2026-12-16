@@ -1,39 +1,46 @@
-# Cylinder landscape
+# Flying the infinite habitat
 
-Blackout's default world is the inside of a 96 km diameter cylinder. Its circumference wraps after about 302 km. Along the axis the game keeps generating terrain as you fly. The terrain is not a repeating map or a painted end cap.
+Press Enter to launch. The first stretch gives you about five seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
 
-## Try three worlds
+## Two routes
 
-Open a seed link on this build and press **Launch**. The seed selects the first flight only. Pause and camera changes keep the world. Restart, R and Fly again choose a new one.
+**Low through the gorge** — Open `/?seed=73`. Stay at cruise. After about four seconds, hold D for roughly 0.7 seconds. Release, then hold A for about 1.4 seconds as the pass swings left. The first spur blocks straight flight after about 6.7 seconds. Start your turns earlier under boost.
 
-| URL suffix | What to look for in Chase |
+**Through the neck** — Open `/?seed=43819`. Hold Shift and climb with W for 1.2 seconds. Coast upward for another six seconds, then tap S for about 1.2 seconds to level out. Keep boosting to see the 56 km bend and the next 541 km chamber.
+
+Reload the seed link to try the same run again. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
+
+## Reading the terrain
+
+The main gorge weaves around paired ridges. Cross a saddle to reach a second drainage. The three bright longitudinal strips are solid skylight decks. They follow the twist of the cylinder and can help you judge the direction of a bend.
+
+| Region | Terrain |
 | --- | --- |
-| `/?seed=616` | A broad blue inlet opens toward a snow-covered range. |
-| `/?seed=43819` | Compare the tight bend, warm banks and high sandstone walls with the wider inlet. |
-| `/?seed=2450242805` | Copper cliffs frame a fork in the river. Above them the far wall curves overhead. |
+| Glacier | Snowfields and high ice divides |
+| Fjord | Long flooded cuts and narrow headlands |
+| Highland | Folded ridges with sloping passes |
+| Karst | Limestone spires and wet valleys |
+| Prairie | Open rolling ground |
+| Basalt | Volcanic rims and sunken bowls |
+| Canyon | Stepped sandstone benches |
+| Salt pan | Pale flats with raised margins |
+| Dunes | Asymmetric wind-shaped ridges |
 
-**To see the curve:** Try `616` or `2450242805`. Press Enter, hold W for about half a second, then release. Let the jet climb for another second or two, use a similar tap on S to level out and steer for a gap. Turn before using boost: the HUD stays at 3,000 or 5,000 m/s for level cruise and full boost, but you cover 24 or 40 km per second. Launch is airborne and selected to leave time to react, not an autopilot. To retry the same flight, reload the seed link instead of pressing R.
+## How the world streams
 
-The same number can produce different terrain on older builds. The separate `/?terrain=flat` and `/?terrain=v2` options load the previous archipelago; `/?terrain=classic` loads the original inlet. These worlds do not use the cylinder generator or its seed-link handling.
+The shell wraps around the jet and streams in both axial directions. Every 1,600 km the cylinder contracts to a 56 km neck. Four circular arcs reverse the heading by about 78° between the tightest points. A seed sets the plane of each bend and the width of each chamber. The terrain rotates around that curved axis. Climbing takes you inward, with 8.5 km reserved around the axis.
 
-## What changes as you fly
+The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The default world starts with 17 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,180 km. The renderer skips geometry beyond that distance.
 
-- **Land and water.** A seeded network of basins and tributaries cuts across folded highlands. Some channels join, some open into bays, and others start as high dry passes. Gently graded banks keep the waterline close to the same place at different viewing distances. High lakes sit inside their own rims. The water levels are fixed, not a flow simulation.
-- **Climate.** Broad regions blend between tundra, maritime, prairie, steppe, badlands and dunes. Elevation, slope and exposure affect the rock, soil and snow within each region. A climate transition changes the material, not the collision surface.
-- **Lighting.** The light direction follows the local curve of the habitat. Nearby slopes, water and the aircraft share a soft shadow field built from the distant terrain grid. The distant wall uses simpler shading. The open axis looks warm toward the light and cooler looking back.
-- **Distance.** Coarser geometry continues in both axial directions. Rows wholly outside the camera view can be skipped without changing the sampled world. Several hundred kilometres away, expect broad silhouettes rather than individual rock faces or exact shorelines. Peaks can block the view before the axial fade begins at 1,320 km. The fade ends at 2,650 km.
+## Reproduce the checks
 
-The active field starts in `rebuild/cylinderTerrain.ts` and uses `cylinderGeology.ts`. The older `cylinderLandscape.ts` is retained for comparison, not used by normal flight. Contact and altitude above ground (AGL) use the fine grid even when the view switches to a coarser one. Over water, AGL measures to the surface rather than the bed. The 34 km terrain limit and 38 km flight ceiling are measured from the shell, not from the ground below the jet.
-
-## Repeat the visual check
-
-Use Node 22 and run `npm ci` once. From the repository root, run these commands one at a time:
+With Node 22 and the dependencies installed, run the following commands separately.
 
 ```sh
-npm run cylinder:shots -- --landscape
-npm run cylinder:shots -- --landscape --low
+npm run build
+npm test -- tests/cylinderTube --maxWorkers=1 --testTimeout=30000
+npm run habitat:shots
+npm run cylinder:profile
 ```
 
-Each run builds the production game, launches the three seeded flights through the menu and checks the HUD against the flight simulation for 327 fixed steps. It captures launch and two later views per world. The high route reaches 5,000 m/s on the HUD before turning down the axis; the other two use the same climb inputs over different coasts. Compare the nine images, `contact-sheet.png` and `routes.json` under `artifacts/terrain/cylinder/landscape/` and `artifacts/terrain/cylinder-low/landscape/`. The low run uses `?quality=low`, which also simplifies distant shading. The in-game Screen detail setting changes pixel count alone.
-
-For separate checks, run `npm run cylinder:smoke` for launch, pause, restart and graphics recovery, or `npm run cylinder:shots -- --impacts` for land and water contacts. Fixed-step shots and software-rendered cloud timings do not establish hardware FPS. To measure a specific machine, run `npm run cylinder:profile -- --hardware` there and check which renderer the report lists.
+The screenshot replay uses normal controls on the production build. It skips graphics submissions between captures and saves the rendered frames and route data in `artifacts/terrain/habitat/`. The separate profiler records browser frame intervals, callback time and triangles submitted. Its default software renderer cannot predict hardware frame rates.

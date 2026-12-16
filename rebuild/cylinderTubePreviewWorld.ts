@@ -3,13 +3,14 @@ import { setGroundHeightSampler } from '../src/world/ground'
 import { cylinderPace,cylinderRadius } from './cylinderCoordinates'
 import { createCylinderTerrain } from './cylinderTerrain'
 import { createTubeLandscape } from './cylinderTubeLandscape'
+import { habitatSky } from './cylinderTubePaint'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
-import { createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
+import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
 import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
 import { createTubeTilePrefetch } from './cylinderTubeTilePrefetch'
-import { tubeTileSpan,tubeWindowRadius,type TubeWarmup } from './cylinderTubeTiles'
+import { tubeTileSpan,type TubeWarmup } from './cylinderTubeTiles'
 import { start,type FlightSpace } from './race'
 import type { TerrainQuery } from './terrainQuery'
 
@@ -23,9 +24,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const regional=mode==='twist'&&params.get('landscape')!=='previous'&&params.get('preview')!=='variable-cylinder'
   const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
   function prepare(worldSeed:number,deferred=false){
-    const profile=createTubeProfile(worldSeed,mode),bay=profile.chamber(0)
+    const profile=regional?createHabitatProfile(worldSeed):createTubeProfile(worldSeed,mode),bay=profile.chamber(0)
     const field=regional?createTubeLandscape(worldSeed,profile):createCylinderTerrain(worldSeed)
-    const home=Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
+    const home='home'in field?field.home:Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
     const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode,undefined,regional):null
     const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
@@ -110,7 +111,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const auto=renderer.autoClear,alpha=renderer.getClearAlpha()
     renderer.getClearColor(savedColor)
     try{
-      renderer.autoClear=false;renderer.setClearColor(0xcbdced,1)
+      renderer.autoClear=false;renderer.setClearColor(regional?habitatSky:0xcbdced,1)
       renderer.clear();renderer.render(active.stream.scene,farLens)
       triangles=renderer.info.render.triangles
       renderer.clearDepth();renderer.render(scene,view)
@@ -121,8 +122,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     return {point,water:impact.water}
   }
   function pauseStreaming(){
-    const owner=active.stream.window.stats().owner
-    active.prefetch?.retain(owner-tubeWindowRadius,owner+tubeWindowRadius)
+    const [first,last]=active.stream.window.stats().core
+    active.prefetch?.retain(first!,last!)
   }
   function snapshot(){
     const hit=active.stream.window.cast(x,z)

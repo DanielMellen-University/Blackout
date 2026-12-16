@@ -17,7 +17,7 @@ export function tubeRadialFrame(profile:TubeProfile,u:number,z:number){
     forward:tangent}
 }
 
-/** Experimental flight transport. Both motion and mesh queries use tubePoint. */
+/** Flight transport. Both motion and mesh queries use tubePoint. */
 export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelScale:1|4|8=cylinderTraversalScale){
   let lastZ=NaN,lastX=NaN,frame:ReturnType<typeof tubeRadialFrame>
   function localFrame(u:number,z:number){
@@ -36,9 +36,9 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     const world=make(point.x+origin[0],point.y+origin[1],point.z+origin[2])
     let station=guess,section=profile.section(station)
     let v=make(world[0]-section.center[0],world[1]-section.center[1],world[2]-section.center[2])
-    // The all-sections bound gives |curvature*offset| < .04. Starting
-    // at the next axial guess, this projection converges in a few steps.
-    for(let i=0;i<9;i++){
+    // In a tight connector the wall radius is 28 km and the bend
+    // radius exceeds 117 km. Allow for the stronger contraction there.
+    for(let i=0;i<20;i++){
       const along=dot(section.tangent,v)
       if(Math.abs(along)<1e-7)break
       station+=along;section=profile.section(station)

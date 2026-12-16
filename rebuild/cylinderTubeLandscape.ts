@@ -1,147 +1,142 @@
-import { cylinderColumns,cylinderRadius,cylinderStep,deltaArc,wrapArc,circumference } from './cylinderCoordinates'
-import { createCylinderTerrain,wrappedNoise } from './cylinderTerrain'
+import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
+import { wrappedNoise } from './cylinderTerrain'
 import type { TubeProfile } from './cylinderTubeSurface'
 import { hash,ramp } from './terrainNoise'
 
-const km=1000,span=580*km,turn=2*Math.PI
-const {abs,floor,max,min,sin}=Math
+const {abs,cos,max,min,sin}=Math
+const turn=2*Math.PI
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
-const clamp=(a:number)=>max(0,min(1,a))
-// The jet is still limited to 8.5 km from the axis. Leave at least a
-// further 10 km to reach the terrain over a broad crest, including seams.
-export const tubeRockAxisReserve=18_500
-export const tubeSurfaceHabitat=['water','coastal','wet-valley','meadow','badland','canyon','alpine','summit'] as const
-export type TubeSurfaceHabitat=(typeof tubeSurfaceHabitat)[number]
+const clamp=(v:number)=>max(0,min(1,v))
+const band=(value:number,center:number,width:number)=>1-ramp(0,width,abs(value-center))
+export const tubeRockAxisReserve=18500
 
-/** Shared landform sampler used by both shoreline geometry and collision. */
+// Ordered from cold ocean to hot desert. The same continuous coordinate
+// drives both the shape of each province and its material in the shader.
+export const provinces=[
+  {name:'glacier',soil:0x8cbec6,stone:0x355670,snow:9500},
+  {name:'fjord',soil:0x387e70,stone:0x324b63,snow:24800},
+  {name:'highland',soil:0x819e43,stone:0x535961,snow:38500},
+  {name:'karst',soil:0x349964,stone:0x637973,snow:55000},
+  {name:'prairie',soil:0xb1b64f,stone:0x857359,snow:58000},
+  {name:'basalt',soil:0x67566a,stone:0x39364a,snow:48500},
+  {name:'canyon',soil:0xd8733e,stone:0x9d422f,snow:73500},
+  {name:'salt-pan',soil:0xe9dcb9,stone:0xb98470,snow:87500},
+  {name:'dunes',soil:0xf2ba62,stone:0xb36639,snow:99000}
+] as const
+
+/** A longitudinal rift wanders through the shell. Distances across it
+ * are in metres on the local wall, even in the narrowest chambers. */
 export function createTubeLandscape(seed:number,profile:TubeProfile){
-  const lowlands=createCylinderTerrain(seed)
-  const unit=(cell:number,salt:number)=>hash(cell,salt,seed)/2**32
-  const terracePhase=turn*unit(0,0xe51d),terraceDrift=turn*unit(0,0x5e9c)
-  const rangeCache=new Map<number,ReturnType<typeof range>>()
-  function range(id:number){
-    const tilt=unit(id,0x348b),large=unit(id,0xc71b)>.57
-    return {
-      center:circumference*unit(id,0x9145),
-      rift:circumference*unit(id,0x1bdf),
-      station:(id+.43+.12*unit(id,0x9471))*span,
-      reach:km*(209+23*unit(id,0x3d0a)),
-      feet:km*(large?112+24*unit(id,0x114f):79+23*unit(id,0x114f)),
-      left:mix(.62,.93,tilt),right:mix(1.21,.96,tilt),
-      phase:turn*unit(id,0x1721),
-      rise:km*(large?81+24*unit(id,0x1481):42+29*unit(id,0x1481)),
-      pass:km*(45+71*unit(id,0x7917)),
-      canyon:19*km+9*km*unit(id,0x4a29)
-    }
+  const phase=(salt:number)=>turn*hash(0,salt,seed)/2**32
+  const origin=phase(60),drift=phase(82),weather=phase(70),wind=phase(91)
+  const handed=hash(0,13,seed)&1?1:-1
+  const home=profile.chamber(0).length*.43
+  const launchArc=wrapArc((origin-profile.twistAt(home))*cylinderRadius)
+  const period=260000+90000*hash(0,20,seed)/2**32
+
+  function section(z:number){
+    const radius=profile.radiusAt(z),d=z-home
+    // Start in the wide mouth. The first blind spur comes after the
+    // departure survey, then successive bends reverse every few seconds.
+    const mouth=1-ramp(85000,170000,abs(d))
+    const narrow=1-ramp(32000,105000,radius)
+    const wave=turn*(d-104000)/period
+    const meander=handed*(34000*sin(wave)+11000*sin(1.63*wave+.4))
+    const sweep=.70*sin(d/303000+drift)+.32*sin(d/158000+wind)
+    const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
+      .035*sin(d/27500),mouth)
+    const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
+    return {z,arc,mouth,narrow,scale:radius/cylinderRadius,
+      width:(12300+3250*sin(d/41000+wind)+2300*cos(d/25300+drift)+mouth*11200)*(1-.54*narrow),
+      relief:radius-tubeRockAxisReserve,
+      climate:.5+.33*sin(d/121000+weather)+.16*cos(d/245000+wind),
+      sea:sin(d/78000+wind)+.45*sin(d/36000+drift),
+      saddle:sin(d/62500+drift)*.5+.5,
+      fork:wrapArc(arc+circumference*(.39+.19*sin(d/142000+wind)+.12*sin(d/81000+weather)))}
   }
-  function getRange(id:number){
-    const hit=rangeCache.get(id)
-    if(hit)return hit
-    if(rangeCache.size===32)rangeCache.delete(rangeCache.keys().next().value!)
-    const r=range(id);rangeCache.set(id,r);return r
-  }
-  function section(row:number){
-    const z=row*cylinderStep,id=floor(z/span),r=getRange(id)
-    const radius=profile.radiusAt(z),offset=z-r.station,t=offset/r.reach
-    const broad=1-ramp(.12,1,abs(t))
-    const center=r.center+22*km*sin(t*1.85+r.phase)+10*km*t
-    const river=r.rift+24*km*sin(t*2.05+r.phase+.8)+9*km*sin(t*3.4-r.phase)
-    // Benches cross a whole region; never reset their height at a range
-    // boundary even though the individual ridge envelopes end there.
-    return {row,z,r,radius,offset,broad,center,river,
-      wide:ramp(71*km,140*km,radius),maximum:radius-tubeRockAxisReserve,
-      plateau:.64*sin(z/(117*km)+terracePhase)+.36*sin(z/(241*km)+terraceDrift)}
-  }
-  const sections:Array<ReturnType<typeof section>|undefined>=new Array(32)
+  // Builders visit an entire row at a time. Cache only a few recent stations.
+  const cache:Array<ReturnType<typeof section>|undefined>=new Array(16)
   function at(row:number){
-    const k=hash(row,0x1852,seed)&31,last=sections[k]
-    if(last?.row===row)return last
-    return sections[k]=section(row)
+    const slot=hash(row,17,seed)&15,found=cache[slot],z=row*cylinderStep
+    if(found?.z===z)return found
+    return cache[slot]=section(z)
   }
-  const diagnose=new Float32Array(3)
-  // Suppress old one-cell spurs when a massif crosses a narrow drainage.
-  // Filter only the dry foundation; never smooth the wet signed boundary.
-  // The same fixed, wrapped support is used in close and distant tiles.
-  const banks=64,lateral=cylinderColumns/banks,axial=1792
-  const blurredSlots=4096,slotX=new Int32Array(blurredSlots).fill(-1),slotZ=new Float64Array(blurredSlots)
-  const slotHeight=new Float32Array(blurredSlots),bankProbe=new Float32Array(3)
-  function bank(i:number,j:number){
-    const x=i&(banks-1),k=hash(x,j,0x19b9)&(blurredSlots-1)
-    if(slotX[k]!==x||slotZ[k]!==j){
-      lowlands.renderSample(x*lateral,j*axial,bankProbe,0)
-      slotHeight[k]=max(-6500,bankProbe[0]!-bankProbe[2]!)
-      slotX[k]=x;slotZ[k]=j
-    }
-    return slotHeight[k]!
-  }
-  function valleyContext(i:number,j:number){
-    const x=i/lateral-.5,y=j/axial-.5,u=floor(x),v=floor(y),tx=x-u,ty=y-v
-    const ax=.5*(1-tx)**2,bx=.75-(tx-.5)**2,cx=.5*tx*tx
-    const ay=.5*(1-ty)**2,by=.75-(ty-.5)**2,cy=.5*ty*ty
-    return ay*(ax*bank(u,v)+bx*bank(u+1,v)+cx*bank(u+2,v))
-      +by*(ax*bank(u,v+1)+bx*bank(u+1,v+1)+cx*bank(u+2,v+1))
-      +cy*(ax*bank(u,v+2)+bx*bank(u+1,v+2)+cx*bank(u+2,v+2))
-  }
-  let lastHabitat:TubeSurfaceHabitat='water'
   function renderSample(i:number,j:number,out:Float32Array,k:number){
-    lowlands.renderSample(i,j,out,k)
-    const original=out[k]!,weather=out[k+1]!,water=out[k+2]!,above=original-water
-    if(above<=95){lastHabitat=above<=0?'water':'coastal';return}
-    const u=wrapArc(i*cylinderStep),s=at(j)
-    // Two slow correlated fields create regions and shoulder folds;
-    // the tallest relief comes from wide fronts, not magnified noise.
-    const country=wrappedNoise(u,s.z,9,310*km,seed+4177)
-    const hills=wrappedNoise(u,s.z,25,68*km,seed+3119)
-    const wet=1-ramp(.29,.70,weather),dry=ramp(.43,.83,weather)
-    const floorFade=ramp(95,5900,above)
-    const across=deltaArc(u,s.center)*s.radius/cylinderRadius
-    const side=across<0?s.r.left:s.r.right
-    const width=s.r.feet*side*(.97+.11*s.plateau)
-    const flank=1-ramp(.17,1,abs(across)/width)
-    const summit=1-ramp(.10,.65,abs(across+(across<0?-1:1)*width*.065)/width)
-    const saddle1=1-ramp(14*km,88*km,abs(s.offset+s.r.pass+.19*across))
-    const saddle2=1-ramp(12*km,73*km,abs(s.offset-s.r.pass*.53-.13*across))
-    const pass=max(saddle1,.86*saddle2)
-    const ridge=s.broad*(flank*.76+summit*.24)*(1-.51*pass)
-    const lowPass=valleyContext(i,j),dryFoot=ramp(1100,12_000,lowPass)
-    const rounded=mix(above,max(780,lowPass),floorFade*mix(.43,.77,ridge))
-    const belowWide=mix(.24,1,s.wide),bedGain=rounded*(1.24+.29*ramp(-.16,.51,country))
-    const alpine=s.r.rise*belowWide*ridge*mix(.52,1,dryFoot)*(1+.12*s.wide*dryFoot)
-    // Upland benches transition into wide rolling grasslands, leaving
-    // short shelves and long flats instead of repeating the same roughness.
-    const meadow=ramp(.27,.79,(1-ramp(.105,.40,abs(country+.16*wet)))*(1-ramp(.10,.46,ridge))
-      *ramp(.12,.46,wet+.25*dry))
-    const shelf=ramp(.10,.53,country)*(1-ramp(.17,.55,ridge))
-    const roundHills=km*(5.6+2.7*hills+1.7*country)
-    let bed=mix(bedGain+km*(8.5+4.1*s.plateau)*shelf,roundHills,meadow*.98)
-    // A gently sinuous canyon cuts dry country in an entirely different
-    // direction from the spine. It has a broad floor, stepped sides and
-    // daylight at either end; it doesn't slice the tallest massifs.
-    const acrossRiver=deltaArc(u,s.river)*s.radius/cylinderRadius
-    const canyonCore=1-ramp(s.r.canyon*.53,s.r.canyon*1.87,abs(acrossRiver))
-    const canyon=canyonCore*s.broad*dry*(1-ramp(.25,.60,ridge))
-    const terraces=ramp(s.r.canyon*.38,s.r.canyon*1.22,abs(acrossRiver))
-    const riftFloor=km*(2.0+1.42*s.plateau+2.1*terraces+.6*hills)
-    bed=mix(bed,max(550,min(bed,riftFloor)),canyon*.96)
-    // Do not lift any submerged cells or pull shore edges across banks.
-    // A low fan approaches the original shared drainage near water. High
-    // relief needs a much longer run-up than a low foothill; using one
-    // near-bank mask for both could jump tens of km in one triangle.
-    const alpineToe=ramp(95,18*km,above)
-    const grade=mix(above,max(680,bed),floorFade)+alpine*alpineToe*(1-canyon*.96)
-    const crest=water+grade,soft=s.maximum-5_500
-    out[k]=crest<=soft?crest:soft+5_500*(1-Math.exp((soft-crest)/5_500))
-    // Rain cooled windward saddles, dry exposed rock on the lee slope.
-    // This remains one continuously interpolated material channel.
-    const rain=ramp(.22,.66,ridge)*mix(-.11,.07,ramp(-.22*width,.26*width,across))
-      -.13*wet*(1-ramp(.2*km,4.5*km,above))
-    out[k+1]=clamp(weather+.10*country+rain)
-    lastHabitat=out[k]!>35*km?'summit':alpine>11*km?'alpine':canyon>.52?'canyon':
-      dry>.46?'badland':meadow>.44?'meadow':wet>.54?'wet-valley':above<900?'coastal':'meadow'
+    const u=wrapArc(i*cylinderStep),s=at(j),z=s.z
+    const mass=wrappedNoise(u,z,10,118000,seed+101)
+    const fold=wrappedNoise(u+mass*7600,z,26,47800,seed+102)
+    const cut=wrappedNoise(u+fold*2600,z,60,21700,seed+103)
+    const rain=wrappedNoise(u,z,8,183000,seed+104)
+    const climate=clamp(s.climate+.54*rain+.18*mass+.034*cut)
+    const zone=climate*(provinces.length-1)
+    const ice=1-ramp(.2,1.8,zone),limestone=band(zone,3,1.2)
+    const lava=band(zone,5,1),red=band(zone,6,1.1)
+    const salt=band(zone,7,1),sand=ramp(7,8,zone)
+    const fjord=band(zone,1,1.5),prairie=band(zone,4,.95)
+    const shore=fjord+.52*limestone+.45*salt
+    // Separate crags, rounded divides, tablelands and eroded dune fields.
+    const ridge=1-abs(fold+.38*mass)
+    const spires=ramp(.04,.54,fold+.38*cut)
+    const bench=ramp(-.19,.13,mass+.38*fold)+.42*ramp(.20,.48,fold)
+    const angle=turn*u/circumference
+    const windward=angle*14+z/9100+3*mass+2*fold
+    const dune=sin(windward)+.31*sin(2*windward)
+    // Volcanic crowns surround sunken bowls. Long tidal cuts split
+    // the cold coast, while dry salt flats retain broad level beds.
+    const crater=cos(9*angle+2*mass+wind)+cos(z/17400+fold+drift)
+    const caldera=band(crater,1.15,.65)*.33-.21*ramp(1.18,1.86,crater)
+    const tide=1-ramp(.06,.38,abs(sin(angle*8+z/57400+1.9*mass+.52*cut)))
+    const plains=.115+.31*mass+.12*fold+.049*cut-.15*shore-.105*salt
+    const mountains=(.33*ridge*ridge+.125*cut+.21*mass)*ramp(-.14,.36,mass+.32*fold)
+    let country=plains+mountains*(1+.63*ice)
+    country=mix(country,plains+.33*spires,limestone)
+    country=mix(country,.035+.19*mass+.055*fold+.018*cut,prairie)
+    country=mix(country,.04+plains*.55+.32*bench,red)
+    country=mix(country,.15+.21*mass+.10*fold+caldera,lava)
+    country=mix(country,.012+.007*cut+.20*ramp(.12,.46,mass+.26*fold),salt)
+    country=mix(country,.055+.062*dune+.096*ridge+.11*mass,sand)
+    country-=fjord*.34*tide
+
+    // Broken paired escarpments: stagger the two walls, interrupt them
+    // with transverse passes, and open a second flooded valley beyond.
+    const x=deltaArc(u,s.arc)*s.scale,across=abs(x)
+    const edge=s.width*(1+.32*fold+.19*cut)
+    const toe=ramp(edge,edge+(24500+8500*ice+10500*s.mouth)*(1-.57*s.narrow),across)
+    const rim=1-ramp(38000,94000+mass*28000,across)
+    const spur=ramp(-.33,.39,fold+.55*mass+.31*cut)
+    const pass=ramp(-.42,.06,mass+.48*fold+.24*cut)
+    const wall=(.24+.20*spur+.16*ridge+.10*cut+.09*red*bench)
+      *mix(.28,1,pass)*(1-.4*sand)
+    // The entry opens onto the far wall before the relief closes in.
+    // Preserve the full massifs away from the rift, even at departure.
+    const apron=1-ramp(43000,142000,across)
+    const rise=mix(1,.53-.27*s.mouth+.45*s.narrow,apron)
+    const divide=mix(country*.76,max(country*.76,wall),rim)*rise
+    const fork=abs(deltaArc(u,s.fork)*s.scale+7300*fold)
+    const inlet=1-ramp(4200,28600+24000*shore,fork)
+    const channel=3700+3600*s.sea-6400*shore+2000*fold+1250*cut-4100*tide*fjord+1800*dune*sand
+    const shelf=channel+(1-s.mouth)*s.saddle*s.saddle*(8100+6300*lava)
+    const floorHeight=(shelf+3300*ramp(1800,edge,across)+1400*red*bench)*(1-.62*s.narrow)
+    const bed=mix(floorHeight,divide*s.relief,toe)
+    const valley=mix(bed,min(bed,channel-3900+fork*.14),inlet)
+    // Three long strips of glazing follow the twist of the habitat.
+    // Grade the surrounding shoulders down to the solid window deck.
+    const window=abs(3*wrapArc(u-launchArc)/circumference%1-.5)
+    const height=mix(2100,valley,ramp(.055,.16,window))
+    // Smooth compression leaves an open axial core. Water is a continuous
+    // radial datum shared by the drawn shoreline and the contact triangles.
+    const knee=.77*s.relief
+    out[k]=height<knee?max(-13500,height):knee+.23*s.relief*(1-Math.exp((knee-height)/(.23*s.relief)))
+    out[k+1]=climate
+    out[k+2]=0
   }
+  const sample=new Float32Array(3)
   function habitatAt(arc:number,z:number){
-    renderSample(Math.round(arc/cylinderStep),Math.round(z/cylinderStep),diagnose,0)
-    return {habitat:lastHabitat,height:diagnose[0]!,aridity:diagnose[1]!,waterLevel:diagnose[2]!}
+    renderSample(Math.round(arc/cylinderStep),Math.round(z/cylinderStep),sample,0)
+    const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
+    const province=provinces[Math.round(aridity*(provinces.length-1))]!
+    const window=abs(3*wrapArc(arc-launchArc)/circumference%1-.5)
+    return {habitat:window<.04?'window':height<waterLevel?'water':province.name,height,aridity,waterLevel}
   }
-  return {renderSample,habitatAt,launchArc:lowlands.launchArc}
+  return {renderSample,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
 }

@@ -43,26 +43,12 @@ export const cylinderMaterials=climatePalette+`
     Ground p=climate(aridity+.055*broad);
     float dry=smoothstep(.36,.80,aridity);
     float bank=elevation-waterLevel;
-    #ifdef REGIONAL_TUBE
-      // Room for woodland, high grass and exposed scree below the
-      // glaciers on the newly higher relief. Wet faces chill sooner.
-      p.snow*=mix(2.64,2.20,dry);
-      p.stone=mix(p.stone,mix(vec3(.34,.40,.47),vec3(.54,.30,.19),dry),.32);
-    #endif
     float shoulder=smoothstep(.16,.90,(elevation+1060.*broad+510.*fold)/p.snow);
 
     // Broad meadow patches run down into a cooler alluvial ribbon.
     // No contour lines around every hill and no saturated grass at altitude.
     float shelf=smoothstep(-.058,.083,broad+.46*fold+.15*vein);
     vec3 plain=p.plain+mix(vec3(-.039,-.042,-.018),vec3(.038,.035,.012),shelf);
-    #ifdef REGIONAL_TUBE
-      float forest=(1.-dry)*(1.-smoothstep(.30,.68,shoulder))
-        *smoothstep(-.14,.15,broad+.55*fold+.11*vein);
-      vec3 meadow=mix(vec3(.38,.58,.31),vec3(.70,.53,.28),dry);
-      plain=mix(plain,meadow,.32*(1.-shoulder));
-      plain=mix(plain,mix(vec3(.159,.308,.236),vec3(.235,.395,.274),
-        smoothstep(-.12,.13,fold+.21*vein)),forest*.63);
-    #endif
     float flood=(1.-smoothstep(25.,198.,bank+74.*broad+27.*fold))
       *(1.-smoothstep(.022,.15,slope))*(1.-smoothstep(.05,.75,shoulder));
     vec3 rush=mix(vec3(.175,.390,.303),vec3(.533,.526,.223),dry);
@@ -74,10 +60,6 @@ export const cylinderMaterials=climatePalette+`
     float split=vein+.38*fold+.18*broad;
     float ledge=smoothstep(-.057,.081,split);
     vec3 stone=p.stone*mix(.925,1.045,ledge);
-    #ifdef REGIONAL_TUBE
-      vec3 banding=mix(vec3(.048,.048,.043),vec3(.080,.052,.029),dry);
-      stone+=banding*(smoothstep(-.066,.081,vein+.54*fold)-.44);
-    #endif
     stone+=mix(vec3(.026,.036,.041),vec3(.072,.044,.035),dry)
       *smoothstep(.057,.21,fold-.39*vein);
     float faceSlope=slope+.058*fold+.090*vein-.023*broad;

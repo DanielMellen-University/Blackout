@@ -4,8 +4,8 @@ import type { TerrainQuery } from './terrainQuery'
 import type { FlightSpace } from './race'
 
 type Departure={arc:number;yaw:number;height:number}
-const standardYaw=.115
-const margin=3500,step=5500,samples=49
+const standardYaw=0
+const margin=3500,step=5500,samples=22
 const offset=[0,-13000,13000,-28000,28000,-53000,53000,-86000,86000,-124000,124000,150000]
 const headings=[standardYaw,-.19,.29,-.34,.44]
 
@@ -14,7 +14,7 @@ export function chooseTubeDeparture(profile:TubeProfile,terrain:TerrainQuery,hom
   const ceiling=profile.radiusAt(home)-9500
   const point={x:0,y:0,z:0}
   const make=(arc:number,yaw:number,extra=0):Departure=>({
-    arc,yaw,height:Math.min(ceiling,Math.max(23500,terrain.surface(arc,home)+7000)+extra)
+    arc,yaw,height:Math.min(ceiling,Math.max(17500,terrain.surface(arc,home)+7000)+extra)
   })
   function clearance(p:Departure){
     point.x=p.arc;point.y=p.height;point.z=home

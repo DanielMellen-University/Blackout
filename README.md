@@ -1,14 +1,14 @@
-# Blackout · Half-scale cylinder preview
+# Blackout · Infinite habitat
 
-Open this branch and press Enter to fly the inside of the cylinder. The published flat rebuild is unchanged. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
+Press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
 One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
-The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet moves twice as far as the last cylinder build: 24 km/s at cruise and up to 40 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
+The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet covers 24 km/s at cruise and up to 40 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
-The pause and impact screens show the cylinder world number. To revisit one, open `/?seed=43819` (try that number for a dry sandstone valley) and press Launch once. The menu previews that same world before takeoff. R, Restart and Fly again still create a fresh random world; the link selects only the first Launch and never changes the default.
+The pause and impact screens show the cylinder world number. To revisit one, open `/?seed=43819` and press Launch once. The menu previews that same world before takeoff. R, Restart and Fly again still create a fresh random world; the link selects only the first Launch and never changes the default.
 
 Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root URL printed by Vite. For a production preview, run `npm run build` and `npm run preview -- --port 5204`. Use `npm test` for the active tests and `npm run typecheck` for the game.
 
@@ -27,39 +27,33 @@ A paused flight or impact screen does not keep requesting graphics frames. With 
 
 Sound starts off. Toggle it with M or in How to play. The game remembers your choice on this browser and fades sound out on pause or impact.
 
-In the cylinder, How to play also lets you lower Screen detail without changing view distance, resetting your flight or reloading. The normal menu remembers the setting; the optional `/?quality=low` link still loads the leaner far-wall shader and disables anti-aliasing at launch.
+In the cylinder, How to play also lets you lower Screen detail without changing view distance, resetting your flight or reloading. The normal menu remembers the setting; the optional `/?quality=low` link still lowers resolution and disables anti-aliasing at launch.
 
 The world, flight model and presentation live in `rebuild/`. Shared camera code is under `src/`. The original game and its documentation remain on the LEGACY branch.
 
 ## The cylinder
 
-Ordinary Launch opens the bending, variable-width cylinder. The new regional terrain mixes rolling upland meadows, wet valleys and coasts, dry mesas and open canyons, and broad alpine ridges with sloping passes. Use `/?landscape=previous` to compare the earlier terrain in the same variable cylinder, or `/?terrain=constant` for the original fixed-radius cylinder. Keep the same `seed` to revisit the same world and chosen terrain.
+The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 332 to nearly 640 km in diameter. Each narrows into a 56 km connector with a sharp reversing bend. Three skylight strips follow the wall as it twists.
 
-See the [cylinder landscape guide](docs/blackout-cylinder-landscape.md) for a first-flight climb, the six climates, three seed links and a repeatable high/low Chase comparison with `npm run cylinder:shots -- --landscape`.
+Start with `/?seed=73`. At cruise, turn right into the first gap, then left around the next ridge. Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 
-To inspect the full shell in flight, press C once for Orbit and drag upward with the middle mouse button held. Then drag sideways to look around the aircraft without changing its course. The distant wall bends around you; the open direction follows the cylinder’s long axis.
+See the [flight guide](docs/blackout-cylinder-landscape.md) for nine terrain regions, other seed links and two repeatable routes. Use `npm run habitat:shots` to capture them in headless Chromium. The screenshots and flight data go to `artifacts/terrain/habitat/`.
 
-Run `npm run cylinder:shots` to recreate nine normal chase-flight screenshots: launch, low approach and boosted climb in three fixed seeds. Results are in `artifacts/terrain/cylinder/`, with a contact sheet and coordinates, speeds and clearance in `routes.json`. The command builds the production version, uses its normal Launch button and checks the live HUD every step. No test hooks ship in the game. To capture other seeds separately, pass up to eight numbers, for example `npm run cylinder:shots -- 73 616`; those outputs go in a `seeds-…` subfolder. Set `CHROMIUM_PATH` to use a local Chromium executable. It captures fixed simulation steps, not a frame-rate benchmark. Run `npm run cylinder:shots -- --ceiling` for the fixed deep climb, all three cameras near the ceiling and a controlled recovery. Its separate contact sheet records altitude over the surface; the 38 km ceiling itself is measured above the shell. Run `npm run cylinder:shots -- --orbit` for low and level chase followed by eight overhead Orbit bearings in each of two fixed worlds. It uses normal camera controls, switches to Cockpit and back to Chase after each sweep, and writes to `artifacts/terrain/cylinder/orbit/`. Add `--low` to compare the same flights in the lower-detail preset without overwriting the standard captures: `npm run cylinder:shots -- --orbit --low` writes to `artifacts/terrain/cylinder-low/orbit/`. The route coordinates and HUD readings are comparable; this is not an FPS test. To repeat the two land/water contacts and verify Fly again, Pause/Resume and R using the actual menu, run `npm run cylinder:shots -- --impacts`. Its screenshots and exact contact coordinates are in `artifacts/terrain/cylinder/impacts/`. Run `npm run cylinder:shots -- --descent` to repeat a 5,000 m/s descent through all three terrain-detail switches in two worlds, then return to level flight. The matched approach/departure views and clearance records are in `artifacts/terrain/cylinder/descent/`. This is a visual and flight check, not an FPS test.
+Run `npm run cylinder:profile` to compare Standard and Reduced screen detail. It uses software rendering by default. Use `npm run cylinder:profile -- --hardware` with installed Chrome for a local hardware check. Results are in `artifacts/terrain/cylinder-profile/results.json`.
 
-Run `npm run cylinder:smoke` for a quick production-browser check of normal launch, menu rendering on focus, the hangar, the HUD, seed URLs, restarting, screen detail and graphics recovery. Like the image captures, it supports `CHROMIUM_PATH` to choose an installed browser.
+### Earlier worlds
 
-Compare Standard and Reduced screen detail with `npm run cylinder:profile`. It builds production, flies the same seed and controls four times, and saves frame gaps, game callback time and draw counts in `artifacts/terrain/cylinder-profile/results.json`. This defaults to software rendering. On your own machine, `npm run cylinder:profile -- --hardware` uses installed Chrome without forcing software rendering; check the renderer in the report. Browser frame gaps and JavaScript work are separate measurements.
-
-This comparison uses a 48 km radius, 96 km interior diameter and approximately 302 km circumference. Fly around it to return to the same ground, or follow the unlimited, seeded axial landscape. Up is toward the middle, and controls follow that local up as you fly. A climb tap still makes a small adjustment; sustained climb softens near 38 km above the shell so the camera never has to cross the cylinder axis. There is no separate orbital or gravity simulation.
-
-Near contact, the visible mesh and the flight query share a roughly 9.2 m lattice and the same triangles. At high clearance, the view can use wider terrain tiles directly below the jet; clearance and collision still use the fine surface. The departure valley opens more nearly down the axis so the normal chase shows the distance. Only the render frame follows the jet; its wrapped circumference and unbounded axial position are in double-precision metres. A separate coarse far-wall draw preserves the curve without extending the detail camera across the habitat. A 69.0 KiB backing uses the same seeded height and colour samples to cover the complete shell underneath both terrain passes; it does not participate in collision or alter the range. The far wall and the three broadest near rings send only the visible surface for clear land or water. Mixed shore triangles remain in both surfaces through detail transitions. Two workers predict nearby visual samples. While paused, jobs already started may finish, but no new terrain work is sent until you resume. In high flight the workers skip hidden fine rings and resume the next ring ahead of descent. Each stride has a fixed-size cache; the workers hold at most 120 resident tiles (about 1.41 MiB), plus two in flight. When a sample is missing, the same grid builds it directly, with a solid coarse wall at all times. Collision never depends on a worker. Terrain and water stay within a 34 km relief envelope; above it, the flight model can skip detailed contact samples without changing the flight ceiling. To compare the fallback, use `/?cylinderWorkers=off`. Seeded inlets can open on either side of the jet. Wetter seeds open into broad bays; warmer seeds have tighter coastlines and sandstone shelves. Rock detail follows the cliff face instead of stretching down from the top. Higher cold slopes turn slate and evergreen; dry shelves stay ochre, with soft climate boundaries. Damp rock and scree mark the edge of raised lakes. Cross-wall views retain the colours of distant peaks and water. The open axis looks warm toward the light and pale blue in the opposite direction. There is no solid cap. Daylight follows the cylinder’s local surface instead of the jet’s moving tangent. Some inland shelves have higher lakes with a solid rim. Fly over their radial water surface, not the lake bed. The far wall simplifies these lakes; water has no simulated flow.
-
-- `/?quality=low`: render the cylinder canvas at a lower resolution and use simpler distant-wall shading, without shortening the view or changing the HUD, flight physics or near terrain. The normal mode keeps full rendering.
-- `/?terrain=flat` or `/?terrain=v2`: the previous 42 world.
-- `/?terrain=classic`: the original inlet.
-- The existing terrain capture and biome-map developer views still inspect the flat worlds.
+- `/?landscape=previous` loads the earlier variable cylinder.
+- `/?terrain=constant` opens the fixed 96 km cylinder.
+- `/?terrain=flat` and `/?terrain=v2` open the preserved archipelago.
+- `/?terrain=classic` opens the original inlet.
 
 ## Last published version
 
-Current release: **v0.13.0** (`Systems expansion`)
-Roadmap chunk: **11.045** · Previous roadmap chunk: **11.044**
+Current release: **v0.14.0** (`Infinite habitat`)
+Roadmap chunk: **11.046** · Previous roadmap chunk: **11.045**
 
-Recent changes from **11.045** are archived on LEGACY. See the [preview roadmap](docs/ROADMAP.md).
+Recent changes from **11.046** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 ## Archipelago terrain
 

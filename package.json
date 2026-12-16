@@ -1,15 +1,16 @@
 {
   "name": "blackout",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
-  "description": "Blackout · Copper Narrows arcade flight",
+  "description": "Blackout · Infinite habitat flight",
   "engines": {
     "node": "22.x"
   },
   "scripts": {
     "dev": "vite",
     "terrain:shots": "node scripts/cap.mjs",
+    "habitat:shots": "node scripts/habitat-shots.mjs",
     "cylinder:shots": "node scripts/cylinder-shots.mjs",
     "cylinder:profile": "node scripts/cylinder-profile.mjs",
     "cylinder:smoke": "node scripts/cylinder-smoke.mjs",

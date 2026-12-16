@@ -1,11 +1,11 @@
-import { Box3, Ray, Triangle, Vector3 } from 'three'
+import { Box3, Plane, Ray, Triangle, Vector3 } from 'three'
 import { circumference,cylinderColumns,cylinderRadius,cylinderStep } from './cylinderCoordinates'
 import { tubePoint,type createTubeProfile,type TubeVector } from './cylinderTubeProfile'
 import type { TubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
 
 export type TubeProfile=ReturnType<typeof createTubeProfile>
-export type TubeSampler={renderSample:(i:number,j:number,out:Float32Array,k:number)=>void}
+export type TubeSampler={windowOrigin?:number;renderSample:(i:number,j:number,out:Float32Array,k:number)=>void}
 type FaceWriter=(a:number,b:number,c:number)=>void
 const signedBed=(bed:Float32Array)=>(i:number)=>bed[3*i]!-bed[3*i+2]!
 function faceReader(span:number,rows:number,stitch:readonly [boolean,boolean]){
@@ -95,16 +95,21 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
   }
   const root=partition(0,lattice.columns,0,lattice.rows-1)
   const ray=new Ray(),A=new Vector3(),B=new Vector3(),C=new Vector3(),hit=new Vector3(),boxHit=new Vector3(),weights=new Vector3(),best=new Vector3(),probe=new Vector3()
-  const candidate=new Triangle(A,B,C),closest=new Vector3()
+  const candidate=new Triangle(A,B,C),closest=new Vector3(),plane=new Plane()
+  let edgeRetry=false
   let nearest=0,wet=false,triangle:[number,number,number]=[0,0,0]
   let bary:TubeVector=[1,0,0]
   function test(i:number,j:number,k:number,a:Float32Array,sea:boolean,unclipped:boolean){
     const x=unclipped?0:signed(i),y=unclipped?0:signed(j),z=unclipped?0:signed(k)
     if(!unclipped&&(sea?Math.min(x,y,z)>0:Math.max(x,y,z)<0))return
-    if(!ray.intersectTriangle(vertex(A,a,i),vertex(B,a,j),vertex(C,a,k),false,hit))return
+    vertex(A,a,i);vertex(B,a,j);vertex(C,a,k)
+    if(edgeRetry){
+      if(!ray.intersectPlane(plane.setFromCoplanarPoints(A,B,C),hit))return
+    }else if(!ray.intersectTriangle(A,B,C,false,hit))return
     const distance=hit.distanceToSquared(ray.origin)
     if(distance>=nearest)return
     if(!Triangle.getBarycoord(hit,A,B,C,weights))return
+    if(edgeRetry&&Math.min(weights.x,weights.y,weights.z)<-1e-10)return
     const side=weights.x*x+weights.y*y+weights.z*z
     // Exactly the same interpolated wet/dry test as the material.
     if(!unclipped&&(sea?side>1e-7:side< -1e-7))return
@@ -139,6 +144,12 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     ray.direction.set(section.down[0]*c+section.right[0]*s,section.down[1]*c+section.right[1]*s,
       section.down[2]*c+section.right[2]*s).normalize()
     nearest=Infinity;visit(root,bare)
+    // At an exactly coplanar station cut both adjacent triangles can
+    // reject a shared edge by roundoff. Retry those same drawn faces
+    // with a sub-millimetre barycentric tolerance, on the original ray.
+    if(shore&&!Number.isFinite(nearest)){
+      edgeRetry=true;visit(root,bare);edgeRetry=false
+    }
     if(!Number.isFinite(nearest))return null
     return {height:section.radius-Math.sqrt(nearest),water:wet,point:best.toArray(),triangle,bary}
   }
