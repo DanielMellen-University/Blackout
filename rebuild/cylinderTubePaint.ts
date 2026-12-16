@@ -72,8 +72,17 @@ export const habitatFragment=`
   #endif
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
   void main(){
-    vec3 up=normalize(upDraft),n=normalize(rockNormal);
-    if(dot(n,up)<0.) n=-n;
+    vec3 up=normalize(upDraft);
+    #ifdef WATER
+      vec3 n=normalize(rockNormal);
+      if(dot(n,up)<0.) n=-n;
+    #else
+      // Steep faces can have mixed winding in the interpolated normal
+      // field. Keep the tangent component continuous through vertical.
+      vec3 n=rockNormal;
+      n-=2.*min(dot(n,up),0.)*up;
+      n=normalize(n+up*.0001);
+    #endif
     vec3 view=cameraPosition-point;
     float dist=length(view);
     view/=max(.01,dist);
@@ -132,7 +141,13 @@ export const habitatFragment=`
       float access=1.-.22*(horizons.x+horizons.y);
       color*=fill*(.60+.22*wall+.18*open)*access+key;
       color+=vec3(.10,.16,.22)*sky*(1.-direct)*wall*access;
-      color+=vec3(.09,.13,.18)*pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
+      // Keep rim light on exposed crests. The lee face below a crest
+      // should stay darker than the lip, even at grazing incidence.
+      float grazing=1.-clamp(abs(dot(n,view)),0.,1.);
+      float rim=grazing*grazing*(.45+.55*grazing);
+      float crest=open*access*(1.-shadow)*smoothstep(.12,.53,slope);
+      color+=mix(vec3(.04,.07,.11),vec3(.38,.32,.22),crest)*rim;
+      color+=vec3(.085,.104,.12)*crest*(.5+.5*direct);
       // Recessed longitudinal mirrors, framed by two rails. Their
       // cross members repeat exactly at the chart's 65.536 km rebase.
       float across=3.*(uv.x-windowOrigin)-.5;
