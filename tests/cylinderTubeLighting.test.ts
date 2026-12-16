@@ -1,3 +1,5 @@
+import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
+import { buildTubeTile } from '../rebuild/cylinderTubeTiles'
 import { Vector3,Vector4 } from 'three'
 import { expect,it } from 'vitest'
 import { cylinderStep } from '../rebuild/cylinderCoordinates'
@@ -79,4 +81,27 @@ it('keeps a common peak visible to fine vertices between the coarse columns',()=
     expect(shade[4*i+3]).toBeGreaterThan(0)
   }
   expect(shade[4*8+3]).toBe(0)
+})
+
+it.each([[34,8],[34,14],[73,3]] as const)('matches both adjoining tile rims on seed %i tile %i',(seed,id)=>{
+  const p=createHabitatProfile(seed)
+  function lighting(i:number,detailed:boolean){
+    const tile=buildTubeTile(p,createTubeLandscape(seed,p),i,detailed,[detailed,detailed])
+    const {rows,span,columns}=tile.lattice
+    const bytes=landLighting(tile.lattice,tile.shore)
+    function rim(row:number){
+      const samples=[]
+      for(let k=0;k<=columns;k+=detailed?2:1){
+        const start=4*(row*span+k)
+        samples.push(...bytes.subarray(start,start+4))
+      }
+      return samples
+    }
+    return {first:rim(0),last:rim(rows-1)}
+  }
+  const middle=lighting(id,true)
+  for(const detailed of [false,true]){
+    expect(lighting(id-1,detailed).last).toEqual(middle.first)
+    expect(lighting(id+1,detailed).first).toEqual(middle.last)
+  }
 })
