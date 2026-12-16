@@ -113,13 +113,24 @@
 <dialog id="hangar" aria-labelledby="hangarTitle">
   <div class="eyebrow"><svg aria-hidden="true"><use href="#wings"/></svg> Blackout / Hangar</div>
   <h2 id="hangarTitle">Customize</h2>
-  <div class="rule"><b id="pt">Pattern</b></div>
+  <div class="picker">
+    <b id="pt">Pattern</b>
+    <button id="ptPrev" aria-label="Previous pattern page"></button>
+    <span id="ptCount" aria-live="polite"></span>
+    <button id="ptNext" aria-label="Next pattern page"></button>
+  </div>
   <div id="patterns" role="group" aria-labelledby="pt"></div>
-  <div class="rule"><b id="ct">Color scheme</b></div>
+  <div class="picker">
+    <b id="ct">Color scheme</b>
+    <button id="ctPrev" aria-label="Previous color scheme page"></button>
+    <span id="ctCount" aria-live="polite"></span>
+    <button id="ctNext" aria-label="Next color scheme page"></button>
+  </div>
   <div id="schemes" role="group" aria-labelledby="ct"></div>
   <div class="actions"><button id="cancel">Cancel <kbd>Esc</kbd></button><button class="primary" id="equip">Equip</button></div>
   <div id="turntable" role="group" aria-label="Aircraft preview">
     <p id="hangar-graphics" role="status" hidden></p>
+    <div id="finishName" aria-live="polite"></div>
     <div class="orbitTools"><span>Drag or use arrow keys</span><button id="resetPose">Reset view</button></div>
   </div>
 </dialog>

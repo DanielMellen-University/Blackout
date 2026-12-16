@@ -1,6 +1,24 @@
 import type { ShaderMaterial } from 'three'
 import { applyPaint, patterns, readPaint, schemes, storageKey } from './paint'
 
+// Compact, palette-aware marks for the pattern picker.
+const marks:Record<typeof patterns[number],string>={
+  Original:'M5 33 25 7H39L19 33Z M51 33 70 7H76L57 33Z M64 33 83 7H95L76 33Z',
+  'Center stripe':'M40 0H60V40H40Z M32 0H35V40H32Z M65 0H68V40H65Z',
+  'Split wings':'M0 0H49L15 40H0Z M85 0H100V40H51Z',
+  'Contrast tail':'M0 0H14L36 40H0Z M86 0H100V40H64Z',
+  Vortex:'M0 4Q42 1 50 24Q58 1 100 4Q66 12 50 40Q34 12 0 4Z',
+  Checkpoint:'M0 0H20V20H0Z M20 20H40V40H20Z M40 0H60V20H40Z M60 20H80V40H60Z M80 0H100V20H80Z',
+  Sunburst:'M50 40 0 24V7Z M50 40 14 0H34Z M50 40 43 0H57Z M50 40 66 0H86Z M50 40 100 7V24Z',
+  Kestrel:'M0 0 50 21 100 0 82 20 50 34 18 20Z M25 0 50 7 75 0 50 15Z',
+  Slipstream:'M0 32 44 7 100 7 56 32Z M36 20 50 27 64 20 50 23Z',
+  Tidal:'M0 16C40 -23 58 52 100 10V24C58 66 40 -9 0 30Z',
+  Hive:'M8 20 17 5H34L43 20 34 35H17Z M57 20 66 5H83L92 20 83 35H66Z M36 0H64L57 12H43Z M36 40H64L57 28H43Z',
+  Voltage:'M0 34 58 0 53 16 100 6 42 40 47 24Z',
+  Eclipse:'M0 16H100V24H0Z M50 1A19 19 0 1 0 50 39A19 19 0 1 0 50 1 M50 8A12 12 0 1 0 50 32A12 12 0 1 0 50 8'
+}
+const display=(label:string)=>label==='Original'?'Racer 07':label
+
 export function customize(material:ShaderMaterial){
   const dialog=document.querySelector<HTMLDialogElement>('#hangar')!
   const open=document.querySelector<HTMLButtonElement>('#customize')!
@@ -53,27 +71,52 @@ export function customize(material:ShaderMaterial){
     }
   }
   let saved=readPaint(), draft={...saved}
+  function picker(id:string,group:string){
+    const row=dialog.querySelector<HTMLElement>(group)!
+    const buttons=Array.from(row.querySelectorAll('button'))
+    const count=dialog.querySelector('#'+id+'Count')!
+    const pageSize=12,total=Math.ceil(buttons.length/pageSize)
+    let page=0
+    function show(index:number){
+      page=(index+total)%total
+      buttons.forEach((button,i)=>button.hidden=Math.floor(i/pageSize)!==page)
+      count.textContent=(page+1)+' / '+total
+    }
+    for(const direction of [-1,1]){
+      const arrow=dialog.querySelector<HTMLButtonElement>('#'+id+(direction<0?'Prev':'Next'))!
+      arrow.onclick=()=>show(page+direction)
+    }
+    return ()=>show(Math.floor(buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')/pageSize))
+  }
   function refresh(){
     applyPaint(material,draft)
     dialog.querySelectorAll('button[data-choice]').forEach(button=>{
       const value=button.getAttribute('data-choice')
       button.setAttribute('aria-pressed',String(value===draft.pattern || value===draft.scheme))
     })
+    dialog.style.setProperty('--graphic',schemes[draft.scheme][3])
+    dialog.style.setProperty('--trim',schemes[draft.scheme][1])
+    dialog.querySelector('#finishName')!.textContent=display(draft.pattern)+'  /  '+draft.scheme
   }
   function restoreSaved(){
     draft={...saved}
     refresh()
+    revealPattern()
+    revealScheme()
   }
   function option(group:string,label:string,select:()=>void){
     const button=document.createElement('button')
     // Preserve the saved pattern ID from the first release.
-    button.textContent=label==='Original'?'Racer 07':label
+    button.textContent=display(label)
     button.dataset.choice=label
     button.onclick=()=>{select();refresh()}
     dialog.querySelector(group)!.append(button)
     return button
   }
-  patterns.forEach(pattern=>option('#patterns',pattern,()=>draft.pattern=pattern))
+  patterns.forEach(pattern=>{
+    const button=option('#patterns',pattern,()=>draft.pattern=pattern)
+    button.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" viewBox="0 0 100 40"><path fill-rule="evenodd" d="${marks[pattern]}"/></svg>`)
+  })
   for(const scheme of Object.keys(schemes) as (keyof typeof schemes)[]){
     const button=option('#schemes',scheme,()=>draft.scheme=scheme)
     const strip=document.createElement('span')
@@ -84,13 +127,15 @@ export function customize(material:ShaderMaterial){
     }
     button.prepend(strip)
   }
-  refresh()
+  const revealPattern=picker('pt','#patterns')
+  const revealScheme=picker('ct','#schemes')
+  restoreSaved()
   open.onclick=()=>{
     reset()
     dropDrag()
     // A prior dialog close event may still be queued on a quick reopen.
-    restoreSaved()
     dialog.showModal()
+    restoreSaved()
     dialog.scrollTop=0
     const selected=dialog.querySelector<HTMLButtonElement>('#patterns [aria-pressed=true]')!
     selected.focus({preventScroll:true})

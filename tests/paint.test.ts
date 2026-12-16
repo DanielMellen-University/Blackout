@@ -30,10 +30,12 @@ it('rejects corrupt or unknown saved choices',()=>{
 })
 
 it('preserves existing paint IDs and loads the additional finishes',()=>{
-  expect(patterns).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream'])
-  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen','Foundry'])
+  expect(patterns).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'])
+  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen','Foundry','Seabird','Gilded','Ube'])
   try{
-    for(const choice of [original,{pattern:'Sunburst',scheme:'Sorbet'},{pattern:'Kestrel',scheme:'Midnight'},{pattern:'Slipstream',scheme:'Foundry'}]){
+    for(const choice of [original,{pattern:'Sunburst',scheme:'Sorbet'},{pattern:'Kestrel',scheme:'Midnight'},{pattern:'Slipstream',scheme:'Foundry'},
+      {pattern:'Tidal',scheme:'Seabird'},{pattern:'Hive',scheme:'Gilded'},
+      {pattern:'Voltage',scheme:'Ube'},{pattern:'Eclipse',scheme:'Glacier'}]){
       vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(choice)})
       expect(readPaint()).toEqual(choice)
     }

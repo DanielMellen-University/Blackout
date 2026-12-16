@@ -102,7 +102,7 @@ void main(){
     float spine=x-.55+.073*max(z-1.,0.)-.042*max(-z-1.,0.);
     float hood=spine+.39*max(0.,z-3.76)+.63*max(0.,.689-z);
     if(y>.31 && z>-.5 && hood<.16)paint=carbon;
-    if(y>.31 && z>-.5)paint=mix(paint,flare,band(hood-.16,.033)*(1.-smoothstep(2.9,3.7,z)));
+    if(pattern==0 && y>.31 && z>-.5)paint=mix(paint,flare,band(hood-.16,.033)*(1.-smoothstep(2.9,3.7,z)));
     if(v<0.){
       paint=mix(slate,pearl,.27+.36*smoothstep(.46,.95,-v));
       paint=mix(paint,slate,.85*(1.-smoothstep(.05,.34,-v)));
@@ -126,9 +126,11 @@ void main(){
       if(abs(z+1.33)<.48 && abs(x-.393)<.102){
         paint=mix(slate,carbon,band(fract((z-.44*x)*6.)-.5,.329));
       }
-      float dart=x+.109*max(0.,-z-1.87);
-      paint=mix(paint,carbon,band(dart,.201));
-      paint=mix(paint,flare,band(dart,.146));
+      if(pattern==0){
+        float dart=x+.109*max(0.,-z-1.87);
+        paint=mix(paint,carbon,band(dart,.201));
+        paint=mix(paint,flare,band(dart,.146));
+      }
       if(spine>.121 && z< -2.42)paint=mix(paint,slate,.32);
       if(z< -2.94)seam=max(seam,band(x-.293,.009));
     }
@@ -164,8 +166,8 @@ void main(){
     if(v>.911)paint=mix(paint,slate,.31);
     if(v>.976 || v<.041)paint=slate;
     if(wing && x>6.373 && abs(v-.66)<.18)emission=vec3(.13,.91,1.2);
-    if(wing && p.x>0.)paint=mix(paint,carbon,number07(vec2(3.58-x,z+1.285)*1.29));
-    if(wing && p.x<0.){
+    if(pattern==0 && wing && p.x>0.)paint=mix(paint,carbon,number07(vec2(3.58-x,z+1.285)*1.29));
+    if(pattern==0 && wing && p.x<0.){
       float chevron=z+1.356+1.08*abs(x-3.58);
       float mask=band(x-3.61,.49);
       paint=mix(paint,carbon,mask*band(chevron-.32,.124));
@@ -243,6 +245,10 @@ void main(){
           }
         }
       }
+      if(pattern==2){
+        float split=abs(x-.32)+.21*abs(z+1.9);
+        paint=mix(paint,p.x<0.?carbon:flare,band(split,.255));
+      }
       if(pattern==4 && z<.35){
         float sweep=abs(z+1.9)-1.6*lane;
         paint=mix(paint,carbon,band(sweep,.68));
@@ -278,6 +284,33 @@ void main(){
         float chevron=z+1.91+.53*x;
         paint=mix(paint,carbon,band(chevron,.12)*band(badge,.67));
         paint=mix(paint,pearl,band(chevron+.204,.04)*band(badge,.69));
+      }
+      if(pattern==9){
+        float wave=z+1.97-.31*sin(p.x*4.);
+        float taper=1.-smoothstep(.31,.94,x);
+        paint=mix(paint,carbon,band(wave,.63*taper));
+        paint=mix(paint,flare,band(wave,.32*taper));
+        paint=mix(paint,amber,band(wave+.48*taper,.042*taper));
+      }
+      if(pattern==10){
+        float hex=max(x,.5*x+.866*abs(z+1.97));
+        paint=mix(paint,carbon,band(hex,.68));
+        paint=mix(paint,amber,band(hex-.55,.046));
+        paint=mix(paint,flare,band(hex,.38));
+      }
+      if(pattern==11){
+        float bolt=z+1.95;
+        float offset=p.x-.58*bolt+clamp(3.*bolt,-.36,.36);
+        float width=max(0.,1.-abs(bolt)*.85);
+        paint=mix(paint,carbon,band(offset,.49*width));
+        paint=mix(paint,flare,band(offset,.31*width));
+      }
+      if(pattern==12){
+        vec2 moon=vec2(p.x,z+1.94);
+        paint=mix(paint,carbon,band(length(moon),.79));
+        paint=mix(paint,amber,band(length(moon)-.68,.037));
+        paint=mix(paint,flare,band(length(moon),.56));
+        paint=mix(paint,carbon,band(length(moon-vec2(.18,.12)),.39));
       }
       if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
@@ -357,6 +390,44 @@ void main(){
         paint=mix(paint,carbon,band(sweep,width));
         paint=mix(paint,flare,band(sweep+.024,width*.54));
         paint=mix(paint,amber,band(sweep-width*.78,.018*taper));
+      }else if(pattern>=9){
+        float t=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
+        if(pattern==9){
+          float wave=v-.48-.21*sin(t*6.28-.65);
+          paint=mix(carbon,pearl,smoothstep(-.1,.1,wave));
+          paint=mix(paint,slate,band(wave+.13,.21));
+          paint=mix(paint,flare,band(wave,.13));
+          paint=mix(paint,amber,band(wave-.19,.019));
+        }else if(pattern==10){
+          // Nearest cell in two interleaved grids of hexagons.
+          vec2 point=fin?vec2(u,1.8*v):vec2(x,z);
+          point*=wing?1.42:1.97;
+          vec2 unit=vec2(1.,1.732);
+          vec2 a=mod(point,unit)-unit*.5;
+          vec2 b=mod(point+unit*.5,unit)-unit*.5;
+          vec2 cell=abs(dot(a,a)<dot(b,b)?a:b);
+          float hex=max(cell.x,dot(cell,vec2(.5,.866)));
+          vec3 tile=mix(slate,flare,smoothstep(.12,.72,t));
+          paint=mix(carbon,tile,band(hex,.426));
+          paint=mix(paint,amber,band(hex-.355,.025)*smoothstep(.2,.68,t));
+          if(v<.11||v>.92)paint=carbon;
+        }else if(pattern==11){
+          float bolt=v-.51-.99*(t-.5)+clamp(4.6*(t-.51),-.28,.28);
+          paint=bolt<0.?carbon:pearl;
+          paint=mix(paint,flare,band(bolt,.156));
+          paint=mix(paint,amber,band(bolt+.21,.021));
+        }else{
+          // Concentric wing insignia, repeated on a smaller scale aft.
+          vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
+          float r=length(center)/(fin?.33:(wing?.88:.53));
+          paint=mix(carbon,slate,smoothstep(.35,.92,v));
+          paint=mix(paint,flare,band(v-.51,.084));
+          paint=mix(paint,carbon,band(r,1.16));
+          paint=mix(paint,pearl,band(r,1.));
+          paint=mix(paint,carbon,band(r,.79));
+          paint=mix(paint,amber,band(r-.61,.053));
+          paint=mix(paint,flare,band(r,.43));
+        }
       }else{
         paint=wing?pearl:flare;
         if(wing && v<.28)paint=slate;
