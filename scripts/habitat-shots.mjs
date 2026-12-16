@@ -11,7 +11,7 @@ await mkdir(dir,{recursive:true})
 await build({mode:'production',logLevel:'error'})
 const server=await preview({preview:{host:'127.0.0.1',port:5358,strictPort:true},logLevel:'error'})
 let browser
-const shots=[]
+const shots=[],surfaces=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -53,6 +53,17 @@ try{
       if(key)await page.keyboard.up(key)
     }
     async function capture(label){
+      const matched=lighting&&['right','saddle','neck','chamber'].includes(label)
+      if(matched){
+        // A late worker reply can leave a sixth fine tile visible for one
+        // frame. Adopt queued tiles at zero simulation time before comparing.
+        await page.waitForFunction(()=>{
+          window.tick(0,false)
+          const {window:tiles,worker,phase}=window.blackoutTubePreview.snapshot()
+          return phase!=='flying'||!worker.enabled||
+            (tiles.refined===5&&worker.inFlight===null&&worker.queued===null&&worker.ready===null)
+        },null,{polling:20,timeout:12000})
+      }
       const state=await page.evaluate(()=>{
         window.tick(0)
         return window.blackoutTubePreview.snapshot()
@@ -63,9 +74,14 @@ try{
       assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
       assert.equal(worker.enabled,true)
       assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=21,JSON.stringify(tiles))
-      if(lighting&&!['right','saddle','neck','chamber'].includes(label))return state
+      if(lighting&&!matched)return state
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
+      if(matched){
+        assert.equal(tiles.refined,5)
+        assert(state.sceneTriangles>0)
+        surfaces.push({file,focus:tiles.focus,refined:tiles.refined,samples:tiles.samples,triangles:state.sceneTriangles})
+      }
       const pose={file,seed,worldSpeed:state.worldSpeed,station,diameter,clearance,habitat,time}
       shots.push(lighting?
         {...pose,camera:state.camera,arc:state.arc,elevation:state.elevation,direction:state.direction,contact:state.drawnHeight,owner:tiles.owner}:
@@ -110,6 +126,7 @@ try{
     assert.deepEqual(errors,[])
     await page.close()
   }
+  if(lighting)await writeFile(dir+'/surfaces.json',JSON.stringify(surfaces,null,2)+'\n')
   await writeFile(dir+'/routes.json',JSON.stringify(shots,null,2)+'\n')
 }finally{
   await browser?.close()
