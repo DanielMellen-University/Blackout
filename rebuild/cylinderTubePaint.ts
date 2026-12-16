@@ -173,6 +173,12 @@ export const habitatFragment=`
       float peak=max(color.r,max(color.g,color.b));
       float excess=max(0.,peak-.80);
       color*=1.-(excess/max(.8,peak))*(excess/(excess+.20));
+      // Broad fill can flatten the last few kilometres of relief at
+      // wall level. Restore midtone separation without moving either
+      // endpoint, shifting the hue or affecting the emissive strips.
+      float floorWeight=1.-smoothstep(1300.,6400.,altitude);
+      float luma=dot(color,vec3(.299,.587,.114));
+      color*=1.+.86*floorWeight*(1.-luma)*(luma-.50);
       color=mix(color,rail,frame)+(deck-rail)*min(pane,frame);
     #endif
     // Cool air separates close ridges. The far wall picks up progressively
