@@ -97,8 +97,11 @@ export const habitatFragment=`
       float open=smoothstep(0.,26000.,altitude);
       vec3 fill=vec3(.20,.25,.34)+vec3(.20,.25,.29)*sky;
       vec3 key=vec3(.98,.82,.60)*direct;
-      color*=fill*(.82+.18*open)+key;
-      color+=vec3(.10,.16,.22)*sky*(1.-direct);
+      // Broad, low floors already see all three strips. Keep the extra
+      // bounce on tilted faces so small rises still read in a tight neck.
+      float wall=smoothstep(.025,.4,slope);
+      color*=fill*(.60+.22*wall+.18*open)+key;
+      color+=vec3(.10,.16,.22)*sky*(1.-direct)*wall;
       color+=vec3(.09,.13,.18)*pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
       // Recessed longitudinal mirrors, framed by two rails. Their
       // cross members repeat exactly at the chart's 65.536 km rebase.
