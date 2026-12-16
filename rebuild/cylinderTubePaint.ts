@@ -13,13 +13,16 @@ export const habitatVertex=`
   varying vec3 mineral;
   #ifndef WATER
     uniform float windowOrigin;
+    attribute vec3 lightAxis;
     varying vec2 ring;
+    varying vec3 along;
   #endif
   void province(float climate){
     #ifndef WATER
       // Angular offset to the first of three equal skylights. Interpolate
       // the unit circle so the fill stays continuous across the chart cut.
       float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
+      along=lightAxis;
       ring=vec2(cos(angle),sin(angle));
     #endif
     float p=climate*${provinces.length-1}.;
@@ -41,6 +44,7 @@ export const habitatFragment=`
   varying vec3 mineral;
   #ifndef WATER
     varying vec2 ring;
+    varying vec3 along;
     // Project each strip onto the local wall normal and tangent. The
     // chord to the strip is (1-cos(a), sin(a)) in this basis. Weighting
     // by its opening angle cancels the normalization and fades a strip
@@ -59,8 +63,13 @@ export const habitatFragment=`
     vec3 view=cameraPosition-point;
     float dist=length(view);
     view/=max(.01,dist);
-    vec3 east=normalize(vec3(up.y,-up.x,0.));
-    vec3 sun=normalize(.92*up+.82*east+vec3(0.,0.,.46));
+    #ifdef WATER
+      vec3 east=normalize(vec3(up.y,-up.x,0.));
+      vec3 sun=normalize(.92*up+.82*east+vec3(0.,0.,.46));
+    #else
+      vec3 east=normalize(cross(up,along));
+      vec3 sun=normalize(.92*up+.82*east+.46*cross(east,up));
+    #endif
     float altitude=data.x,bank=altitude-data.z;
     // Integer angular turns and whole periods at every axial rebase.
     vec2 uv=vec2(station.x,station.y/65.536);
