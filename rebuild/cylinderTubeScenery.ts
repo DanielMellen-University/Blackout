@@ -4,7 +4,7 @@ import { habitatHorizon,habitatVertex,habitatFragment } from './cylinderTubePain
 import { cylinderGrain } from './cylinderPaint'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
-import { lightAxes } from './cylinderTubeLighting'
+import { lightAxes,ridgeShelter } from './cylinderTubeLighting'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
 type TubeSceneryOptions={translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
@@ -38,7 +38,10 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     geometry.setAttribute('position',new T.BufferAttribute(sea?data.water:data.rock,3))
     geometry.setAttribute('inward',inward);geometry.setAttribute('bed',bed);geometry.setAttribute('chart',chart)
     geometry.setIndex(new T.BufferAttribute(sea?data.waterFaces:data.landFaces,1))
-    if(options.regional&&!sea)geometry.setAttribute('lightAxis',new T.BufferAttribute(lightAxes(lattice,shore),3,true))
+    if(options.regional&&!sea){
+      geometry.setAttribute('lightAxis',new T.BufferAttribute(lightAxes(lattice,shore),3,true))
+      geometry.setAttribute('shelter',new T.BufferAttribute(ridgeShelter(lattice,shore),2,true))
+    }
     geometry.computeVertexNormals()
     const n=geometry.getAttribute('normal') as T.BufferAttribute,average=new T.Vector3()
     for(let row=0;row<lattice.rows;row++){

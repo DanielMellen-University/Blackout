@@ -14,8 +14,10 @@ export const habitatVertex=`
   #ifndef WATER
     uniform float windowOrigin;
     attribute vec3 lightAxis;
+    attribute vec2 shelter;
     varying vec2 ring;
     varying vec3 along;
+    varying vec2 horizons;
   #endif
   void province(float climate){
     #ifndef WATER
@@ -23,6 +25,7 @@ export const habitatVertex=`
       // the unit circle so the fill stays continuous across the chart cut.
       float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
       along=lightAxis;
+      horizons=shelter;
       ring=vec2(cos(angle),sin(angle));
     #endif
     float p=climate*${provinces.length-1}.;
@@ -45,6 +48,7 @@ export const habitatFragment=`
   #ifndef WATER
     varying vec2 ring;
     varying vec3 along;
+    varying vec2 horizons;
     // Project each strip onto the local wall normal and tangent. The
     // chord to the strip is (1-cos(a), sin(a)) in this basis. Weighting
     // by its opening angle cancels the normalization and fades a strip
@@ -119,8 +123,9 @@ export const habitatFragment=`
       // Broad, low floors already see all three strips. Keep the extra
       // bounce on tilted faces so small rises still read in a tight neck.
       float wall=smoothstep(.025,.4,slope);
-      color*=fill*(.60+.22*wall+.18*open)+key;
-      color+=vec3(.10,.16,.22)*sky*(1.-direct)*wall;
+      float access=1.-.22*(horizons.x+horizons.y);
+      color*=fill*(.60+.22*wall+.18*open)*access+key;
+      color+=vec3(.10,.16,.22)*sky*(1.-direct)*wall*access;
       color+=vec3(.09,.13,.18)*pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
       // Recessed longitudinal mirrors, framed by two rails. Their
       // cross members repeat exactly at the chart's 65.536 km rebase.

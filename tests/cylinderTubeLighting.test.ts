@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { expect,it } from 'vitest'
 import { cylinderStep } from '../rebuild/cylinderCoordinates'
-import { lightAxes } from '../rebuild/cylinderTubeLighting'
+import { lightAxes,ridgeShelter } from '../rebuild/cylinderTubeLighting'
 import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
 import { buildTubeLattice } from '../rebuild/cylinderTubeSurface'
 import { joinTubeShore } from '../rebuild/cylinderTubeShore'
@@ -22,4 +22,20 @@ it('keeps lighting aligned with the local cylinder through a reversing bend and 
   }
   expect(shore.joins.length).toBeGreaterThan(0)
   for(let i=shore.baseCount;i<axes.length/3;i++)expect(new Vector3().fromArray(axes,3*i).length()).toBeGreaterThan(110)
+})
+
+it('occludes both sides of a gully with equal lighting at the wrap and both resolutions',()=>{
+  const profile=createHabitatProfile(73)
+  const make=(columns:number)=>buildTubeLattice(profile,{renderSample(i,_j,out,k){
+    out[k]=i===256||i===32768-256?23000:0
+  }},[72000,73024],columns,[0,0,680000],0,1/16)
+  const coarse=ridgeShelter(make(128)),fine=ridgeShelter(make(256))
+  expect(coarse[0]).toBe(255)
+  expect(coarse[1]).toBe(255)
+  expect(coarse[2]).toBe(0)
+  expect(coarse[3]).toBe(0)
+  for(let i=0;i<=128;i++){
+    expect(coarse[2*i]).toBe(fine[4*i])
+    expect(coarse[2*i+1]).toBe(fine[4*i+1])
+  }
 })
