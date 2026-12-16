@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
+import { boostSeconds,levelAfter,stepHabitat } from './habitatDynamics'
 import type { TerrainQuery } from './terrainQuery'
 
 // World +Z is the launch heading. In the rear view +X is the pilot's left.
@@ -6,7 +7,7 @@ const { max, min, hypot, exp } = Math
 export const cruise = 1000, nitroMax = 3000
 const acceleration = 150
 const settleSeconds = 2.5
-export const assistDelay = 3
+export const assistDelay = levelAfter
 const turnSpeed = .95, pitchSpeed = .91, rollSpeed = 1.75
 
 // Reduce the square root of deflection at a constant rate on release.
@@ -36,6 +37,7 @@ function ease(t:number) {
 export function start(launchSpeed=cruise) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
+    command:new Vector3(), sink:0, reserve:boostSeconds, boostReleased:true,
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
@@ -117,9 +119,11 @@ const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 // One allocation-free batch per sweep step, checked in the original hull order.
 export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 export interface FlightSpace {
+  model?:'habitat'
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
-  travelScale?:1|4|8
+  travelScale?:1|4|8|24
+  gravity?(height:number,station:number):number
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }
@@ -152,8 +156,33 @@ function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:Flight
   }
 }
 
+// In clear air a single bounded arc replaces dozens of tiny projections.
+// Near terrain, check the same arc at intervals of at most two metres.
+function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQuery,space:FlightSpace,
+  turn:number,pitch:number,roll:number,power:number){
+  const count=Math.ceil(seconds*480),dt=seconds/count
+  for(let i=0;i<count&&p.state==='flying';i++){
+    const before=p.speed
+    stepHabitat(p,turn,pitch,roll,power,dt,space.gravity!(p.y,p.z))
+    const distance=.5*(before+p.speed)*dt*space.travelScale!
+    const {x,y,z}=p
+    const clear=terrain.clearsHull?.(x,y,z,hullReach+distance+.1)
+    const n=clear?1:Math.ceil(distance/2)
+    for(let k=1;k<=n;k++){
+      const length=distance*k/n
+      p.x=x;p.y=y;p.z=z
+      space.move(p,p.direction.x*length,p.direction.y*length,p.direction.z*length)
+      if(!clear)contact(p,terrain,space)
+      if(p.impact){p.time+=dt*k/n;return}
+    }
+    p.time+=dt
+  }
+}
+
 export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: TerrainQuery, space?:FlightSpace) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
+  if(space?.model==='habitat')return flyHabitat(p,seconds,terrain,space,
+    axis('KeyA','KeyD'),axis('KeyW','KeyS'),axis('KeyE','KeyQ'),axis('ShiftLeft','Space'))
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
   const pace=space?.pace

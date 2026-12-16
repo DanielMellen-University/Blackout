@@ -62,29 +62,35 @@ try{
       assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=21,JSON.stringify(tiles))
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
-      shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
+      shots.push({file,seed,worldSpeed:state.worldSpeed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
       return state
     }
     if(route==='saddle'){
-      await fly(3,'w');await fly(20);await fly(9,'a');await fly(30)
+      await fly(2,'w');await fly(7);await fly(4,'a');await fly(7)
       await capture('saddle')
-      await fly(16,'d');await fly(3,'s');await fly(19);await fly(9,'a');await fly(45)
+      await fly(6,'d');await fly(2,'s');await fly(6);await fly(3,'a');await fly(15)
       await capture('merge')
     }else await capture('launch')
     if(route===73){
-      await fly(48);await fly(9,'d');await fly(21)
+      await fly(15);await fly(4,'d');await capture('bank');await fly(6)
       await capture('right')
-      await fly(18,'a');await fly(77)
+      await fly(7,'a');await fly(24)
       await capture('left')
     }
     if(seed===34){
       await page.keyboard.down('Shift')
-      await fly(15,'w');await fly(72);await fly(15,'s')
+      await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
+      const fast=await capture('boost')
+      assert(fast.worldSpeed>220000)
+      assert.equal(await page.locator('#reserve').textContent(),'1%')
+      assert.equal(await page.locator('.liquid').evaluate(node=>node.style.transform),'translateX(-99%)')
+      await page.keyboard.up('Shift')
+      await fly(8)
       const {survey:{turn,leg,wide}}=await capture('climb')
       for(const [label,target]of [['neck',turn-leg],['turn',turn],['exit',turn+leg],['chamber',wide]]){
         let z=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
         while(z<target){
-          await fly(Math.max(1,Math.min(32,Math.floor((target-z)/3300))))
+          await fly(Math.max(1,Math.min(32,Math.floor((target-z)/6200))))
           const next=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
           assert(next>z,'Stopped before '+label)
           z=next
@@ -93,7 +99,6 @@ try{
         if(label==='chamber')assert(s.diameter>1400000)
         else assert(s.diameter>=30000&&s.diameter<40000)
       }
-      await page.keyboard.up('Shift')
     }
     assert.deepEqual(errors,[])
     await page.close()

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { expect,it } from 'vitest'
 import { cylinderColumns,cylinderRadius,cylinderStep } from '../rebuild/cylinderCoordinates'
+import { createHabitatMotion } from '../rebuild/habitatMotion'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { chooseTubeDeparture } from '../rebuild/cylinderTubeLaunch'
 import { createTubeLandscape,tubeRockAxisReserve } from '../rebuild/cylinderTubeLandscape'
@@ -77,7 +78,8 @@ function flightAt(seed:number){
   const home=field.home
   const {terrain,maintain}=createTubeWindow(p,field,home,{},3,'follow')
   const space=createTubeFlight(p,tubePoint(p.section(home),field.launchArc/cylinderRadius,22000))
-  const q=chooseTubeDeparture(p,terrain,home,field.launchArc,space.flight)
+  const flight=createHabitatMotion(p,space.flight.offset)
+  const q=chooseTubeDeparture(p,terrain,home,field.launchArc,flight)
   const jet=start(3000)
   jet.x=q.arc;jet.y=q.height;jet.z=home
   jet.attitude.set(0,Math.sin(q.yaw/2),0,Math.cos(q.yaw/2))
@@ -86,7 +88,7 @@ function flightAt(seed:number){
     const keys=new Set(key?[key]:[])
     for(let i=0;i<steps&&jet.state==='flying';i++){
       const z=jet.z
-      advance(jet,keys,.08,terrain,space.flight)
+      advance(jet,keys,.08,terrain,flight)
       maintain(jet.z,(jet.z-z)/.08)
     }
   }
@@ -96,10 +98,10 @@ function flightAt(seed:number){
 it('leaves room to react at full boost before the first spur',()=>{
   for(const seed of [2020180402,616,43819,73]){
     const {jet,home,fly}=flightAt(seed)
-    fly(39,'ShiftLeft')
+    fly(16,'ShiftLeft')
     expect(jet.impact).toBeNull()
-    expect(jet.speed).toBe(5000)
-    expect(jet.z-home).toBeGreaterThan(118000)
+    expect(jet.speed).toBeGreaterThan(4700)
+    expect(jet.z-home).toBeGreaterThan(117000)
   }
 })
 
@@ -107,9 +109,10 @@ it('demands steering while keeping both legs of the S pass flyable at cruise',()
   const straight=flightAt(73)
   straight.fly(100)
   expect(straight.jet.state).toBe('impact')
-  expect(straight.jet.time).toBeGreaterThan(5)
+  expect(straight.jet.time).toBeGreaterThan(2)
+  expect(straight.jet.time).toBeLessThan(2.5)
   const {jet,home,fly,terrain}=flightAt(73)
-  fly(48);fly(9,'KeyD');fly(21);fly(18,'KeyA');fly(77);fly(8,'KeyD');fly(30)
+  fly(15);fly(4,'KeyD');fly(6);fly(7,'KeyA');fly(24);fly(4,'KeyD');fly(10)
   expect(jet.state).toBe('flying')
   expect(jet.z-home).toBeGreaterThan(340000)
   expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
@@ -118,19 +121,19 @@ it('demands steering while keeping both legs of the S pass flyable at cruise',()
 it.each([73,20,34,4])('clears the raised branch and its merge with real pitch and yaw on seed %i',seed=>{
   const {jet,home,fly,terrain}=flightAt(seed)
   const outward=seed===4?'KeyD':'KeyA',inward=seed===4?'KeyA':'KeyD'
-  fly(3,'KeyW');fly(20);fly(9,outward);fly(30);fly(16,inward)
+  fly(2,'KeyW');fly(7);fly(4,outward);fly(7);fly(6,inward)
   expect(jet.y).toBeGreaterThan(26000)
   expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(1000)
-  fly(3,'KeyS');fly(19);fly(9,outward);fly(45)
+  fly(2,'KeyS');fly(6);fly(3,outward);fly(15)
   expect(jet.state).toBe('flying')
   expect(jet.z-home).toBeGreaterThan(270000)
 })
 
 it('blocks the same line at level cruise below the saddle',()=>{
   const {jet,fly}=flightAt(73)
-  fly(23);fly(9,'KeyA');fly(30);fly(16,'KeyD')
+  fly(9);fly(4,'KeyA');fly(7);fly(6,'KeyD')
   expect(jet.state).toBe('impact')
-  expect(jet.time).toBeGreaterThan(4)
+  expect(jet.time).toBeGreaterThan(1.4)
 })
 
 it('keeps the contact mesh closed and the flight frame invertible through the tightest bends',()=>{

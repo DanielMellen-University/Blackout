@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.16.0 - 2026-12-15
+
+- **11.048** High-speed flight. The habitat jet now covers 72 km/s at cruise and steers with progressive taps, quick reversals and momentum.
+- Gravity pulls toward the wall, weakening toward the axis. Hard banks and braking reduce lift. The chase camera smooths changes in heading and pitch while following manual rolls directly.
+- Nitro accelerates for five seconds without a speed cap, coasts on release and recharges in 20 seconds. The existing reserve readout tracks remaining charge.
+
 ## v0.15.0 - 2026-12-15
 
 - **11.047** Flight corridors. Choose between a low gorge and a raised saddle, then look for more forks and flooded bypasses in wider chambers. Flight controls are unchanged.

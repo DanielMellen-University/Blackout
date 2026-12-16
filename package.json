@@ -1,9 +1,9 @@
 {
   "name": "blackout",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "type": "module",
-  "description": "Blackout · Flight corridors flight",
+  "description": "Blackout · High-speed flight flight",
   "engines": {
     "node": "22.x"
   },

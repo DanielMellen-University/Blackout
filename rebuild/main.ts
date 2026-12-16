@@ -5,6 +5,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
+import { boostSeconds } from './habitatDynamics'
 import { selectRebuildWorld } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
@@ -20,7 +21,6 @@ const place=previewLink?'Variable cylinder preview':variableTube?'Variable cylin
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
-const maxBoost=isCylinder?cylinderPace.nitroMax:nitroMax
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
@@ -281,6 +281,9 @@ function hudText(node:HTMLElement){
     node.textContent=String(value)
   }
 }
+const habitatFlight=cylinder?.flight.model==='habitat'
+views.smoothTurns=habitatFlight
+const maxBoost=habitatFlight?11000:isCylinder?cylinderPace.nitroMax:nitroMax
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
 if(isCylinder){
@@ -298,7 +301,13 @@ if(tubeLoader&&params.get('previewStats')==='1'){
     worldSpeed:p.speed*(tubeLoader.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
     impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
 }
-el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
+const reserve=el('reserve'),showReserve=hudText(reserve)
+const tank=dial.querySelector<HTMLElement>('.liquid')!
+let shownCharge=-1
+if(habitatFlight){
+  reserve.removeAttribute('aria-label')
+  el('goal').textContent+=' Hold Left Shift for up to five seconds of boost. Release to recharge.'
+}else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
 if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
@@ -651,7 +660,15 @@ function frame(now:number){
   clock.value=p.time
   showSpeed(speedReading())
   showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruiseSpeed+1?'Coast':'Cruise')
-  showStatus(p.burning?'Nitro':'Nitro ready')
+  showStatus(p.burning?'Nitro':habitatFlight&&p.reserve<boostSeconds?'Recharging':'Nitro ready')
+  if(habitatFlight){
+    const charge=Math.ceil(p.reserve*100/boostSeconds)
+    if(charge!==shownCharge){
+      shownCharge=charge
+      showReserve(charge+'%')
+      tank.style.transform='translateX('+(charge-100)+'%)'
+    }
+  }
   const thrust=Math.min(1,p.speed/(cylinder?maxBoost:cruise))
   if(thrust!==shownThrust){
     shownThrust=thrust

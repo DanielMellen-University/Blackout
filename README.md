@@ -1,10 +1,12 @@
-# Blackout · Flight corridors
+# Blackout · High-speed flight
 
 Press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
 One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
-The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet covers 24 km/s at cruise and up to 40 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
+In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km across the terrain each second. The simulation scales travel by 24. A full five-second boost takes a level jet past 240 km/s across the ground. Nitro has no speed cap. Release Shift to coast and allow 20 seconds for a full recharge. The 11,000 mark is the end of the dial.
+
+Gravity pulls toward the wall and weakens near the axis. Level flight trims out that pull at cruise. Hard banks, inverted flight and heavy braking cost altitude. Tap W to recover. The chase camera eases into sharp changes of direction while Q/E roll stays immediate. Legacy comparison worlds keep their previous motion.
 
 The gorge forks around ridges and rejoins further along the wall. Try `/?seed=73` for a low right turn or climb left over the saddle. The [flight guide](docs/blackout-cylinder-landscape.md) covers both routes and a tight neck on seed 34.
 
@@ -20,7 +22,7 @@ Use Node 22 and run `npm ci`, then `npm run dev -- --port 5204`. Open the root U
 | A / D | Steer left / right |
 | W / S | Climb / dive |
 | Q / E | Roll |
-| Left Shift / Space | Unlimited boost to 5,000 m/s on the cylinder HUD / brake |
+| Left Shift / Space | Boost / brake / brake |
 | C | Cycle chase, orbit and cockpit |
 | M | Toggle optional engine and wind sound |
 | Middle drag / wheel | Look around / zoom in external views |
@@ -39,7 +41,7 @@ The cylinder wraps around its circumference and continues indefinitely along its
 
 Start with `/?seed=73`. At cruise, turn right into the first gap, then left around the next ridge. Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 
-See the [flight guide](docs/blackout-cylinder-landscape.md) for nine terrain regions, other seed links and two repeatable routes. Use `npm run habitat:shots` to capture them in headless Chromium. The screenshots and flight data go to `artifacts/terrain/habitat/`.
+See the [flight guide](docs/blackout-cylinder-landscape.md) for nine terrain regions, other seed links and three repeatable routes. Use `npm run habitat:shots` to capture them in headless Chromium. The screenshots and flight data go to `artifacts/terrain/habitat/`.
 
 Run `npm run cylinder:profile` to compare Standard and Reduced screen detail. It uses software rendering by default. Use `npm run cylinder:profile -- --hardware` with installed Chrome for a local hardware check. Results are in `artifacts/terrain/cylinder-profile/results.json`.
 
@@ -52,10 +54,10 @@ Run `npm run cylinder:profile` to compare Standard and Reduced screen detail. It
 
 ## Last published version
 
-Current release: **v0.15.0** (`Flight corridors`)
-Roadmap chunk: **11.047** · Previous roadmap chunk: **11.046**
+Current release: **v0.16.0** (`High-speed flight`)
+Roadmap chunk: **11.048** · Previous roadmap chunk: **11.047**
 
-Recent changes from **11.047** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+Recent changes from **11.048** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 ## Archipelago terrain
 

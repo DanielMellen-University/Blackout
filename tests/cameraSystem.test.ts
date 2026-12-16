@@ -33,6 +33,32 @@ describe('external camera framing', () => {
     setGroundHeightSampler(null)
   })
 
+  it('eases sharp chase turns within six degrees, follows roll and resets on switch', () => {
+    const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    vi.stubGlobal('window', target)
+    const rig = new CameraSystem({ ...target, style: {} } as unknown as HTMLCanvasElement)
+    const jet = createRacer()
+    try {
+      jet.position.set(0, 15000, 0)
+      rig.smoothTurns = true
+      rig.setMode('chase', jet)
+      rig.update(jet, .016)
+      jet.orientation.setFromAxisAngle(new Vector3(0, 1, 0), 1)
+      rig.update(jet, .016)
+      const early = rig.camera.quaternion.clone()
+      for (let i = 0; i < 40; i++) rig.update(jet, .016)
+      expect(early.angleTo(rig.camera.quaternion)).toBeGreaterThan(.08)
+      expect(early.angleTo(rig.camera.quaternion)).toBeLessThan(.106)
+      jet.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), .7))
+      rig.update(jet, .016)
+      expect(rig.camera.up.angleTo(new Vector3(0, 1, 0).applyQuaternion(jet.orientation))).toBeLessThan(.001)
+      rig.setMode('orbit', jet)
+      jet.orientation.identity()
+      rig.setMode('chase', jet)
+      expect(rig.camera.position.x).toBeCloseTo(0, 5)
+    } finally { rig.dispose() }
+  })
+
   it('reveals the burner only during boost and restores dry chase framing', () => {
     const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('window', target)

@@ -6,6 +6,8 @@ import { createTubeLandscape } from './cylinderTubeLandscape'
 import { habitatSky } from './cylinderTubePaint'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
+import { createHabitatMotion } from './habitatMotion'
+import { habitatCruise,habitatScale } from './habitatDynamics'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
 import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
@@ -31,7 +33,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
     const motion=createTubeFlight(profile,origin)
-    return {profile,field,home,prefetch,stream,motion,launchY:NaN,launchArc:field.launchArc,launchYaw:.115,
+    const movement='byId' in profile?createHabitatMotion(profile,motion.flight.offset):motion.flight
+    return {profile,field,home,prefetch,stream,movement,launchY:NaN,launchArc:field.launchArc,launchYaw:.115,
       warmup:null as TubeWarmup|null}
   }
   type Prepared=ReturnType<typeof prepare>
@@ -59,7 +62,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const old=active
     const ground=next.stream.window.terrain
     if(regional){
-      const route=chooseTubeDeparture(next.profile,ground,next.home,next.field.launchArc,next.motion.flight)
+      const route=chooseTubeDeparture(next.profile,ground,next.home,next.field.launchArc,next.movement)
       next.launchArc=route.arc;next.launchYaw=route.yaw;next.launchY=route.height
     }else next.launchY=Math.max(23500,ground.surface(next.launchArc,next.home)+7000)
     active=next;seed=newSeed
@@ -86,24 +89,26 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const prime=(progress:Progress)=>stage(seed,progress)
   const prepareRestart=(requested:number|undefined,progress:Progress)=>stage(nextSeed(requested),progress)
   function launch(){
-    const p=start(cylinderPace.cruise)
+    const p=start(regional?habitatCruise:cylinderPace.cruise)
     p.x=active.launchArc;p.y=active.launchY;p.z=active.home
     p.attitude.setFromAxisAngle(up,active.launchYaw)
     p.hullPose.copy(p.attitude);p.direction.set(0,0,1).applyQuaternion(p.attitude)
     return p
   }
-  const flight:FlightSpace={pace:cylinderPace,travelScale:8,
+  const flight:FlightSpace={model:regional?'habitat':undefined,pace:regional?undefined:cylinderPace,travelScale:regional?habitatScale:8,
+    gravity:(h,z)=>active.movement.gravity!(h,z),
     move(p,a,b,c){
+      if(regional)return active.movement.move(p,a,b,c)
       // Reserve the same 8.5 km around the axis as the survey. No
       // position/pace changes while inside the supported flight envelope.
       const room=active.profile.radiusAt(p.z)-8500-p.y
       if(b>0&&room<6200){
         const t=Math.max(0,Math.min(1,room/6200));b*=t*t*(3-2*t)
       }
-      active.motion.flight.move(p,a,b,c)
+      active.movement.move(p,a,b,c)
       p.y=Math.min(p.y,active.profile.radiusAt(p.z)-8500)
     },
-    offset(p,v){active.motion.flight.offset(p,v)}
+    offset(p,v){active.movement.offset(p,v)}
   }
   function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
     frame.backdrop(view,farLens)

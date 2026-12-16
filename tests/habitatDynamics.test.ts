@@ -1,0 +1,100 @@
+import { expect,it } from 'vitest'
+import { Vector3 } from 'three'
+import { advance,start } from '../rebuild/race'
+import { createTerrainQuery } from '../rebuild/terrainQuery'
+import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
+import { cylinderRadius } from '../rebuild/cylinderCoordinates'
+import { createHabitatMotion } from '../rebuild/habitatMotion'
+
+const profile=createHabitatProfile(73)
+const motion=createHabitatMotion(profile,()=>{})
+const space={...motion,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
+  p.x+=x;p.y+=y;p.z+=z
+}}
+const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
+function pilot(y=17500){
+  const jet=start(3000)
+  jet.y=y;jet.z=688000
+  const fly=(seconds:number,...keys:string[])=>advance(jet,new Set(keys),seconds,air,space)
+  return {jet,fly}
+}
+
+it('travels 72 km in one second, boosts through the former ceiling and coasts while recharging',()=>{
+  const {jet,fly}=pilot()
+  fly(1)
+  expect(jet.z).toBeCloseTo(760000,4)
+  expect(jet.y).toBeCloseTo(17500,5)
+  fly(2,'ShiftLeft')
+  expect(jet.speed).toBeGreaterThan(5500)
+  fly(3,'ShiftLeft')
+  const peak=jet.speed
+  expect(peak).toBeGreaterThan(10000)
+  expect(jet.reserve).toBe(0)
+  fly(.25,'ShiftLeft')
+  expect(jet.burning).toBe(false)
+  expect(jet.speed).toBeLessThan(peak)
+  expect(jet.speed).toBeGreaterThan(7000)
+  fly(19.75)
+  expect(jet.reserve).toBeCloseTo(5,6)
+  expect(jet.speed).toBeCloseTo(3000,2)
+})
+
+it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>{
+  const {jet,fly}=pilot()
+  fly(.05,'KeyA');fly(.2)
+  expect(jet.yaw).toBeGreaterThan(.004)
+  expect(jet.yaw).toBeLessThan(.025)
+  fly(.45,'KeyD')
+  expect(jet.yaw).toBeLessThan(-.8)
+  fly(.06,'KeyA')
+  expect(jet.steer).toBeGreaterThan(0)
+  fly(.12)
+  const heading=jet.yaw
+  fly(.3)
+  expect(jet.yaw).toBeCloseTo(heading,7)
+})
+
+it('loses lift when banked, inverted or braking, with less pull near the axis',()=>{
+  const bank=pilot(),brake=pilot(),inverted=pilot(),high=pilot(145000)
+  bank.fly(.9,'KeyA')
+  brake.fly(.9,'Space')
+  expect(bank.jet.y).toBeLessThan(17100)
+  expect(brake.jet.y).toBeLessThan(16600)
+  for(const p of [inverted,high]){
+    p.jet.attitude.setFromAxisAngle(new Vector3(0,0,1),Math.PI)
+    p.fly(.9)
+  }
+  expect(17500-inverted.jet.y).toBeGreaterThan(4*(145000-high.jet.y))
+  expect(inverted.jet.direction.y).toBeLessThan(-.1)
+})
+
+it('keeps combined controls close at different frame rates and never skips a thin ridge',()=>{
+  const run=(n:number)=>{
+    const p=pilot()
+    for(let i=0;i<n;i++)p.fly(.6/n,'KeyA','KeyW','KeyE','ShiftLeft')
+    return p.jet
+  }
+  const a=run(10),b=run(86)
+  expect(a.attitude.angleTo(b.attitude)).toBeLessThan(.003)
+  expect(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)).toBeLessThan(90)
+  const {jet}=pilot()
+  jet.speed=11000
+  const ridge=createTerrainQuery((_,z)=>z>=688997&&z<=689000?22000:0)
+  advance(jet,new Set(['ShiftLeft']),.08,ridge,{...space,offset(p,v){v.x+=p.x;v.y+=p.y;v.z+=p.z}})
+  expect(jet.impact?.point.z).toBeGreaterThanOrEqual(688997)
+  expect(jet.time).toBeLessThan(.004)
+})
+
+it('conserves path length at both joins of a sharp S bend in either direction',()=>{
+  const {a}=profile.byId(1)
+  const position=(p:{x:number,y:number,z:number})=>new Vector3(...tubePoint(profile.section(p.z),p.x/cylinderRadius,p.y))
+  for(const dir of [1,-1])for(const i of [-2,-1,1,2]){
+    const z=a.station+i*a.leg-dir*85
+    const p={x:168000,y:4000,z}
+    const before=position(p)
+    motion.move(p,0,0,dir*240)
+    expect(position(p).distanceTo(before)).toBeCloseTo(240,2)
+    motion.move(p,0,0,-dir*240)
+    expect(p.z).toBeCloseTo(z,5)
+  }
+})

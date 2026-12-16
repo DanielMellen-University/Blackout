@@ -74,9 +74,9 @@ try{
         const measuring=flight&&!profile.done
         current=measuring?{draws:0,triangles:0,gap:last>0?start-last:0}:undefined
         if(measuring)last=start
-        // Apply the same virtual 45 ms to the game while measuring
+        // Apply the same virtual 15 ms to the game while measuring
         // real callback timing; browser delivery is never simulated.
-        callback(measuring?(gameTime+=45):t)
+        callback(measuring?(gameTime+=15):t)
         if(current&&!document.getElementById('hud').hidden){
           current.cpu=performance.now()-start
           current.time=+document.getElementById('hud').dataset.flightSeconds
@@ -126,7 +126,7 @@ try{
   }
   await mkdir(output,{recursive:true})
   await writeFile(join(output,'results.json'),JSON.stringify({viewport,hardwareRequested:hardware,
-    warmFrames,virtualFrameMs:45,seed:73,summary:outputRows,reports},null,2)+'\n')
+    warmFrames,virtualFrameMs:15,seed:73,summary:outputRows,reports},null,2)+'\n')
   console.log('Saved '+join(output,'results.json')+'; frame gaps include the browser, game callback time excludes async graphics.')
 }finally{
   await browser?.close()

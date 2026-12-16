@@ -1,14 +1,14 @@
 # Flying the infinite habitat
 
-Press Enter to launch. The first stretch gives you about five seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
+Press Enter to launch. The first stretch gives you about two seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
 
 ## Three routes
 
-**Low through the gorge** — Open `/?seed=73`. Stay at cruise. After about four seconds, hold D for roughly 0.7 seconds. Coast for about 1.7 seconds, then hold A for about 1.4 seconds as the pass swings left. The first spur blocks straight flight after about seven seconds. Start your turns earlier under boost.
+**Low through the gorge** — Open `/?seed=73`. At cruise, wait 1.2 seconds, steer right with D for 0.32 seconds, coast for half a second, then steer left with A for 0.56 seconds. Tap D again just before the next ridge. Straight flight hits the first spur in about 2.35 seconds.
 
-**High over the saddle** — On the same `/?seed=73` launch, tap W for a quarter second. At about 1.8 seconds, steer left with A for 0.7 seconds. Coast until about five seconds after launch, then hold D for 1.3 seconds. Tap S for a quarter second to level out. About 1.5 seconds later, hold A for 0.7 seconds to straighten out. Missing the initial climb puts you into the ridge.
+**High over the saddle** — On `/?seed=73`, tap W for 0.16 seconds at launch. After another 0.56 seconds, hold A for 0.32 seconds. Coast for 0.56 seconds, hold D for 0.48 seconds, then tap S to level out. After half a second, tap A for 0.24 seconds to straighten out. Missing the initial climb puts you into the ridge.
 
-**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 1.2 seconds. Coast upward for another six seconds, then tap S for about 1.2 seconds to level out. Keep boosting to see the 37 km bend and the next 1,466 km chamber.
+**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 0.4 seconds. Coast upward for another 2.24 seconds, then tap S for 0.32 seconds. Release Shift at five seconds. Keep flying toward the 37 km bend and the next 1,466 km chamber.
 
 Reload the seed link to try the same run again. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
 

@@ -27,6 +27,7 @@ const _desired = new Vector3()
 const _toCam = new Vector3()
 const _groundSample = new Vector3()
 const _aircraftDelta = new Vector3()
+const _identity = new Quaternion()
 const _headingQuat = new Quaternion()
 const _orbitTurn = new Vector3()
 const _bearingDelta = new Vector3()
@@ -133,6 +134,12 @@ export class CameraSystem {
 
   /** Smoothed 0–1 speed juice for FOV / pullback. */
   private speedJuice = 0
+  /** Optional turn damping for the high-speed cylinder. Only smooth the
+   * nose vector so manual roll remains synchronous with the airframe. */
+  smoothTurns = false
+  private readonly chaseNose = new Vector3()
+  private readonly nose = new Vector3()
+  private readonly chaseRotation = new Quaternion()
   /** Last reliable horizontal heading; retained while the nose is near vertical. */
   private stableHeading = 0
   /** Last aircraft position used to move the chase rig in the jet's frame. */
@@ -599,13 +606,25 @@ export class CameraSystem {
       _headingQuat.setFromAxisAngle(_Y_UP, heading)
     }
 
-    // Third person is rigid to the airframe like first person: Q/E roll,
-    // pitch and yaw carry the whole rig, so there is no stabilizer lag or
-    // bank cap fighting the input (the old source of the jerk).
     const rigid = cfg.yawOnly === true && finiteQuaternion(aircraft.displayOrientation)
+    let orientation = aircraft.displayOrientation
     if (rigid) {
-      _offsetWorld.applyQuaternion(aircraft.displayOrientation)
-      this.camera.up.copy(_Y_UP).applyQuaternion(aircraft.displayOrientation)
+      if (this.smoothTurns) {
+        this.nose.set(0, 0, 1).applyQuaternion(orientation)
+        if (snap || dt <= 0 || !this.lookReady) this.chaseNose.copy(this.nose)
+        else {
+          // A short exponential follow with a six-degree angular limit
+          // keeps the line of travel readable on full-stick reversals.
+          const angle = this.chaseNose.angleTo(this.nose)
+          const lag = Math.min(0.105, angle * Math.exp(-dt / .055))
+          this.chaseRotation.setFromUnitVectors(this.nose, this.chaseNose)
+          this.chaseRotation.slerp(_identity, angle > 0 ? 1 - lag / angle : 1)
+          this.chaseNose.copy(this.nose).applyQuaternion(this.chaseRotation)
+          orientation = this.chaseRotation.multiply(orientation)
+        }
+      }
+      _offsetWorld.applyQuaternion(orientation)
+      this.camera.up.copy(_Y_UP).applyQuaternion(orientation)
     } else if (cfg.yawOnly) {
       _offsetWorld.applyQuaternion(_headingQuat)
     } else if (this.mode === 'orbit') {
@@ -659,7 +678,7 @@ export class CameraSystem {
     if (cfg.yawOnly) {
       _look.copy(cfg.lookOffset)
       _look.z = MathUtils.lerp(_look.z, flightConfig.boostChaseLookOffsetZ, this.boostFraming)
-      _look.applyQuaternion(rigid ? aircraft.displayOrientation : _headingQuat)
+      _look.applyQuaternion(rigid ? orientation : _headingQuat)
     } else {
       _look.copy(cfg.lookOffset)
     }
