@@ -1,6 +1,6 @@
 # Blackout · Random World
 
-[Play Blackout on GitHub Pages](https://danielmellen-university.github.io/Blackout/) · [Fly world 73](https://danielmellen-university.github.io/Blackout/?seed=73)
+[Play Blackout on GitHub Pages](https://danielmellen-university.github.io/Blackout/)
 
 Choose **Free flight · Random World** and press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
@@ -10,7 +10,7 @@ In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km 
 
 Gravity pulls toward the wall and weakens near the axis. Level flight trims out that pull at cruise. Hard banks, inverted flight and heavy braking cost altitude. Tap W to recover. Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
 
-The gorge forks around ridges and rejoins further along the wall. Try `/?seed=73` for a low right turn or climb left over the saddle. The [flight guide](docs/blackout-cylinder-landscape.md) covers both routes and a tight neck on seed 34.
+The gorge forks around ridges and rejoins further along the wall. Follow the water or climb over the saddle.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
@@ -41,7 +41,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Three skylight strips follow the wall as it twists.
 
-Start with `/?seed=73`. At cruise, turn right into the first gap, then left around the next ridge. Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
+Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 
 See the [flight guide](docs/blackout-cylinder-landscape.md) for nine terrain regions, other seed links and three repeatable routes. Use `npm run habitat:shots` to capture them in headless Chromium. The screenshots and flight data go to `artifacts/terrain/habitat/`.
 
