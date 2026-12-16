@@ -77,24 +77,30 @@ type ReadyTile=ReturnType<TubeTilePrefetch['take']>
 export type TubeWarmup={worker:number;sync:number;total:number}
 
 export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius,
-  detail:readonly [number,number]|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
+  detail:readonly [number,number]|'follow'|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
   if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
   let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0
   let boot=true
   const builds:{id:number;source:'worker'|'sync';needed:boolean;mainMs:number;workerMs:number|null;latencyMs:number|null}[]=[]
-  const fine=(id:number)=>detail!==null&&id>=detail[0]&&id<=detail[1]
-  const spec=(id:number)=>({id,detailed:fine(id),stitch:[fine(id)&&!fine(id-1),fine(id)&&!fine(id+1)] as const})
+  let focus=owner
+  const rolling=detail==='follow'
+  const fine=(id:number)=>detail==='follow'?Math.abs(id-focus)<=2:detail!==null&&id>=detail[0]&&id<=detail[1]
+  const spec=(id:number)=>({id,detailed:fine(id),stitch:[fine(id)&&(rolling||!fine(id-1)),fine(id)&&(rolling||!fine(id+1))] as const})
   function add(id:number,needed=true,prepared:ReadyTile=null){
-    if(tiles.has(id))return
+    const old=tiles.get(id)
+    if(old&&(!rolling||old.detailed===fine(id)))return
     const plan=spec(id)
-    const packet=prepared??prefetch?.take(id)
+    const ready=prepared??prefetch?.take(id)
+    // A reversal can change the required resolution while a packet is in flight.
+    const packet=ready?.data.detailed===plan.detailed?ready:null
     if(!packet&&!needed&&prefetch?.request(plan))return
     // A camera window never waits for a future message to cover a required
     // tile. The same deterministic builder takes over on misses or failure.
     if(needed&&!packet)prefetch?.neededNow(id)
     const sample=recordBuilds&&!boot,t=sample?performance.now():0
     const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,plan.detailed,plan.stitch)
+    if(old)remove(id,old)
     hooks.added?.(tile)
     tiles.set(id,tile);created++;peak=Math.max(peak,tiles.size)
     if(sample){
@@ -104,22 +110,42 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     }
   }
   function remove(id:number,tile:TubeTile){
-    hooks.removed?.(tile);tiles.delete(id);evicted++
+    hooks.removed?.(tile);tiles.delete(id);evicted++;lu=NaN
   }
   function fill(){
-    for(let id=owner-radius;id<=owner+radius;id++)add(id)
+    for(let id=owner-radius;id<=owner+radius;id++)
+      if(!tiles.has(id)||Math.abs(id-owner)<=1)add(id)
   }
-  function maintain(z:number){
+  function maintain(z:number,velocity=0){
     const id=tubeTileAt(z)
+    if(rolling){
+      // Look two seconds ahead. Hysteresis keeps short reversals near a
+      // boundary from rebuilding both ends of the band every frame.
+      const predicted=(z+Math.max(-90000,Math.min(90000,velocity*2)))/tubeTileSpan
+      if(predicted<focus-.10||predicted>focus+1.10||Math.abs(id-focus)>1)
+        focus=Math.floor(predicted)
+    }
     if(id!==owner){
       owner=id;shifts++
       prefetch?.retain(owner-radius-1,owner+radius+1)
       for(const [t,tile]of tiles)if(Math.abs(t-owner)>radius+1)remove(t,tile)
       fill()
     }
+    if(rolling){
+      // The canonical coarse rim on both ends lets either neighbor
+      // change resolution independently. Replace only distant tiles,
+      // one per frame, prioritizing approaching terrain before retirement.
+      for(let i=focus-2;i<=focus+2;i++){
+        const t=tiles.get(i)
+        if(t&&!t.detailed){add(i,Math.abs(i-owner)<=1);return tiles.get(owner)!}
+      }
+      for(const [i,t]of tiles)if(t.detailed&&!fine(i)){
+        add(i,false);return tiles.get(owner)!
+      }
+    }
     const fraction=z/tubeTileSpan-owner
-    if(fraction>.60)add(owner+radius+1,false)
-    else if(fraction<.40)add(owner-radius-1,false)
+    if(fraction>.60&&(!rolling||velocity>0))add(owner+radius+1,false)
+    else if(fraction<.40&&(!rolling||velocity<0))add(owner-radius-1,false)
     return tiles.get(owner)!
   }
   // Meter-scale grace only for closed, shared borders. This is not a
@@ -189,7 +215,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
       samples+=tile.lattice.bed.length/3
       if(tile.detailed)refined++
     }
-    return {owner,shifts,created,evicted,peak,resident:tiles.size,samples,refined,detailed:tiles.get(owner)!.detailed,
+    return {owner,focus,shifts,created,evicted,peak,resident:tiles.size,samples,refined,detailed:tiles.get(owner)!.detailed,
       first:Math.min(...tiles.keys()),last:Math.max(...tiles.keys()),core:[owner-radius,owner+radius],
       ...(recordBuilds?{builds:builds.slice()}:{})}
   }

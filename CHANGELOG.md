@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The fine terrain mesh follows the jet in both directions. The renderer uses the narrow openings to skip hidden terrain.
+
 ## v0.14.0 - 2026-12-15
 
 - **11.046** Infinite habitat. Fly a winding gorge inside an endless O’Neill cylinder. Seeded chambers expand to nearly 640 km across and connect through 56 km S-bends.

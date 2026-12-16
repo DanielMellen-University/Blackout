@@ -5,7 +5,33 @@ import { habitatHorizon } from './cylinderTubePaint'
 import { createTubeScenery } from './cylinderTubeScenery'
 import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
 import { createTubeWindow,tubeTileAt,tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
+import type { TubeVector } from './cylinderTubeProfile'
 import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
+
+// A ray continuing past the middle of a connector must cross its
+// transverse disk. Bound the disk with a padded square, and reject a
+// box only if even its most favorable corner misses one of the four sides.
+export function neckVisibility(profile:TubeProfile,z:number,origin:TubeVector,eye:T.Vector3){
+  const bay=profile.chamber(z)
+  const cuts=[bay.start,bay.start+bay.length].map(station=>{
+    const {center,radius}=profile.section(station)
+    const x=center[0]-origin[0]-eye.x,y=center[1]-origin[1]-eye.y
+    const dz=center[2]-origin[2]-eye.z,sign=Math.sign(dz),distance=Math.abs(dz)
+    // Include the neighboring row chords at the sharpest bend.
+    const r=radius+3000
+    return (box:T.Box3)=>{
+      if(distance<1000)return true
+      const near=sign*((sign>0?box.min:box.max).z-eye.z)
+      if(near<=distance)return true
+      const far=sign*((sign>0?box.max:box.min).z-eye.z)
+      const low=(v:number)=>(v-r)*(v<r?far:near)
+      const high=(v:number)=>(v+r)*(v< -r?near:far)
+      return (box.max.x-eye.x)*distance>=low(x)&&(box.min.x-eye.x)*distance<=high(x)
+        &&(box.max.y-eye.y)*distance>=low(y)&&(box.min.y-eye.y)*distance<=high(y)
+    }
+  })
+  return (box:T.Box3)=>cuts[0]!(box)&&cuts[1]!(box)
+}
 
 export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false,offscreen=false,
   prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false,regional=false){
@@ -25,11 +51,13 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
       const entry=visuals.get(t.id)!
       scene.remove(entry.scenery.scene);entry.scenery.dispose();visuals.delete(t.id)
     }
-  },radius,detailed?[start-1,start+3]:null,prefetch,recordBuilds,deferred)
+  },radius,regional?'follow':detailed?[start-1,start+3]:null,prefetch,recordBuilds,deferred)
   let previous:ReturnType<typeof window.maintain>|undefined
+  let station=home
   let space=createTubeFlight(profile,[0,0,0])
-  function rebase(z:number){
-    const owner=window.maintain(z)
+  function rebase(z:number,velocity=0){
+    station=z
+    const owner=window.maintain(z,velocity)
     if(owner!==previous){space=createTubeFlight(profile,owner.origin);previous=owner}
     return space
   }
@@ -38,9 +66,10 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
     const [x,y,z]=previous.origin
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const visible=regional?neckVisibility(profile,station,previous.origin,camera.position):undefined
     for(const {scenery,origin}of visuals.values()){
       scenery.scene.position.set(origin[0]-x,origin[1]-y,origin[2]-z)
-      scenery.select(camera,true,frustum)
+      scenery.select(camera,true,frustum,visible)
     }
   }
   function indexExtraBytes(){

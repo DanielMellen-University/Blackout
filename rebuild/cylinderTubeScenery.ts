@@ -126,7 +126,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     {mesh:land,rows:byRow(data.landFaces,shore?.landAt),wet:false},
     {mesh:water,rows:byRow(data.waterFaces,shore?.waterAt),wet:true}
   ]
-  function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum){
+  function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum,throughNeck?:(box:T.Box3)=>boolean){
     let first=0,end=bounds.length
     if(limited){
       if(!sharedView){
@@ -138,6 +138,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
         if(!options.translated)return frustum.intersectsBox(box)
         placed.copy(box).translate(scene.position)
         return placed.distanceToPoint(camera.position)<(options.regional?habitatHorizon:3_255_000)&&frustum.intersectsBox(placed)
+          &&(!throughNeck||throughNeck(placed))
       }
       while(first<end&&!visible(bounds[first]!))first++
       while(end>first&&!visible(bounds[end-1]!))end--

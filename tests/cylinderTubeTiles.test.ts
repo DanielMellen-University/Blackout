@@ -1,9 +1,10 @@
 import { describe,expect,it } from 'vitest'
-import { Vector3 } from 'three'
+import { Box3,Vector3 } from 'three'
 import { circumference,cylinderColumns,deltaArc,wrapArc } from '../rebuild/cylinderCoordinates'
 import { createCylinderTerrain } from '../rebuild/cylinderTerrain'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
-import { createTubeProfile } from '../rebuild/cylinderTubeProfile'
+import { neckVisibility } from '../rebuild/cylinderTubeStreamScenery'
+import { createHabitatProfile,createTubeProfile } from '../rebuild/cylinderTubeProfile'
 import { buildTubeTile,createTubeWindow,tubeTileAt,tubeTileSpan,tubeWindowRadius } from '../rebuild/cylinderTubeTiles'
 import { createTubeSurface,type TubeSampler } from '../rebuild/cylinderTubeSurface'
 
@@ -176,4 +177,37 @@ describe('streamed variable cylinder survey',()=>{
       expect(errors[1]![p95]!).toBeLessThan(errors[0]![p95]!*.45)
     }
   })
+})
+
+it('predicts both directions while keeping the contact tile and resident count stable',()=>{
+  const w=createTubeWindow(profile,field,.5*tubeTileSpan,{},5,'follow')
+  for(const direction of [1,-1]){
+    for(let k=0;k<7;k++){
+      const id=direction===1?k:7-k
+      const middle=(id+.5)*tubeTileSpan
+      for(let j=0;j<3;j++)w.maintain(middle,direction*40000)
+      const tile=w.tile(id),hit=w.cast(125000,middle)
+      expect(tile?.detailed).toBe(true)
+      expect(hit).toBeTruthy()
+      for(let j=0;j<4;j++)w.maintain(middle+direction*.39*tubeTileSpan,direction*40000)
+      expect(w.tile(id)).toBe(tile)
+      expect(w.cast(125000,middle)).toEqual(hit)
+      expect(w.tile(id+3*direction)?.detailed).toBe(true)
+      expect(w.tile(id-2*direction)?.detailed).toBe(false)
+      expect(w.stats().refined).toBe(5)
+      expect(w.stats().peak).toBeLessThanOrEqual(13)
+      for(let i=-1;i<=1;i++)expect(w.tile(id+i)?.lattice.stitch).toEqual([true,true])
+    }
+  }
+})
+
+it('culls only beyond a neck and keeps rays through the opening in both directions',()=>{
+  const p=createHabitatProfile(73),center=p.section(0).center
+  const bounds=(x:number,z:number)=>new Box3(new Vector3(x-100,-100,z-100),new Vector3(x+100,100,z+100))
+  for(const sign of [-1,1]){
+    const visible=neckVisibility(p,sign*300000,center,new Vector3(90000,0,sign*300000))
+    expect(visible(bounds(-90000,-sign*300000))).toBe(true)
+    expect(visible(bounds(130000,-sign*300000))).toBe(false)
+    expect(visible(bounds(130000,sign*10000))).toBe(true)
+  }
 })

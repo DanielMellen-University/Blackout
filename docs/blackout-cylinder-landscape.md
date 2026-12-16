@@ -30,7 +30,7 @@ The main gorge weaves around paired ridges. Cross a saddle to reach a second dra
 
 The shell wraps around the jet and streams in both axial directions. Every 1,600 km the cylinder contracts to a 56 km neck. Four circular arcs reverse the heading by about 78° between the tightest points. A seed sets the plane of each bend and the width of each chamber. The terrain rotates around that curved axis. Climbing takes you inward, with 8.5 km reserved around the axis.
 
-The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The default world starts with 17 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,180 km. The renderer skips geometry beyond that distance.
+The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The five detailed tiles follow the aircraft, with a two-second lookahead and shared rims that work at either resolution. The default world starts with 17 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,180 km. The renderer skips geometry beyond that distance.
 
 ## Reproduce the checks
 

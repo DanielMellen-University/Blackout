@@ -5,7 +5,7 @@ import { build,preview } from 'vite'
 import { chromium } from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
-const dir='artifacts/terrain/habitat'
+const dir=process.env.HABITAT_OUT??'artifacts/terrain/habitat'
 await mkdir(dir,{recursive:true})
 await build({mode:'production',logLevel:'error'})
 const server=await preview({preview:{host:'127.0.0.1',port:5358,strictPort:true},logLevel:'error'})
@@ -58,9 +58,10 @@ try{
       assert.equal(phase,'flying')
       assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
       assert.equal(worker.enabled,true)
+      assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=19)
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
-      shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident})
+      shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
       return state
     }
     await capture('launch')

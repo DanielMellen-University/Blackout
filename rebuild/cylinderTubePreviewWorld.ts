@@ -45,9 +45,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     sampleMany:(pairs,out)=>active.stream.window.terrain.sampleMany(pairs,out),
     clearsHull:(u,h,v,r)=>active.stream.window.terrain.clearsHull!(u,h,v,r)
   }
-  function move(arc:number,elevation:number,station:number,_time?:number,_vx?:number,_vz?:number){
+  function move(arc:number,elevation:number,station:number,_time?:number,_vx?:number,vz?:number){
     x=arc;y=elevation;z=station
-    frame.move(active.profile,active.stream.rebase(z),terrain,{x,y,z})
+    frame.move(active.profile,active.stream.rebase(z,vz),terrain,{x,y,z})
   }
   const floor=frame.floor
   function free(entry:Prepared){entry.prefetch?.close();entry.stream.dispose()}
