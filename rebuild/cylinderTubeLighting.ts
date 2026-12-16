@@ -32,8 +32,8 @@ export function landLighting(lattice:TubeLattice,shore?:TubeShore){
 function ridgeShelter(lattice:TubeLattice,out:Uint8Array){
   const {rows,span,columns,water,bed}=lattice
   const stride=Math.max(1,columns/128)
-  const steps=Math.min(8,columns/4)
-  const invSine=Float64Array.from({length:steps},(_,i)=>1/Math.sin(2*Math.PI*stride*(i+1)/columns))
+  const steps=Math.min(8*stride,columns/4)
+  const invSine=Float64Array.from({length:steps},(_,i)=>1/Math.sin(2*Math.PI*(i+1)/columns))
   for(let row=0;row<rows;row++){
     const first=row*span,a=3*first,b=a+3*columns/2
     const radius=.5*Math.hypot(water[a]!-water[b]!,water[a+1]!-water[b+1]!,water[a+2]!-water[b+2]!)
@@ -43,8 +43,11 @@ function ridgeShelter(lattice:TubeLattice,out:Uint8Array){
     for(let i=0;i<columns;i++){
       const h=Math.max(0,bed[3*(first+i)]!)
       let left=0,right=0
-      for(let j=1;j<=steps;j++){
-        const low=(i+columns-j*stride)%columns,high=(i+j*stride)%columns
+      // Stay on the common 128-column ring even when shading a fine
+      // midpoint. Sampling every other neighbor relative to i would
+      // alternate between two different silhouettes and stripe the wall.
+      for(let j=stride-i%stride;j<=steps;j+=stride){
+        const low=(i+columns-j)%columns,high=(i+j)%columns
         const l=bed[3*(first+low)]!,r=bed[3*(first+high)]!
         const inv=invSine[j-1]!
         if(l>h)left=Math.max(left,(l-h)*inv/Math.max(1,radius-l))

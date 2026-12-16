@@ -68,3 +68,15 @@ it('aligns flight lighting with the wall and restores the studio finish outside 
   aircraftLight(Infinity,18000,key)
   expect(key.w).toBe(-1)
 })
+
+it('keeps a common peak visible to fine vertices between the coarse columns',()=>{
+  const lattice=buildTubeLattice(createHabitatProfile(73),{renderSample(i,_j,out,k){
+    out[k]=i===1024?31000:0
+  }},[72000,73024],256,[0,0,680000],0)
+  const shade=landLighting(lattice)
+  for(let i=1;i<8;i++){
+    expect(shade[4*i+3]).toBeGreaterThanOrEqual(shade[4*(i-1)+3]!)
+    expect(shade[4*i+3]).toBeGreaterThan(0)
+  }
+  expect(shade[4*8+3]).toBe(0)
+})
