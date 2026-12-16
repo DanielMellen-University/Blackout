@@ -124,7 +124,13 @@ export const habitatFragment=`
       float snow=smoothstep(.82,1.14,altitude/soil.a+.33*cloud+.25*vein+.18*fractures)
         *(1.-smoothstep(.19,.59,slope+.14*fractures));
       vec3 color=mix(mix(ground,stone,exposed),vec3(.86,.95,.99)+.09*vein,snow);
-      float direct=max(0.,dot(n,sun));
+      // Light fractures and grain in the same wall frame as the broad
+      // ridges. The existing mipmapped samples lose amplitude at distance.
+      // Leave the geometric normal for slope, skylight access and rims.
+      float relief=mix(.18,.54,exposed)*(1.-.78*snow);
+      vec3 detail=east*(vein-.6*grit)+along*(fractures+.55*grit);
+      vec3 litNormal=normalize(n+relief*(detail-n*dot(n,detail)));
+      float direct=max(0.,dot(litNormal,sun));
       float sky=skyFill(vec2(dot(n,up),dot(n,east)));
       float open=smoothstep(0.,26000.,altitude);
       vec3 fill=vec3(.20,.25,.34)+vec3(.20,.25,.29)*sky;
