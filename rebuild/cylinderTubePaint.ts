@@ -44,11 +44,8 @@ export const habitatFragment=`
     float joint=max(line(cell.x,.014),line(cell.y,.014));
     float rail=line(cell.x*.25,.012);
     float hoop=line(cell.y*.125,.012);
-    float light=max(line(cell.x*.25,.003),line(cell.y*.125,.003));
-    vec3 white=mix(vec3(.74,.84,.92),vec3(.99,1.,1.),.5+.5*cos(6.283185*cell.x*.25));
-    vec3 panel=mix(white,vec3(.26,.39,.52),joint);
-    panel=mix(panel,vec3(.035,.13,.22),max(rail,hoop));
-    return mix(panel,vec3(.14,.96,1.),light);
+    float white=.95+.05*cos(6.283185*cell.x*.25);
+    return vec3(white*(1.-max(joint,max(rail,hoop))));
   }
   void main(){
     vec3 up=normalize(upDraft),n=normalize(rockNormal);
@@ -64,7 +61,7 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>.999){
       vec3 panel=gridDeck(uv);
-      gl_FragColor=vec4(mix(panel,${rgb(habitatSky)},smoothstep(120000.,620000.,dist)),1.);
+      gl_FragColor=vec4(mix(panel,vec3(1.),smoothstep(120000.,620000.,dist)),1.);
       return;
     }
     #endif
@@ -119,7 +116,7 @@ export const habitatFragment=`
     vec3 haze=mix(vec3(.46,.68,.85),${rgb(habitatSky)},smoothstep(270000.,890000.,dist*distanceScale));
     color=mix(color,haze,.81*air);
     #ifndef WATER
-    if(connector>0.)color=mix(color,mix(gridDeck(uv),${rgb(habitatSky)},smoothstep(120000.,620000.,dist)),connector);
+    if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif
     gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(950000.,620000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
