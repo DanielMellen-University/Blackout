@@ -14,7 +14,8 @@ const shots=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const seed of [73,34,14,20,28,19,4,37,41,48]){
+  for(const route of [73,'saddle',34,14,20,28,19,4,37,41,48]){
+    const seed=route==='saddle'?73:route
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
@@ -64,8 +65,13 @@ try{
       shots.push({file,seed,station,diameter,clearance,habitat,time,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
       return state
     }
-    await capture('launch')
-    if(seed===73){
+    if(route==='saddle'){
+      await fly(3,'w');await fly(20);await fly(9,'a');await fly(30)
+      await capture('saddle')
+      await fly(16,'d');await fly(3,'s');await fly(19);await fly(9,'a');await fly(45)
+      await capture('merge')
+    }else await capture('launch')
+    if(route===73){
       await fly(48);await fly(9,'d');await fly(21)
       await capture('right')
       await fly(18,'a');await fly(77)

@@ -5,7 +5,7 @@ import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { chooseTubeDeparture } from '../rebuild/cylinderTubeLaunch'
 import { createTubeLandscape,tubeRockAxisReserve } from '../rebuild/cylinderTubeLandscape'
 import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
-import { buildTubeTileData,createTubeWindow,tubeTileAt } from '../rebuild/cylinderTubeTiles'
+import { buildTubeTileData,createTubeWindow } from '../rebuild/cylinderTubeTiles'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 
@@ -74,8 +74,8 @@ it('chooses another heading before increasing departure height if the straight r
 
 function flightAt(seed:number){
   const p=createHabitatProfile(seed),field=createTubeLandscape(seed,p)
-  const home=field.home,id=tubeTileAt(home)
-  const {terrain,maintain}=createTubeWindow(p,field,home,{},2,[id-1,id+3])
+  const home=field.home
+  const {terrain,maintain}=createTubeWindow(p,field,home,{},3,'follow')
   const space=createTubeFlight(p,tubePoint(p.section(home),field.launchArc/cylinderRadius,22000))
   const q=chooseTubeDeparture(p,terrain,home,field.launchArc,space.flight)
   const jet=start(3000)
@@ -85,8 +85,9 @@ function flightAt(seed:number){
   function fly(steps:number,key?:string){
     const keys=new Set(key?[key]:[])
     for(let i=0;i<steps&&jet.state==='flying';i++){
+      const z=jet.z
       advance(jet,keys,.08,terrain,space.flight)
-      maintain(jet.z)
+      maintain(jet.z,(jet.z-z)/.08)
     }
   }
   return {jet,fly,home,terrain}
@@ -112,6 +113,24 @@ it('demands steering while keeping both legs of the S pass flyable at cruise',()
   expect(jet.state).toBe('flying')
   expect(jet.z-home).toBeGreaterThan(340000)
   expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
+})
+
+it.each([73,20,34,4])('clears the raised branch and its merge with real pitch and yaw on seed %i',seed=>{
+  const {jet,home,fly,terrain}=flightAt(seed)
+  const outward=seed===4?'KeyD':'KeyA',inward=seed===4?'KeyA':'KeyD'
+  fly(3,'KeyW');fly(20);fly(9,outward);fly(30);fly(16,inward)
+  expect(jet.y).toBeGreaterThan(26000)
+  expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(1000)
+  fly(3,'KeyS');fly(19);fly(9,outward);fly(45)
+  expect(jet.state).toBe('flying')
+  expect(jet.z-home).toBeGreaterThan(270000)
+})
+
+it('blocks the same line at level cruise below the saddle',()=>{
+  const {jet,fly}=flightAt(73)
+  fly(23);fly(9,'KeyA');fly(30);fly(16,'KeyD')
+  expect(jet.state).toBe('impact')
+  expect(jet.time).toBeGreaterThan(4)
 })
 
 it('keeps the contact mesh closed and the flight frame invertible through the tightest bends',()=>{

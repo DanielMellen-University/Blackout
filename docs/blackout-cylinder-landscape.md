@@ -2,9 +2,11 @@
 
 Press Enter to launch. The first stretch gives you about five seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
 
-## Two routes
+## Three routes
 
-**Low through the gorge** — Open `/?seed=73`. Stay at cruise. After about four seconds, hold D for roughly 0.7 seconds. Release, then hold A for about 1.4 seconds as the pass swings left. The first spur blocks straight flight after about 6.7 seconds. Start your turns earlier under boost.
+**Low through the gorge** — Open `/?seed=73`. Stay at cruise. After about four seconds, hold D for roughly 0.7 seconds. Coast for about 1.7 seconds, then hold A for about 1.4 seconds as the pass swings left. The first spur blocks straight flight after about seven seconds. Start your turns earlier under boost.
+
+**High over the saddle** — On the same `/?seed=73` launch, tap W for a quarter second. At about 1.8 seconds, steer left with A for 0.7 seconds. Coast until about five seconds after launch, then hold D for 1.3 seconds. Tap S for a quarter second to level out. About 1.5 seconds later, hold A for 0.7 seconds to straighten out. Missing the initial climb puts you into the ridge.
 
 **Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 1.2 seconds. Coast upward for another six seconds, then tap S for about 1.2 seconds to level out. Keep boosting to see the 37 km bend and the next 1,466 km chamber.
 
@@ -12,7 +14,7 @@ Reload the seed link to try the same run again. Restart, R and Fly again generat
 
 ## Reading the terrain
 
-The main gorge weaves around paired ridges. Cross a saddle to reach a second drainage. The three bright longitudinal strips are solid skylight decks. They follow the twist of the cylinder and can help you judge the direction of a bend.
+The main gorge weaves around paired ridges. In wide chambers the valley splits and rejoins. Some branches rise over saddles, others drop into flooded channels. They fade out at narrow necks. The three bright longitudinal strips are solid skylight decks. They follow the twist of the cylinder and can help you judge the direction of a bend.
 
 | Region | Terrain | Launch seed |
 | --- | --- | --- |

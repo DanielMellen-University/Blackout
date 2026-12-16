@@ -1,5 +1,6 @@
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
+import { passRow,shapePass } from './cylinderTubePasses'
 import { wrappedNoise } from './cylinderTerrain'
 import type { TubeProfile } from './cylinderTubeSurface'
 import { hash,ramp } from './terrainNoise'
@@ -47,7 +48,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    return {z,arc,mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -110,7 +111,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const shelf=channel+(1-s.mouth)*s.saddle*s.saddle*(8100+6300*lava)
     const floorHeight=(shelf+3300*ramp(1800,edge,across)+1400*red*bench)*(1-.62*s.narrow)
     const bed=mix(floorHeight,divide*s.relief,toe)
-    const valley=mix(bed,min(bed,channel-3900+fork*.14),inlet)
+    const drainage=mix(bed,min(bed,channel-3900+fork*.14),inlet)
+    const valley=s.branch?shapePass(s.branch,u,s.scale,drainage,fold,cut):drainage
     // Three long strips of glazing follow the twist of the habitat.
     // Grade the surrounding shoulders down to the solid window deck.
     const window=abs(3*wrapArc(u-launchArc)/circumference%1-.5)

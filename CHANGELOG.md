@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.15.0 - 2026-12-15
+
+- **11.047** Flight corridors. Choose between a low gorge and a raised saddle, then look for more forks and flooded bypasses in wider chambers. Flight controls are unchanged.
 
 - The fine terrain mesh follows the jet in both directions. The renderer uses the narrow openings to skip hidden terrain.
 - Chamber lengths, neck diameters and bend angles now vary by seed. Rare chambers span nearly 1,500 km.

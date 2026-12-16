@@ -1,10 +1,12 @@
-# Blackout · Infinite habitat
+# Blackout · Flight corridors
 
 Press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. The previous /?flight link still works.
 
 One world unit is one metre. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
 The cylinder HUD reads 3,000 m/s at level cruise and 5,000 m/s at full boost. The jet covers 24 km/s at cruise and up to 40 km/s on boost. Shift still ramps up and releases back to cruise in about a second. Climb and steer as the landscape rises; launch height and heading are picked to leave room, not to fly the route for you. The previous flat worlds keep their original speeds.
+
+The gorge forks around ridges and rejoins further along the wall. Try `/?seed=73` for a low right turn or climb left over the saddle. The [flight guide](docs/blackout-cylinder-landscape.md) covers both routes and a tight neck on seed 34.
 
 Every normal launch and restart, including R and Fly again after impact, generates a fresh world. Resuming a paused flight or switching cameras keeps the current world. Cross the ridges to find plains, dunes, glaciers and sandstone country. The ground continues generating as you fly.
 
@@ -50,10 +52,10 @@ Run `npm run cylinder:profile` to compare Standard and Reduced screen detail. It
 
 ## Last published version
 
-Current release: **v0.14.0** (`Infinite habitat`)
-Roadmap chunk: **11.046** · Previous roadmap chunk: **11.045**
+Current release: **v0.15.0** (`Flight corridors`)
+Roadmap chunk: **11.047** · Previous roadmap chunk: **11.046**
 
-Recent changes from **11.046** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+Recent changes from **11.047** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 ## Archipelago terrain
 
