@@ -1,7 +1,7 @@
-import { Vector3 } from 'three'
+import { Vector3,Vector4 } from 'three'
 import { expect,it } from 'vitest'
 import { cylinderStep } from '../rebuild/cylinderCoordinates'
-import { landLighting } from '../rebuild/cylinderTubeLighting'
+import { aircraftLight,landLighting } from '../rebuild/cylinderTubeLighting'
 import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
 import { buildTubeLattice } from '../rebuild/cylinderTubeSurface'
 import { joinTubeShore } from '../rebuild/cylinderTubeShore'
@@ -52,4 +52,19 @@ it('projects distant peaks at their actual radius instead of their footprint on 
   const read=landLighting(lattice).subarray(2)
   expect(read[1]!/255).toBeCloseTo(.35/(2*.65*Math.sin(Math.PI/8)),2)
   expect(read[0]).toBe(0)
+})
+
+it('aligns flight lighting with the wall and restores the studio finish outside flight',()=>{
+  const key=new Vector4()
+  aircraftLight(0,120000,key)
+  expect(Math.hypot(key.x,key.y,key.z)).toBeCloseTo(1,7)
+  expect(key.x).toBeGreaterThan(0)
+  expect(key.w).toBeGreaterThan(.4)
+  const floor=key.w
+  aircraftLight(5000,120000,key)
+  expect(key.w).toBeGreaterThan(floor)
+  aircraftLight(9500,18000,key)
+  expect(key.w).toBe(1)
+  aircraftLight(Infinity,18000,key)
+  expect(key.w).toBe(-1)
 })

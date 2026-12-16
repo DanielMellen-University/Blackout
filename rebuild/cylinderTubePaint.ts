@@ -1,3 +1,4 @@
+import { wallKey } from './cylinderTubeLighting'
 import { provinces } from './cylinderTubeLandscape'
 
 // At this distance the shell is completely lost in the same light as the
@@ -91,7 +92,7 @@ export const habitatFragment=`
       vec3 sun=normalize(.92*up+.82*east+vec3(0.,0.,.46));
     #else
       vec3 east=normalize(cross(up,along));
-      vec3 sun=normalize(.92*up+.82*east+.46*cross(east,up));
+      vec3 sun=normalize(${wallKey[1]}*up+${wallKey[0]}*east+${wallKey[2]}*cross(east,up));
     #endif
     float altitude=data.x,bank=altitude-data.z;
     // Integer angular turns and whole periods at every axial rebase.
@@ -137,7 +138,7 @@ export const habitatFragment=`
       // The lateral projection of the key rises .92 per .82 east.
       // Compare it to the east horizon (packed slope / 2). A broad
       // source and a pixel-wide penumbra soften the moving terminator.
-      float pitch=.5*.92/.82;
+      float pitch=${.5*wallKey[1]/wallKey[0]};
       float penumbra=.17+min(.16,fwidth(horizons.y));
       float shadow=smoothstep(pitch-penumbra,pitch+penumbra,horizons.y);
       vec3 key=vec3(.98,.82,.60)*direct*(1.-.56*shadow);

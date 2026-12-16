@@ -57,3 +57,14 @@ function ridgeShelter(lattice:TubeLattice,out:Uint8Array){
     out[4*(first+columns)+3]=out[4*first+3]!
   }
 }
+
+// Across, inward, forward in the moving wall frame. Both materials use
+// this ratio, even while the cylinder is turning under the aircraft.
+export const wallKey=[.82,.92,.46] as const
+const length=Math.hypot(...wallKey)
+export function aircraftLight(clearance:number,radius:number,key:import('three').Vector4){
+  if(!Number.isFinite(clearance))return key.set(0,0,0,-1)
+  const height=Math.min(1,Math.max(0,clearance/Math.min(38000,.45*radius)))
+  const visibility=.52+.48*height*height*(3-2*height)
+  return key.set(wallKey[0]/length,wallKey[1]/length,wallKey[2]/length,visibility)
+}

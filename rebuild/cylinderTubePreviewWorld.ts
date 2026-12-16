@@ -3,6 +3,7 @@ import { setGroundHeightSampler } from '../src/world/ground'
 import { cylinderPace,cylinderRadius } from './cylinderCoordinates'
 import { createCylinderTerrain } from './cylinderTerrain'
 import { createTubeLandscape } from './cylinderTubeLandscape'
+import { aircraftLight } from './cylinderTubeLighting'
 import { habitatSky } from './cylinderTubePaint'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
@@ -148,6 +149,9 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
   return {world:{terrain,restart,get seed(){return seed},get launchY(){return active.launchY}},
     flight,launch,move,draw,crashAt,floor,pauseStreaming,dispose,
-    shadeJet(_a:number,_x:number,_z:number,key:T.Vector4){key.set(0,0,0,-1)},
+    shadeJet(clearance:number,_x:number,_z:number,key:T.Vector4){
+      if(regional&&Number.isFinite(clearance))aircraftLight(clearance,active.profile.radiusAt(z),key)
+      else key.set(0,0,0,-1)
+    },
     stats:snapshot,snapshot,prime,prepareRestart}
 }
