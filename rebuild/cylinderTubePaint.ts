@@ -167,6 +167,11 @@ export const habitatFragment=`
       vec3 rail=vec3(.22,.32,.37)+.18*sky;
       vec3 deck=mix(rail,glass,.40+.60*rib);
       color+=vec3(.18,.15,.10)*(1.-smoothstep(.040,.094,panel));
+      // Roll off snow and salt highlights before compositing emissive
+      // glass. Scale by the peak channel to preserve the mineral hue.
+      float peak=max(color.r,max(color.g,color.b));
+      float excess=max(0.,peak-.80);
+      color*=1.-(excess/max(.8,peak))*(excess/(excess+.20));
       color=mix(color,rail,frame)+(deck-rail)*min(pane,frame);
     #endif
     // Cool air separates close ridges. The far wall picks up progressively
