@@ -54,7 +54,6 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
       return mix(base,fin?amber:flare,band(beam,.09*(1.-t)));
     }
     base=mix(flare,pearl,smoothstep(.34,.86,v));
-    if(p.x<0.)base=mix(base,amber,band(length(q-vec2(-.12,.55)),.57));
     float ridge=max(.79-1.19*abs(t-.21),.65-.94*abs(t-.73));
     ridge+=.048*sin(25.*t+sign(p.x))+.023*cos(47.*t);
     base=mix(base,slate,1.-smoothstep(-.007,.007,v-ridge));
@@ -207,13 +206,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   if(pattern==20){
     // Tiger — asymmetric claws alternate from opposite edges.
     if(deck){
-      // Low, slanted eyes with dark vertical pupils.
-      float eye=abs(t-.5)-.192;
-      float lid=abs(v-.56-.34*eye)+.48*abs(eye);
-      base=mix(carbon,slate,smoothstep(.0,.4,lid));
-      base=mix(base,flare,band(lid,.104));
-      base=mix(base,amber,band(lid,.073));
-      return mix(base,carbon,band(eye,.022)*band(lid,.081));
+      // Three curved claw marks with staggered tips.
+      base=mix(carbon,slate,.38*v);
+      for(int i=0;i<3;i++){
+        float lane=float(i)-1.;
+        float along=(v-.51+.066*lane)*(1.+.23*abs(lane));
+        float cut=t-.49-.218*lane-.42*along+.32*along*along;
+        float width=.076*max(0.,1.-6.25*along*along);
+        base=mix(base,amber,band(cut,width));
+        base=mix(base,flare,band(cut+.23*width,.72*width));
+      }
+      return base;
     }
     if(!wing){
       float claw=t-.6+.2*sin(3.*v);
@@ -228,23 +231,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     return mix(base,pearl,band(h-.084,.02));
   }
   if(pattern==21){
-    // Naval markings: a port star and bars opposite a recognition band.
+    // The wing coordinates use absolute span, so both badges mirror.
     if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
     if(!wing){
       if(!fin)return pearl;
       base=mix(pearl,flare,smoothstep(.33,.35,v));
       return mix(base,carbon,band(v-.38,.06));
     }
-    if(p.x>0.){
-      base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
-      base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
-      base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
-      return insignia(q,base);
-    }
-    float stripe=t-.51+.13*(v-.5);
-    base=mix(base,carbon,band(stripe,.205));
-    base=mix(base,flare,band(stripe,.154));
-    return mix(base,amber,band(abs(stripe)-.103,.016));
+    base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
+    base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
+    base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
+    return insignia(q,base);
   }
   // Sakura — bright flowers on a curved lacquer stem.
   float stem=(deck?t:v)-.5+.17*sin(6.28318*(deck?v:t));

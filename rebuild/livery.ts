@@ -272,15 +272,18 @@ void main(){
         paint=mix(paint,carbon,horizonLines*band(r,.52));
       }
       if(pattern==7){
-        // A falcon mask with two swept brows and a gold hooked beak.
-        float crown=z+1.85;
-        float shield=max(x-.65+.38*abs(crown),abs(crown)-1.42);
-        paint=mix(paint,carbon,band(max(0.,shield+.04),.04));
-        float brow=abs(crown-.58*x-.16)+.32*x;
-        paint=mix(paint,flare,band(brow,.42)*band(x,.77));
-        paint=mix(paint,amber,band(crown-.51*x+.22,.068)*band(x-.31,.15));
-        float beak=max(x+.23*abs(crown+.49),x-.33*crown);
-        paint=mix(paint,amber,band(beak,.31));
+        // A single flight feather with split vanes and a curved shaft.
+        float along=(z+1.9)/1.49;
+        float shaft=p.x-.36*along+.17*along*along;
+        float vane=max(0.,1.-1.56*(along-.13)*(along-.13));
+        float width=(shaft<0.?.32:.46)*vane;
+        float barb=along-1.19*abs(shaft)+.21*shaft;
+        float notch=min(abs(barb+.48),min(abs(barb+.22),abs(barb-.09)));
+        float split=1.-band(notch,.18*abs(shaft));
+        paint=mix(paint,carbon,band(shaft,width+.064*vane));
+        paint=mix(paint,shaft<0.?slate:flare,band(shaft,width)*split);
+        paint=mix(paint,flare,band(abs(shaft)-width,.022)*band(along-.13,.75)*split);
+        paint=mix(paint,amber,band(shaft,.035)*band(along+.045,.891));
       }
       if(pattern==8){
         // A closed deck badge, clear of both the glass and the rear seam.
@@ -448,16 +451,16 @@ void main(){
           // Eclipse: one crescent on the body inside an inclined orbit.
           paint=mix(carbon,slate,.45*v);
           if(wing){
-            float orbit=v-.35-.48*t*t+.13*sign(p.x);
+            float orbit=v-.35-.48*t*t-.13;
             float halo=exp(-6.*abs(orbit));
             paint=mix(paint,flare,.46*halo);
             paint=mix(paint,flare,band(orbit,.048));
             paint=mix(paint,amber,band(orbit+.086,.011));
-            if(p.x<0.){
-              float satellite=length(vec2(x-4.46,z+1.57));
-              paint=mix(paint,carbon,band(satellite,.37));
-              paint=mix(paint,amber,band(satellite,.26));
-            }
+          }else if(fin){
+            // Span and longitudinal distance keep the red marks round on the swept fins.
+            float dotRadius=length(vec2(u-1.66,z+4.65));
+            paint=mix(paint,carbon,band(dotRadius,.44));
+            paint=mix(paint,vec3(1.,.2,.31),band(dotRadius,.33));
           }
         }else{
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
