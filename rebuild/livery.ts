@@ -448,16 +448,16 @@ void main(){
           // Eclipse: one crescent on the body inside an inclined orbit.
           paint=mix(carbon,slate,.45*v);
           if(wing){
-            float orbit=v-.35-.48*t*t+.13*sign(p.x);
+            float orbit=v-.35-.48*t*t-.13;
             float halo=exp(-6.*abs(orbit));
             paint=mix(paint,flare,.46*halo);
             paint=mix(paint,flare,band(orbit,.048));
             paint=mix(paint,amber,band(orbit+.086,.011));
-            if(p.x<0.){
-              float satellite=length(vec2(x-4.46,z+1.57));
-              paint=mix(paint,carbon,band(satellite,.37));
-              paint=mix(paint,amber,band(satellite,.26));
-            }
+          }else if(fin){
+            // Span and longitudinal distance keep the red marks round on the swept fins.
+            float dotRadius=length(vec2(u-1.66,z+4.65));
+            paint=mix(paint,carbon,band(dotRadius,.44));
+            paint=mix(paint,vec3(1.,.2,.31),band(dotRadius,.33));
           }
         }else{
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
