@@ -14,23 +14,19 @@ export const habitatVertex=`
   varying float connector;
   varying vec4 soil;
   varying vec3 mineral;
-  #ifndef WATER
-    uniform float windowOrigin;
-    attribute vec4 lighting;
-    varying vec2 ring;
-    varying vec3 along;
-    varying vec2 horizons;
-  #endif
+  uniform float windowOrigin;
+  attribute vec4 lighting;
+  varying vec2 ring;
+  varying vec3 along;
+  varying vec2 horizons;
   void province(float climate){
-    #ifndef WATER
-      // Angular offset to the first of three equal skylights. Interpolate
-      // the unit circle so the fill stays continuous across the chart cut.
-      float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
-      vec2 xy=(lighting.xy*255.-128.)/127.;
-      along=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
-      horizons=lighting.zw;
-      ring=vec2(cos(angle),sin(angle));
-    #endif
+    // Angular offset to the first of three equal skylights. Interpolate
+    // the unit circle so the fill stays continuous across the chart cut.
+    float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
+    vec2 xy=(lighting.xy*255.-128.)/127.;
+    along=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+    horizons=lighting.zw;
+    ring=vec2(cos(angle),sin(angle));
     float p=climate*${provinces.length-1}.;
     ${provinces.map(({soil,stone,snow},i)=>{
       const base=`vec4(${rgb(soil)},${snow}.)`
@@ -49,10 +45,13 @@ export const habitatFragment=`
   varying vec2 station;
   varying vec4 soil;
   varying vec3 mineral;
-  #ifndef WATER
-    varying vec2 ring;
-    varying vec3 along;
-    varying vec2 horizons;
+  varying vec2 ring;
+  varying vec3 along;
+  varying vec2 horizons;
+  #ifdef WATER
+    uniform float seaTime;
+    uniform bool reduced;
+  #else
     // Project each strip onto the local wall normal and tangent. The
     // chord to the strip is (1-cos(a), sin(a)) in this basis. Weighting
     // by its opening angle cancels the normalization and fades a strip
@@ -104,13 +103,8 @@ export const habitatFragment=`
     vec3 view=cameraPosition-point;
     float dist=length(view);
     view/=max(.01,dist);
-    #ifdef WATER
-      vec3 east=normalize(vec3(up.y,-up.x,0.));
-      vec3 sun=normalize(.92*up+.82*east+vec3(0.,0.,.46));
-    #else
-      vec3 east=normalize(cross(up,along));
-      vec3 sun=normalize(${wallKey[1]}*up+${wallKey[0]}*east+${wallKey[2]}*cross(east,up));
-    #endif
+    vec3 east=normalize(cross(up,along));
+    vec3 sun=normalize(${wallKey[1]}*up+${wallKey[0]}*east+${wallKey[2]}*cross(east,up));
     float altitude=data.x,bank=altitude-data.z;
     // Integer angular turns and whole periods at every axial rebase.
     vec2 uv=vec2(station.x,station.y/65.536);
@@ -125,13 +119,54 @@ export const habitatFragment=`
     float vein=fleck(vec2(29.*uv.x-uv.y*4.,8.*uv.y+uv.x*11.)
       +vec2(.14,-.21)*cloud+altitude*vec2(.000027,-.000042));
     #ifdef WATER
-      float shallow=1.-smoothstep(0.,5300.,-bank+380.*cloud);
-      vec3 color=mix(vec3(.032,.16,.28),vec3(.04,.74,.71),shallow*.82+.13*cloud);
-      float fresnel=pow(1.-clamp(dot(view,n),0.,1.),4.);
-      float shine=pow(max(0.,dot(view,reflect(-sun,n))),48.);
-      color=mix(color,vec3(.60,.86,.96),.46*fresnel);
-      color+=vec3(1.,.92,.71)*shine*(.45+.6*vein)+.039*vein;
-      color+=vec3(.4,.51,.44)*(1.-smoothstep(0.,150.,abs(bank+vein*160.)));
+      float depth=max(0.,-bank);
+      float openSea=smoothstep(4200.,9900.,depth);
+      float ice=1.-smoothstep(.01,.20,data.y);
+      float shoal=1.-smoothstep(20.,5100.,depth+330.*cloud);
+      float nearby=1.-smoothstep(31000.,165000.,dist);
+      float shelter=clamp(horizons.x+horizons.y,0.,1.);
+      // Integer turns in both axes keep the moving wave field continuous
+      // across the shell cut and all 65.536 km tile rebases.
+      vec2 swell=vec2(49.*uv.x+uv.y,2.*uv.y-11.*uv.x);
+      vec2 wind=vec2(81.*uv.x-uv.y,3.*uv.y+29.*uv.x);
+      float a=fleck(swell+vec2(.027,-.071)*seaTime+cloud*.24);
+      float b=fleck(wind-vec2(.044,.105)*seaTime+.31*a);
+      float chop=0.;
+      if(!reduced){
+        vec2 ripple=vec2(297.*uv.x+3.*uv.y,11.*uv.y-177.*uv.x);
+        chop=nearby*fleck(ripple+vec2(.08,-.23)*seaTime+.43*b);
+      }
+      float energy=(.23+.32*openSea+.14*shoal)*(1.-.6*shelter)*(.60+.40*nearby);
+      vec3 wave=normalize(n+energy*(east*(a+.42*chop)+along*(1.2*b-.45*a+.6*chop)));
+      vec3 ray=reflect(-view,wave);
+      float fresnel=pow(1.-clamp(dot(view,wave),0.,1.),3.);
+      // The reflected chord hits a second point on this same ring.
+      // Double its angle to locate that point relative to the skylights.
+      vec2 chord=vec2(dot(ray,up),dot(ray,east));
+      float spread=dot(chord,chord);
+      vec2 hit=vec2(1.,0.)+2.*chord.x*vec2(-chord.x,chord.y)/max(.001,spread);
+      float cosine=clamp(dot(hit,normalize(ring)),-1.,1.);
+      float strips=cosine*(4.*cosine*cosine-3.);
+      // Widen and dim unresolved highlights instead of tracing a
+      // high-contrast outline around each ripple at boost speed.
+      float clarity=1.-smoothstep(.22,1.35,fwidth(strips));
+      float glint=smoothstep(reduced?.05:.26,1.,strips)*smoothstep(.03,.26,spread)
+        *(.28+.72*clarity)*(.52+.48*nearby)
+        *smoothstep(0.,.18,chord.x)*(1.-.8*shelter);
+      vec3 reflected=mix(vec3(.47,.70,.85),mineral*.65+.22,shelter);
+      reflected+=vec3(.30,.24,.14)*glint;
+      vec3 bottom=mix(soil.rgb,mineral,.43)+.18*vein;
+      vec3 shelf=mix(vec3(.045,.67,.60),vec3(.40,.81,.86),ice);
+      shelf=mix(shelf,bottom,.58*(1.-smoothstep(0.,1400.,depth)));
+      vec3 deep=mix(vec3(.027,.29,.39),vec3(.014,.105,.255),openSea);
+      vec3 color=mix(deep,shelf,shoal)+vec3(.03,.10,.11)*(a+.7*b+.4*chop);
+      color=mix(color,reflected,.10+.49*fresnel);
+      float specular=pow(max(0.,dot(ray,sun)),reduced?16.:42.);
+      color+=vec3(1.,.93,.76)*(.14*glint+.38*specular)*(1.-.55*shelter);
+      // Breakers occur in exposed shallows, with no change to the
+      // actual contact surface. Avoid outlining the entire coastline.
+      float foam=(1.-smoothstep(40.,660.,depth))*smoothstep(-.09,.29,a+b+chop+.21*vein);
+      color=mix(color,vec3(.82,.96,.95),foam*(1.-shelter)*nearby*(reduced?.31:.76));
     #else
       float slope=clamp(1.-dot(n,up),0.,1.);
       float layer=altitude/5700.+.54*cloud+.21*vein;
@@ -145,7 +180,9 @@ export const habitatFragment=`
          (.045+.066*dry)*strata*(1.-smoothstep(.12,.52,fwidth(layer))));
       vec3 ground=soil.rgb*(.90+.58*cloud+.37*vein+.26*fractures+.47*grit);
       float beach=1.-smoothstep(60.,520.,bank+vein*330.);
-      ground=mix(ground,vec3(.89,.79,.59),.78*beach);
+      vec3 sand=mix(vec3(.87,.75,.55),vec3(.70,.88,.94),1.-smoothstep(.0,.17,data.y));
+      ground=mix(ground,sand,beach*(.46+.37*dry));
+      stone*=1.-.28*beach;
       float snow=smoothstep(.82,1.14,altitude/soil.a+.33*cloud+.25*vein+.18*fractures)
         *(1.-smoothstep(.19,.59,slope+.14*fractures));
       vec3 color=mix(mix(ground,stone,exposed),vec3(.86,.95,.99)+.09*vein,snow);

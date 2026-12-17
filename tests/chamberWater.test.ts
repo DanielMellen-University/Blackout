@@ -1,3 +1,7 @@
+import {createTubeWindow} from '../rebuild/cylinderTubeTiles'
+import {createTubeFlight} from '../rebuild/cylinderTubeFlight'
+import {createHabitatMotion} from '../rebuild/habitatMotion'
+import {advance,start} from '../rebuild/race'
 import {expect,it} from 'vitest'
 import {createHabitatProfile} from '../rebuild/cylinderTubeProfile'
 import {createTubeLandscape} from '../rebuild/cylinderTubeLandscape'
@@ -34,4 +38,40 @@ it('reserves rare, separated open-water routes between the glass strips',()=>{
   expect(seconds/count).toBeCloseTo(7,0)
   expect(count).toBeGreaterThanOrEqual(666)
   expect(count).toBeLessThanOrEqual(1000)
+})
+
+// Fly the same ocean from either coast in the actual contact window.
+// Normal Launch, the preceding tunnel and the dive are covered by --ocean.
+it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
+  const profile=createHabitatProfile(12),field=createTubeLandscape(12,profile)
+  const {mid,half,bearing}=field.ocean(1)!
+  const z=mid-dir*half
+  const {terrain,maintain}=createTubeWindow(profile,field,z,{},3,'follow')
+  const space=createTubeFlight(profile,profile.section(z).center)
+  const flight=createHabitatMotion(profile,space.flight.offset)
+  for(const boost of [false,true]){
+    maintain(z,0)
+    const jet=start(3000)
+    jet.x=wrapArc((bearing-profile.twistAt(z))*cylinderRadius)
+    jet.z=z;jet.y=19000
+    jet.attitude.set(0,dir<0?1:0,0,dir<0?0:1)
+    jet.hullPose.copy(jet.attitude);jet.direction.set(0,0,dir)
+    const keys=new Set(boost?['ShiftLeft']:[])
+    let crossing=0
+    for(let i=0;i<145&&dir*(jet.z-mid)<half+70000;i++){
+      const last=jet.z
+      advance(jet,keys,.08,terrain,flight)
+      maintain(jet.z,(jet.z-last)/.08)
+      expect(jet.state).toBe('flying')
+      expect(jet.tunnel).toBe(0)
+      expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(6000)
+      if(dir*(jet.z-mid)<half){
+        expect(terrain.isWater(jet.x,jet.z)).toBe(true)
+        crossing=jet.time
+      }
+    }
+    expect(dir*(jet.z-mid)).toBeGreaterThanOrEqual(half+70000)
+    if(boost)expect(crossing).toBeLessThan(5)
+    else expect(crossing).toBeGreaterThan(6)
+  }
 })

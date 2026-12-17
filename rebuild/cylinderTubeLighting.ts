@@ -4,7 +4,7 @@ import type { TubeShore } from './cylinderTubeShore'
 
 /** Recover the transported local axis from two perpendicular wall normals.
  * Calculated once per row, independent of render origin or tile resolution.
- * Keep the attribute local to the land material, including cut shore faces. */
+ * Share the attribute between land and water, including cut shore faces. */
 export function landLighting(lattice:TubeLattice,shore?:TubeShore){
   const {rows,span,columns,inward}=lattice
   const axis=new Vector3(),quarter=new Vector3()

@@ -109,7 +109,7 @@ it.each([[34,8],[34,14],[73,3]] as const)('matches both adjoining tile rims on s
   }
 })
 
-it('leaves worker contact buffers, water and legacy materials untouched when adding light',()=>{
+it('shares light across the coast without changing contact buffers or legacy materials',()=>{
   const profile=createHabitatProfile(34)
   const packet=buildTubeTileData(profile,createTubeLandscape(34,profile),3,true,[true,true])
   const delivered=structuredClone(packet,{transfer:tubeTileBuffers(packet)})
@@ -126,7 +126,7 @@ it('leaves worker contact buffers, water and legacy materials untouched when add
       const [land,water]=scene.scene.children as [Mesh,Mesh]
       expect(land.geometry.getAttribute('position').array).toBe(shore.rock)
       expect(water.geometry.getAttribute('position').array).toBe(shore.water)
-      expect(water.geometry.getAttribute('lighting')).toBeUndefined()
+      expect(water.geometry.getAttribute('lighting')).toBe(land.geometry.getAttribute('lighting'))
       const lighting=land.geometry.getAttribute('lighting')
       if(regional){
         expect(lighting.normalized).toBe(true)

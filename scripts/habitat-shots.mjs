@@ -10,7 +10,7 @@ const lighting=process.argv.includes('--lighting')
 const dir=process.env.HABITAT_OUT??(lighting?'artifacts/terrain/lighting':'artifacts/terrain/habitat')
 await mkdir(dir,{recursive:true})
 await build({mode:'production',logLevel:'error'})
-const server=await preview({preview:{host:'127.0.0.1',port:5358,strictPort:true},logLevel:'error'})
+const server=await preview({preview:{host:'127.0.0.1',port:Number(process.env.HABITAT_PORT??5358),strictPort:true},logLevel:'error'})
 let browser
 const shots=[],surfaces=[]
 try{
