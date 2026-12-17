@@ -457,10 +457,10 @@ void main(){
             paint=mix(paint,flare,band(orbit,.048));
             paint=mix(paint,amber,band(orbit+.086,.011));
           }else if(fin){
-            // Span and longitudinal distance keep the red marks round on the swept fins.
+            // Span and longitudinal distance keep the accent marks round on the swept fins.
             float dotRadius=length(vec2(u-1.66,z+4.65));
             paint=mix(paint,carbon,band(dotRadius,.44));
-            paint=mix(paint,vec3(1.,.2,.31),band(dotRadius,.33));
+            paint=mix(paint,amber,band(dotRadius,.33));
           }
         }else{
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
