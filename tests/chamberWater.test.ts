@@ -63,7 +63,7 @@ it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
       advance(jet,keys,.08,terrain,flight)
       maintain(jet.z,(jet.z-last)/.08)
       expect(jet.state).toBe('flying')
-      expect(jet.tunnel).toBe(0)
+      expect(jet.inGrid).toBe(false)
       expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(6000)
       if(dir*(jet.z-mid)<half){
         expect(terrain.isWater(jet.x,jet.z)).toBe(true)
