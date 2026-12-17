@@ -205,6 +205,12 @@ try{
   })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
   const tick=(ms=0)=>page.evaluate(dt=>window.cylinderSmoke.tick(dt),ms)
+  // A new habitat streams its launch tiles before handing the HUD to the
+  // pilot. Wait for that handoff without advancing simulation time.
+  const firstFlightFrame=async()=>{
+    await page.waitForFunction(()=>!document.getElementById('hud').hidden,null,{polling:25,timeout:30000})
+    return tick()
+  }
   const loseGraphics=()=>page.evaluate(()=>{
     const ext=document.querySelector('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')
     if(!ext)return false
@@ -298,7 +304,7 @@ try{
   await page.locator('#cancel').click()
   await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
-  state=await tick()
+  state=await firstFlightFrame()
   assert(state.live&&state.speed===3000&&state.agl>100)
   assert.equal(state.audio,0,'Default flight should not allocate audio')
   await page.evaluate(()=>window.cylinderSmoke.observe())
@@ -308,7 +314,8 @@ try{
     assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
-  assert(state.speed>4400&&state.speed<5000&&state.drive==='Boost')
+  // At 3,000 m/s, 0.54 s of habitat boost adds about 715 m/s.
+  assert(state.live&&state.speed>3700&&state.speed<3730&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail.endsWith('World 73'))
@@ -336,7 +343,7 @@ try{
   const drawsBeforeRestart=await seedDraws()
   await page.keyboard.press('r')
   await page.keyboard.press('r')
-  state=await tick()
+  state=await firstFlightFrame()
   assert.equal(await seedDraws(),drawsBeforeRestart+1,'Rapid R before the first flight frame generated two worlds')
   assert(state.live&&state.time==='0.00'&&state.speed===3000&&state.agl>100)
   if(jobsAtPause){
@@ -432,7 +439,7 @@ try{
     await page.locator('#cancel').click()
     assert.equal((await tick()).detail,state.detail)
     await page.getByRole('button',{name:'Fly again'}).click()
-    state=await tick()
+    state=await firstFlightFrame()
     assert(state.live&&state.time==='0.00')
   }else{
     console.log('Graphics-loss check skipped: this browser does not expose WEBGL_lose_context.')
@@ -454,7 +461,7 @@ try{
   assert(await page.locator('#play').evaluate(e=>e===document.activeElement))
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
-  state=await tick()
+  state=await firstFlightFrame()
   assert(state.live,'Launch did not work once the deck appeared')
   assert.equal(await seedDraws(),drawsBeforeHome+1,'Two presses of Launch started two worlds')
   await page.keyboard.press('Escape')
