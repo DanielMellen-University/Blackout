@@ -1,3 +1,4 @@
+import { landform,reliefRow } from './chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -57,7 +58,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    return {z,natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,region:reliefRow(z,seed),launch:wrapArc((origin-profile.twistAt(z))*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -123,7 +124,14 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const channel=3700+3600*s.sea-6400*shore+2000*fold+1250*cut-4100*tide*fjord+1800*dune*sand
     const shelf=channel+(1-s.mouth)*s.saddle*s.saddle*(8100+6300*lava)
     const floorHeight=(shelf+3300*ramp(1800,edge,across)+1400*red*bench)*(1-.62*s.narrow)
-    const bed=mix(floorHeight,divide*s.relief,toe)
+    // Keep the departure gorge and its two tested routes local to the
+    // launch. Elsewhere let the lower flank fall away into open ground.
+    const approach=(1-ramp(290000,460000,abs(z-home)))
+      *(1-ramp(40000,94000,abs(deltaArc(u,s.launch)*s.scale)))
+    const sector=Math.round(3*wrapArc(u-launchArc)/circumference)%3
+    const ground=landform(s.region[sector]!,angle,z,s.relief,mass,fold,cut,country)
+    const route=mix(min(ground,floorHeight),ground,ramp(edge,edge+toeSpan+32000,across))
+    const bed=mix(route,mix(floorHeight,divide*s.relief,toe),approach)
     const drainage=mix(bed,min(bed,channel-3900+fork*.14),inlet)
     const valley=s.branch?shapePass(s.branch,u,s.scale,drainage,fold,cut):drainage
     // Three long strips of glazing follow the twist of the habitat.
