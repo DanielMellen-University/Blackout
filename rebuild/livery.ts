@@ -228,22 +228,19 @@ void main(){
     if(region<.5 && y>.22 && z> -4.65 && z<(pattern==1?6.3:5.1)){
       float lane=x+.28*max(0.,z-3.7);
       if(pattern==1){
-        // Taper the stripe to a point ahead of the canopy and aft of the deck.
-        float width=.78-.17*smoothstep(.1,1.6,z)-.61*smoothstep(3.55,6.3,z)-.49*smoothstep(2.7,4.65,-z);
-        // Close all three bands before the V-shaped deck seam.
-        float across=max(x,width-z-4.19+1.08*x);
-        float edge=across-width;
-        if(edge<0.){
-          paint=carbon;
-          float stripe=across-.62*width;
-          if(stripe<0.)paint=flare;
-          paint=mix(paint,amber,band(across-.81*width,.045*width));
-          if(z<.55 && stripe<0.){
-            float arrow=z+1.34*abs(x);
-            paint=mix(paint,carbon,band(arrow+2.1,.105));
-            paint=mix(paint,amber,band(arrow+2.43,.065));
-          }
-        }
+        // Inset each layer from the same angled edges. The keyline stays
+        // the same thickness around the shoulders and the aft point.
+        float side=x-.61+.11*smoothstep(.1,1.6,z)+.21*max(-z-2.66,0.);
+        float nose=(x+.26*(z-6.21))*.968;
+        float aft=(1.08*x-z-4.14)*.68;
+        float edge=max(side,max(nose,aft));
+        float px=max(fwidth(edge),.001);
+        paint=mix(paint,carbon,1.-smoothstep(.065-px,.065+px,edge));
+        paint=mix(paint,amber,band(edge,.034));
+        float arrow=z+2.04+1.24*x;
+        vec3 core=mix(flare,carbon,band(arrow,.124));
+        core=mix(core,amber,band(arrow+.29,.061));
+        paint=mix(paint,core,1.-smoothstep(-.108-px,-.108+px,edge));
       }
       if(pattern==2){
         float split=abs(x-.32)+.21*abs(z+1.9);
