@@ -205,11 +205,16 @@ export const habitatFragment=`
       color*=1.+.86*floorWeight*(1.-luma)*(luma-.50);
       color=mix(color,rail,frame)+(deck-rail)*min(pane,frame);
     #endif
-    // Cool air separates close ridges. The far wall picks up progressively
-    // warmer scattered light toward the vanishing point.
-    float air=1.-exp(-dist*distanceScale*.0000037);
-    vec3 haze=mix(vec3(.46,.68,.85),${rgb(habitatSky)},smoothstep(270000.,890000.,dist*distanceScale));
-    color=mix(color,haze,.81*air);
+    // Keep opposite slopes legible, even high above a large chamber.
+    // Use the geometric wall frame on both sides of a shoreline. The
+    // shallow sightline through a valley picks up cooler scattered light.
+    float path=dist*distanceScale;
+    float acrossWall=smoothstep(.18,.88,abs(dot(view,up)));
+    float air=1.-exp(-path*.0000034);
+    float middle=smoothstep(32000.,195000.,path)*(1.-smoothstep(260000.,580000.,path));
+    vec3 scatter=mix(vec3(.43,.66,.84),vec3(.66,.76,.82),acrossWall);
+    vec3 haze=mix(scatter,${rgb(habitatSky)},smoothstep(290000.,860000.,path));
+    color=mix(color,haze,air*(.78-.17*middle*acrossWall));
     #ifndef WATER
     if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif
