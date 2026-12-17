@@ -1,8 +1,9 @@
 import type { ShaderMaterial } from 'three'
-import { applyPaint, patterns, readPaint, schemes, storageKey } from './paint'
+import { applyPaint, original, patterns, randomPattern, randomScheme, readPaint, resolvePaint, schemeNames, schemes, storageKey } from './paint'
 
 // Compact, palette-aware marks for the pattern picker.
-const marks:Record<typeof patterns[number],string>={
+const marks:Record<typeof patterns[number]|typeof randomPattern,string>={
+  [randomPattern]:'M10 6H27Q41 6 54 24Q59 29 66 29H74V22L90 32L74 42V35H66Q55 35 46 24Q33 12 27 12H10Z M10 29H27Q31 29 38 23L43 28Q35 35 27 35H10Z M50 12Q58 6 66 6H74V0L90 9L74 19V12H66Q60 12 55 17Z',
   Original:'M5 33 25 7H39L19 33Z M51 33 70 7H76L57 33Z M64 33 83 7H95L76 33Z',
   'Center stripe':'M40 0H60V40H40Z M32 0H35V40H32Z M65 0H68V40H65Z',
   'Split wings':'M0 0H49L15 40H0Z M85 0H100V40H51Z',
@@ -71,6 +72,12 @@ export function customize(material:ShaderMaterial){
     }
   }
   let saved=readPaint(), draft={...saved}
+  // Preview random fields with their most recent flight colors, or the factory finish.
+  let lastFlight=original
+  function startFlight(){
+    lastFlight=resolvePaint(saved)
+    applyPaint(material,lastFlight)
+  }
   function picker(id:string,group:string){
     const row=dialog.querySelector<HTMLElement>(group)!
     const buttons=Array.from(row.querySelectorAll('button'))
@@ -89,13 +96,15 @@ export function customize(material:ShaderMaterial){
     return ()=>show(Math.floor(buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')/pageSize))
   }
   function refresh(){
-    applyPaint(material,draft)
+    const scheme=draft.scheme===randomScheme?lastFlight.scheme:draft.scheme
+    const pattern=draft.pattern===randomPattern?lastFlight.pattern:draft.pattern
+    applyPaint(material,{pattern,scheme})
     dialog.querySelectorAll('button[data-choice]').forEach(button=>{
       const value=button.getAttribute('data-choice')
       button.setAttribute('aria-pressed',String(value===draft.pattern || value===draft.scheme))
     })
-    dialog.style.setProperty('--graphic',schemes[draft.scheme][3])
-    dialog.style.setProperty('--trim',schemes[draft.scheme][1])
+    dialog.style.setProperty('--graphic',schemes[scheme][3])
+    dialog.style.setProperty('--trim',schemes[scheme][1])
     dialog.querySelector('#finishName')!.textContent=display(draft.pattern)+'  /  '+draft.scheme
   }
   function restoreSaved(){
@@ -113,14 +122,15 @@ export function customize(material:ShaderMaterial){
     dialog.querySelector(group)!.append(button)
     return button
   }
-  patterns.forEach(pattern=>{
+  for(const pattern of [randomPattern,...patterns] as const){
     const button=option('#patterns',pattern,()=>draft.pattern=pattern)
     button.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" viewBox="0 0 100 40"><path fill-rule="evenodd" d="${marks[pattern]}"/></svg>`)
-  })
-  for(const scheme of Object.keys(schemes) as (keyof typeof schemes)[]){
+  }
+  for(const scheme of [randomScheme,...schemeNames] as const){
     const button=option('#schemes',scheme,()=>draft.scheme=scheme)
     const strip=document.createElement('span')
-    for(const color of schemes[scheme]){
+    const colors=scheme===randomScheme?['#ff5678','#ffc352','#b5f530','#47edff','#8569bf']:schemes[scheme]
+    for(const color of colors){
       const chip=document.createElement('i')
       chip.style.backgroundColor=color
       strip.append(chip)
@@ -155,5 +165,5 @@ export function customize(material:ShaderMaterial){
     restoreSaved()
     open.focus()
   }
-  return {dialog,pose}
+  return {dialog,pose,startFlight}
 }

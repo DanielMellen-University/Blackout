@@ -1,6 +1,6 @@
 import { expect,it,vi } from 'vitest'
 import { racingFinish } from '../rebuild/livery'
-import { applyPaint, patterns, schemes, readPaint, original } from '../rebuild/paint'
+import { applyPaint, patterns, schemes, readPaint, original, randomPattern, randomScheme, resolvePaint } from '../rebuild/paint'
 
 it('mixes every pattern with every five-pigment scheme and restores factory paint exactly',()=>{
   const m=racingFinish()
@@ -41,4 +41,27 @@ it('preserves existing paint IDs and loads the additional finishes',()=>{
       expect(readPaint()).toEqual(choice)
     }
   }finally{vi.unstubAllGlobals()}
+})
+
+it('defaults only absent preferences to random and preserves either saved random field',()=>{
+  try{
+    vi.stubGlobal('localStorage',{getItem:()=>null})
+    expect(readPaint()).toEqual({pattern:randomPattern,scheme:randomScheme})
+    for(const saved of [{pattern:randomPattern,scheme:'Solar'},{pattern:'Voltage',scheme:randomScheme},
+                        {pattern:randomPattern,scheme:randomScheme}]){
+      vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(saved)})
+      expect(readPaint()).toEqual(saved)
+    }
+  }finally{vi.unstubAllGlobals()}
+})
+
+it('samples only random fields, independently and from concrete paints',()=>{
+  const draw=vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(.999999).mockReturnValue(.999999)
+  expect(resolvePaint(original,draw)).toEqual(original)
+  expect(draw).not.toHaveBeenCalled()
+  const last=Object.keys(schemes).at(-1)
+  expect(resolvePaint({pattern:randomPattern,scheme:randomScheme},draw)).toEqual({pattern:'Original',scheme:last})
+  expect(resolvePaint({pattern:randomPattern,scheme:'Solar'},draw)).toEqual({pattern:patterns.at(-1),scheme:'Solar'})
+  expect(resolvePaint({pattern:'Kestrel',scheme:randomScheme},draw)).toEqual({pattern:'Kestrel',scheme:last})
+  expect(draw).toHaveBeenCalledTimes(4)
 })

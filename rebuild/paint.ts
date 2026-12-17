@@ -35,14 +35,35 @@ export const schemes={
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}
 export const storageKey='blackout.paint.v1'
-export function readPaint():Finish{
+export const schemeNames=Object.keys(schemes) as Finish['scheme'][]
+export const randomPattern='Random Pattern'
+export const randomScheme='Random Color Scheme'
+export type Preference={
+  pattern:Finish['pattern']|typeof randomPattern
+  scheme:Finish['scheme']|typeof randomScheme
+}
+
+export function readPaint():Preference{
   try{
-    const choice=JSON.parse(localStorage.getItem(storageKey) || 'null')
-    if(patterns.includes(choice?.pattern) && typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))
+    const stored=localStorage.getItem(storageKey)
+    if(stored===null)return {pattern:randomPattern,scheme:randomScheme}
+    const choice=JSON.parse(stored)
+    if((choice?.pattern===randomPattern || patterns.includes(choice?.pattern)) &&
+       (choice.scheme===randomScheme || (typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))))
       return {pattern:choice.pattern,scheme:choice.scheme}
   }catch{ /* Storage may be unavailable. */ }
   return {...original}
 }
+
+// Sample only on a new flight. The picker and the renderer never draw lots.
+export function resolvePaint(choice:Preference,random=Math.random):Finish{
+  const pick=<T>(pool:readonly T[])=>pool[Math.floor(random()*pool.length)]!
+  return {
+    pattern:choice.pattern===randomPattern?pick(patterns):choice.pattern,
+    scheme:choice.scheme===randomScheme?pick(schemeNames):choice.scheme
+  }
+}
+
 export function applyPaint(material:ShaderMaterial,choice:Finish){
   const uniforms=material.uniforms
   uniforms.pattern!.value=patterns.indexOf(choice.pattern)
