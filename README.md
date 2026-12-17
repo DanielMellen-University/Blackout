@@ -10,7 +10,7 @@ In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km 
 
 Gravity pulls toward the local wall, even in bends. Level cruise sinks gradually near the wall and barely drifts near the axis. Hard banks, inverted flight and heavy braking cost more altitude. Tap W to recover.
 
-As the white grid appears at a tunnel mouth, the jet eases onto a route through the bends. Boost and brake still work. Steering returns gradually as the grid fades on the way out.
+Fly the white grid tunnels manually. Gravity and automatic leveling switch off, so line up before the mouth and correct any drift yourself. Boost, brake and steering stay available throughout. Gravity eases back in after the exit.
 
 Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
 

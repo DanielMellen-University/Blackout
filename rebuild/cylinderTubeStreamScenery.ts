@@ -39,9 +39,10 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const seaTime=new T.Uniform(0),reduced=new T.Uniform(false)
   const start=tubeTileAt(home),distanceScale=new T.Uniform(1)
-  // Even through a bend the axial projection runs at least cos(.77), and
-  // shell-to-eye offsets can subtract at most 110 km along that axis.
-  const radius=regional?Math.ceil((habitatHorizon+110000)/(.71*tubeTileSpan)):tubeWindowRadius
+  // Over nine tiles we cross at most one connector and parts of two
+  // adjoining sweeps. Their projected losses total <83 km. Each end
+  // can tip a wall or camera by up to 175 km along the axis.
+  const radius=regional?Math.ceil((habitatHorizon+450000)/tubeTileSpan):tubeWindowRadius
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,

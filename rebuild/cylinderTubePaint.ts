@@ -3,8 +3,8 @@ import { provinces } from './cylinderTubeLandscape'
 
 // At this distance the shell is completely lost in the same light as the
 // open axis. Use the identical cutoff for CPU culling and the final fade.
-export const habitatHorizon=1_180_000
-export const habitatSky=0xfff0cf
+export const habitatHorizon=1_560_000
+export const habitatSky=0xe4edf0
 const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5)).join(',')+')'
 
 // Interpolate the broad soil and mineral palette per vertex. Keep deposits,
@@ -203,6 +203,6 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif
-    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1020000.,820000.,distanceScale),${habitatHorizon}.,dist)),1.);
+    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1240000.,990000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
 `

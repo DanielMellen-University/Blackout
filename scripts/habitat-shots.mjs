@@ -16,7 +16,7 @@ const shots=[],surfaces=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  const routes=ocean?['cruise','boost','brake']:lighting?[73,'saddle',34]:[73,'saddle',34,14,20,28,19,4,37,41,48]
+  const routes=ocean?['cruise','boost','brake']:lighting?[73,'saddle',34]:[73,'saddle',34,64,1,18,6,4,30,88,3,9]
   for(const route of routes){
     const seed=ocean?12:route==='saddle'?73:route
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
@@ -96,15 +96,15 @@ try{
       await page.keyboard.down('Shift')
       await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
       await page.keyboard.up('Shift')
-      await fly(188);await fly(6,'s');await fly(84);await fly(6,'w')
+      await fly(791);await fly(7,'s');await fly(73);await fly(6,'w')
       if(route==='cruise')await capture('estuary')
-      await fly(17)
+      await fly(40)
       const west=await capture(route+'-west')
       assert.equal(west.habitat,'ocean')
       if(route==='boost')await page.keyboard.down('Shift')
       if(route==='brake')await fly(10,'Space')
       let state=west
-      for(const [name,goal] of [['open',3550000],['east',3780000],['land',3890000]]){
+      for(const [name,goal] of [['open',7086000],['east',7320000],['land',7420000]]){
         while(state.station<goal){
           await fly(Math.min(10,Math.max(1,Math.floor((goal-state.station)/19500))))
           state=await page.evaluate(()=>window.blackoutTubePreview.snapshot())
@@ -152,6 +152,14 @@ try{
         if(label==='chamber')assert(s.diameter>1400000)
         else assert(s.diameter>=30000&&s.diameter<40000)
       }
+    }
+    if(seed===9){
+      await page.keyboard.down('Shift')
+      await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
+      await page.keyboard.up('Shift')
+      await fly(678)
+      const islands=await capture('islands')
+      assert.equal(islands.habitat,'archipelago')
     }
     assert.deepEqual(errors,[])
     await page.close()
