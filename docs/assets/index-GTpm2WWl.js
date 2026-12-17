@@ -178,7 +178,6 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
       return mix(base,fin?amber:flare,band(beam,.09*(1.-t)));
     }
     base=mix(flare,pearl,smoothstep(.34,.86,v));
-    if(p.x<0.)base=mix(base,amber,band(length(q-vec2(-.12,.55)),.57));
     float ridge=max(.79-1.19*abs(t-.21),.65-.94*abs(t-.73));
     ridge+=.048*sin(25.*t+sign(p.x))+.023*cos(47.*t);
     base=mix(base,slate,1.-smoothstep(-.007,.007,v-ridge));
@@ -331,13 +330,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   if(pattern==20){
     // Tiger — asymmetric claws alternate from opposite edges.
     if(deck){
-      // Low, slanted eyes with dark vertical pupils.
-      float eye=abs(t-.5)-.192;
-      float lid=abs(v-.56-.34*eye)+.48*abs(eye);
-      base=mix(carbon,slate,smoothstep(.0,.4,lid));
-      base=mix(base,flare,band(lid,.104));
-      base=mix(base,amber,band(lid,.073));
-      return mix(base,carbon,band(eye,.022)*band(lid,.081));
+      // Three curved claw marks with staggered tips.
+      base=mix(carbon,slate,.38*v);
+      for(int i=0;i<3;i++){
+        float lane=float(i)-1.;
+        float along=(v-.51+.066*lane)*(1.+.23*abs(lane));
+        float cut=t-.49-.218*lane-.42*along+.32*along*along;
+        float width=.076*max(0.,1.-6.25*along*along);
+        base=mix(base,amber,band(cut,width));
+        base=mix(base,flare,band(cut+.23*width,.72*width));
+      }
+      return base;
     }
     if(!wing){
       float claw=t-.6+.2*sin(3.*v);
@@ -352,23 +355,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     return mix(base,pearl,band(h-.084,.02));
   }
   if(pattern==21){
-    // Naval markings: a port star and bars opposite a recognition band.
+    // The wing coordinates use absolute span, so both badges mirror.
     if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
     if(!wing){
       if(!fin)return pearl;
       base=mix(pearl,flare,smoothstep(.33,.35,v));
       return mix(base,carbon,band(v-.38,.06));
     }
-    if(p.x>0.){
-      base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
-      base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
-      base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
-      return insignia(q,base);
-    }
-    float stripe=t-.51+.13*(v-.5);
-    base=mix(base,carbon,band(stripe,.205));
-    base=mix(base,flare,band(stripe,.154));
-    return mix(base,amber,band(abs(stripe)-.103,.016));
+    base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
+    base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
+    base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
+    return insignia(q,base);
   }
   // Sakura — bright flowers on a curved lacquer stem.
   float stem=(deck?t:v)-.5+.17*sin(6.28318*(deck?v:t));
@@ -622,15 +619,18 @@ void main(){
         paint=mix(paint,carbon,horizonLines*band(r,.52));
       }
       if(pattern==7){
-        // A falcon mask with two swept brows and a gold hooked beak.
-        float crown=z+1.85;
-        float shield=max(x-.65+.38*abs(crown),abs(crown)-1.42);
-        paint=mix(paint,carbon,band(max(0.,shield+.04),.04));
-        float brow=abs(crown-.58*x-.16)+.32*x;
-        paint=mix(paint,flare,band(brow,.42)*band(x,.77));
-        paint=mix(paint,amber,band(crown-.51*x+.22,.068)*band(x-.31,.15));
-        float beak=max(x+.23*abs(crown+.49),x-.33*crown);
-        paint=mix(paint,amber,band(beak,.31));
+        // A single flight feather with split vanes and a curved shaft.
+        float along=(z+1.9)/1.49;
+        float shaft=p.x-.36*along+.17*along*along;
+        float vane=max(0.,1.-1.56*(along-.13)*(along-.13));
+        float width=(shaft<0.?.32:.46)*vane;
+        float barb=along-1.19*abs(shaft)+.21*shaft;
+        float notch=min(abs(barb+.48),min(abs(barb+.22),abs(barb-.09)));
+        float split=1.-band(notch,.18*abs(shaft));
+        paint=mix(paint,carbon,band(shaft,width+.064*vane));
+        paint=mix(paint,shaft<0.?slate:flare,band(shaft,width)*split);
+        paint=mix(paint,flare,band(abs(shaft)-width,.022)*band(along-.13,.75)*split);
+        paint=mix(paint,amber,band(shaft,.035)*band(along+.045,.891));
       }
       if(pattern==8){
         // A closed deck badge, clear of both the glass and the rear seam.
@@ -798,16 +798,16 @@ void main(){
           // Eclipse: one crescent on the body inside an inclined orbit.
           paint=mix(carbon,slate,.45*v);
           if(wing){
-            float orbit=v-.35-.48*t*t+.13*sign(p.x);
+            float orbit=v-.35-.48*t*t-.13;
             float halo=exp(-6.*abs(orbit));
             paint=mix(paint,flare,.46*halo);
             paint=mix(paint,flare,band(orbit,.048));
             paint=mix(paint,amber,band(orbit+.086,.011));
-            if(p.x<0.){
-              float satellite=length(vec2(x-4.46,z+1.57));
-              paint=mix(paint,carbon,band(satellite,.37));
-              paint=mix(paint,amber,band(satellite,.26));
-            }
+          }else if(fin){
+            // Span and longitudinal distance keep the red marks round on the swept fins.
+            float dotRadius=length(vec2(u-1.66,z+4.65));
+            paint=mix(paint,carbon,band(dotRadius,.44));
+            paint=mix(paint,vec3(1.,.2,.31),band(dotRadius,.33));
           }
         }else{
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
