@@ -8,7 +8,8 @@ import { createHabitatMotion } from '../rebuild/habitatMotion'
 
 const profile=createHabitatProfile(73)
 const motion=createHabitatMotion(profile,()=>{})
-const space={...motion,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
+// This test rig translates in a straight, unbounded air column.
+const space={...motion,guide:undefined,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
   p.x+=x;p.y+=y;p.z+=z
 }}
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}

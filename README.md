@@ -8,7 +8,11 @@ One world unit is one metre. The fictional jet measures 15.7 m from nose to tail
 
 In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km across the terrain each second. The simulation scales travel by 24. A full five-second boost takes a level jet past 240 km/s across the ground. Nitro has no speed cap. Release Shift to coast and allow 20 seconds for a full recharge. The 11,000 mark is the end of the dial.
 
-Gravity pulls toward the wall and weakens near the axis. Level flight trims out that pull at cruise. Hard banks, inverted flight and heavy braking cost altitude. Tap W to recover. Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
+Gravity pulls toward the local wall, even in bends. Level cruise sinks gradually near the wall and barely drifts near the axis. Hard banks, inverted flight and heavy braking cost more altitude. Tap W to recover.
+
+As the white grid appears at a tunnel mouth, the jet eases onto a route through the bends. Boost and brake still work. Steering returns gradually as the grid fades on the way out.
+
+Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
 
 The gorge forks around ridges and rejoins further along the wall. Follow the water or climb over the saddle.
 

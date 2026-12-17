@@ -1,9 +1,12 @@
 import { cylinderRadius,wrapArc } from './cylinderCoordinates'
+import { ramp } from './terrainNoise'
 import { habitatScale } from './habitatDynamics'
 import type { createHabitatProfile } from './cylinderTubeProfile'
 import type { FlightSpace } from './race'
 
 export const axisReserve=8500
+// The painted grid fades from 10 to 32 km beyond each bend.
+const gridEdge=32000,deckHeight=1200
 
 /** Integrate in true metres around the shell. The inside of a bend has a
  * shorter path than its outside. Correct the station increment for that
@@ -18,6 +21,26 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
       const span=profile.radiusAt(station)-axisReserve
       const radial=Math.min(1,Math.max(0,1-height/span))
       return 11000*radial*radial*(2-radial)
+    },
+    // Signed authority also remembers which end we entered, across the
+    // change of chamber at the centre of the bend. Fade over the grid apron.
+    guide(jet){
+      const z=jet.z,bay=profile.chamber(z)
+      const bend=z-bay.lo<bay.hi-z?bay.a:bay.b
+      const half=2*bend.leg,along=z-bend.station
+      const depth=half-Math.abs(along)
+      if(depth<=-gridEdge)return 0
+      const sign=Math.sign(jet.tunnel||jet.direction.z)
+      if(!sign||(!jet.tunnel&&depth<0&&sign*along>0))return 0
+
+      // Follow the local tangent at a safe radius, leaving the pilot's
+      // meridian free. Pull inward before the terrain returns at the exit.
+      const exit=half-sign*along
+      const room=bend.throat-deckHeight-axisReserve
+      const lane=axisReserve+1500+Math.min(6300,room*.32-1500)*ramp(95000,195000,exit)
+      const error=profile.radiusAt(z,bay)-jet.y-lane
+      jet.route.set(0,Math.max(-.32,Math.min(.65,error/26500)),sign).normalize()
+      return sign*ramp(-gridEdge,sign*along<0?-10000:0,depth)
     },
     move(p,across,up,forward){
       const z=p.z,bay=profile.chamber(z)

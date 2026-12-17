@@ -28,6 +28,10 @@ const follow=(from:number,to:number,rate:number,dt:number)=>to+(from-to)*exp(-ra
 /** Integrate body angular velocity as a single local rotation. Wing lean
  * represents the lateral load. Manual roll rotates the control frame. */
 export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:number,dt:number,gravity:number){
+  const guidance=abs(j.tunnel),manual=1-guidance
+  // Release accumulated stick pressure in the tunnel. Holding a key
+  // through the exit winds it up again as authority returns.
+  if(guidance===1)turn=pitch=roll=0
   const inputs=j.command
   inputs.x=pressure(inputs.x,pitch,dt,.36)
   inputs.y=pressure(inputs.y,turn,dt,.36)
@@ -35,12 +39,12 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   const speedRatio=j.speed/habitatCruise
   // Retain authority at speed, while the radius of a full turn grows.
   const authority=min(1.22,sqrt(.48+.52*speedRatio))
-  const yawRate=1.52*authority*response(inputs.y)
-  j.pitchRate=1.32*authority*response(inputs.x)
-  j.rollRate=1.65*response(inputs.z)
-  j.steer=inputs.y
+  const yawRate=manual*1.52*authority*response(inputs.y)
+  j.pitchRate=manual*1.32*authority*response(inputs.x)
+  j.rollRate=manual*1.65*response(inputs.z)
+  j.steer=manual*inputs.y
   if(turn||roll)j.levelDelay=levelAfter
-  else if(Number.isFinite(j.levelDelay)){
+  else if(!guidance&&Number.isFinite(j.levelDelay)){
     j.levelDelay-=dt
     if(j.levelDelay<=0){
       const {x,y,z,w}=j.attitude
@@ -54,6 +58,13 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   const rate=axis.length()
   if(rate>0)j.attitude.multiply(rotation.setFromAxisAngle(axis.multiplyScalar(1/rate),rate*dt)).normalize()
   target.copy(nose).applyQuaternion(j.attitude)
+  if(guidance){
+    // Shortest swing from the current nose, without imposing a new roll.
+    rotation.setFromUnitVectors(target,j.route).multiply(j.attitude)
+    const angle=j.attitude.angleTo(rotation)
+    j.attitude.rotateTowards(rotation,guidance*min(1.85,angle*9)*dt)
+    target.copy(nose).applyQuaternion(j.attitude)
+  }
   j.pitch=Math.asin(min(1,max(-1,target.y)))
   if(abs(target.y)<.99999999)j.yaw=Math.atan2(target.x,target.z)
   const load=yawRate*yawRate+j.pitchRate*j.pitchRate
@@ -72,6 +83,9 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   // Only climbing or diving under pilot power changes the speed trim.
   const climb=target.y
   target.y-=j.sink/(habitatScale*j.speed)
+  // The guide can arrest a drift before the nose catches up at boost.
+  // Translation still uses the ordinary speed, swept hull and bend metric.
+  if(guidance)target.lerp(j.route,guidance)
   j.direction.lerp(target.normalize(),1-exp(-dt*38/authority)).normalize()
   if(power<=0)j.boostReleased=true
   j.burning=power>0&&j.boostReleased&&j.reserve>0
