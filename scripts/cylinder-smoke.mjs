@@ -38,7 +38,7 @@ async function checkSavedHangarFocus(browser){
     await narrow.locator('#ptNext').press('Enter')
     assert.equal(await narrow.locator('#patterns button:visible').first().textContent(),'Voltage')
     await narrow.locator('#ctPrev').press('Enter')
-    assert.equal(await narrow.locator('#schemes button:visible').count(),4)
+    assert.equal(await narrow.locator('#schemes button:visible').count(),12)
     assert.equal(await chosen.textContent(),'Slipstream','Browsing changed the selected pattern')
     await narrow.locator('#ptPrev').press('Enter')
     await narrow.locator('#ctNext').press('Enter')

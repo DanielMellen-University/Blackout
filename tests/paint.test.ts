@@ -33,8 +33,9 @@ it('preserves existing paint IDs and loads the additional finishes',()=>{
   expect(patterns.length+1).toBe(2*12)
   expect(new Set(patterns).size).toBe(patterns.length)
   expect(patterns.slice(0,13)).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'])
-  expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen','Foundry','Seabird','Gilded','Ube',
-    'Porcelain','Wasabi','Magma','Horizon','Peony','Patina','Infrared','Monochrome','Ultraviolet','Dune','Icebreaker'])
+  expect(Object.keys(schemes).length+1).toBe(3*12)
+  expect(Object.keys(schemes).slice(0,26)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen','Foundry','Seabird','Gilded','Ube',
+    'Porcelain','Wasabi','Magma','Horizon','Peony','Infrared','Monochrome','Ultraviolet','Dune','Icebreaker'])
   try{
     for(const choice of [original,{pattern:'Sunburst',scheme:'Sorbet'},{pattern:'Kestrel',scheme:'Midnight'},{pattern:'Slipstream',scheme:'Foundry'},
       {pattern:'Tidal',scheme:'Seabird'},{pattern:'Hive',scheme:'Gilded'},
@@ -66,4 +67,45 @@ it('samples only random fields, independently and from concrete paints',()=>{
   expect(resolvePaint({pattern:randomPattern,scheme:'Solar'},draw)).toEqual({pattern:patterns.at(-1),scheme:'Solar'})
   expect(resolvePaint({pattern:'Kestrel',scheme:randomScheme},draw)).toEqual({pattern:'Kestrel',scheme:last})
   expect(draw).toHaveBeenCalledTimes(4)
+})
+
+it('replaces only Patina, even when storage is read only',()=>{
+  const setItem=vi.fn()
+  try{
+    expect(schemes).not.toHaveProperty('Patina')
+    for(const scheme of Object.keys(schemes)){
+      const choice={pattern:'Slipstream',scheme}
+      vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(choice),setItem})
+      expect(readPaint()).toEqual(choice)
+    }
+    expect(setItem).not.toHaveBeenCalled()
+    vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({pattern:'Slipstream',scheme:'Patina'}),setItem})
+    const expected={pattern:'Slipstream',scheme:'Lagoon'}
+    expect(readPaint()).toEqual(expected)
+    expect(setItem).toHaveBeenCalledWith('blackout.paint.v1',JSON.stringify(expected))
+    setItem.mockImplementation(()=>{throw Error('blocked')})
+    expect(readPaint()).toEqual(expected)
+  }finally{vi.unstubAllGlobals()}
+})
+
+it('keeps page three additions legible against both bodywork and dark trim',()=>{
+  function luminance(hex:string){
+    const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    const [r,g,b]=rgb.map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+    return .2126*r+.7152*g+.0722*b+.05
+  }
+  for(const colors of Object.values(schemes).slice(26)){
+    const [body,trim,,graphic,accent]=colors.map(luminance)
+    expect(Math.max(body/graphic,graphic/body)).toBeGreaterThan(4)
+    expect(graphic/trim).toBeGreaterThan(3)
+    expect(accent/trim).toBeGreaterThan(5)
+  }
+})
+
+it('uses the red Icebreaker pinstripe on the shared flight material',()=>{
+  expect(schemes.Icebreaker).toEqual(['#112d40','#03121a','#356785','#9ef4ff','#ff2537'])
+  const m=racingFinish()
+  applyPaint(m,{pattern:'Kestrel',scheme:'Icebreaker'})
+  expect(m.uniforms.amber!.value.toArray().map((c:number)=>Math.round(c*255))).toEqual([255,37,55])
+  m.dispose()
 })
