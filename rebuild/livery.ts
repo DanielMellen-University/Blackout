@@ -287,13 +287,6 @@ void main(){
         paint=mix(paint,carbon,band(chevron,.12)*band(badge,.67));
         paint=mix(paint,pearl,band(chevron+.204,.04)*band(badge,.69));
       }
-      if(pattern==9){
-        float wave=z+1.97-.31*sin(p.x*4.);
-        float taper=1.-smoothstep(.31,.94,x);
-        paint=mix(paint,carbon,band(wave,.63*taper));
-        paint=mix(paint,flare,band(wave,.32*taper));
-        paint=mix(paint,amber,band(wave+.48*taper,.042*taper));
-      }
       if(pattern==10){
         float hex=max(x,.5*x+.866*abs(z+1.97));
         paint=mix(paint,carbon,band(hex,.68));
