@@ -266,11 +266,16 @@ void main(){
         float horizonLines=band(z+2.04,.024)+band(z+2.18,.036)+band(z+2.33,.048);
         paint=mix(paint,carbon,horizonLines*band(r,.52));
       }
-      if(pattern==7 && z<.3){
-        float crest=abs(z+1.94+1.7*x)+.53*x;
-        paint=mix(paint,carbon,band(crest,.68));
-        paint=mix(paint,flare,band(crest,.44));
-        paint=mix(paint,amber,band(crest,.1));
+      if(pattern==7){
+        // A falcon mask with two swept brows and a gold hooked beak.
+        float crown=z+1.85;
+        float shield=max(x-.65+.38*abs(crown),abs(crown)-1.42);
+        paint=mix(paint,carbon,band(max(0.,shield+.04),.04));
+        float brow=abs(crown-.58*x-.16)+.32*x;
+        paint=mix(paint,flare,band(brow,.42)*band(x,.77));
+        paint=mix(paint,amber,band(crown-.51*x+.22,.068)*band(x-.31,.15));
+        float beak=max(x+.23*abs(crown+.49),x-.33*crown);
+        paint=mix(paint,amber,band(beak,.31));
       }
       if(pattern==8){
         // A closed deck badge, clear of both the glass and the rear seam.
@@ -296,11 +301,13 @@ void main(){
         paint=mix(paint,flare,band(hex,.38));
       }
       if(pattern==11){
-        float bolt=z+1.95;
-        float offset=p.x-.58*bolt+clamp(3.*bolt,-.36,.36);
-        float width=max(0.,1.-abs(bolt)*.85);
-        paint=mix(paint,carbon,band(offset,.49*width));
-        paint=mix(paint,flare,band(offset,.31*width));
+        // Stacked capacitor bars, broken by a single energized bus.
+        float bus=abs(z+1.93);
+        float frame=max(x+.21*max(0.,bus-.94),.38*bus);
+        paint=mix(paint,carbon,band(frame,.57));
+        float bars=band(mod(z+2.04,.32)-.16,.104)*band(x-.31,.155)*band(bus,1.14);
+        paint=mix(paint,mix(flare,amber,smoothstep(.2,1.23,bus)),bars);
+        paint=mix(paint,amber,band(x,.047)*band(bus,1.29));
       }
       if(pattern==12){
         vec2 moon=vec2(p.x,z+1.94);
@@ -358,22 +365,19 @@ void main(){
         if(v<.14)paint=mix(paint,slate,.53);
         if(v>.94)paint=carbon;
       }else if(pattern==7){
-        // Three overlapping, tapered flight feathers with contrasting tips.
-        float span=fin?u-.64:(wing?x-2.14:x-1.33);
-        float t=span/(fin?1.96:(wing?4.34:2.68));
-        float sweep=v-.29*t;
-        paint=mix(pearl,slate,smoothstep(.4,1.,t));
-        for(int i=0;i<3;i++){
-          float base=float(i)*.255;
-          float plume=sweep-base;
-          float width=.21*clamp(1.3-t*1.47+.12*float(i),0.,1.);
-          if(plume>0. && plume<width){
-            paint=carbon;
-            if(plume<width*.67)paint=i==1?amber:flare;
-          }
-        }
-        if(t>.76+.18*v)paint=carbon;
-        paint=mix(paint,flare,band(t-.76-.18*v,.026));
+        // A swept leading edge breaks into individually notched primaries.
+        float span=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
+        float arch=v-.58+.29*span-.22*sin(3.14159*span);
+        paint=mix(slate,pearl,smoothstep(.05,.78,v));
+        paint=mix(paint,carbon,smoothstep(-.08,-.06,arch));
+        paint=mix(paint,flare,band(arch-.08,.099));
+        paint=mix(paint,amber,band(arch+.05,.015));
+        float quill=(span+.40*v)*(wing?6.:4.);
+        float feather=abs(fract(quill)-.5);
+        float notch=v-.43+.21*span+.49*feather;
+        paint=mix(paint,carbon,1.-smoothstep(-.012,.012,notch));
+        paint=mix(paint,flare,band(notch+.065,.027)*smoothstep(.08,.18,v));
+        if(span>.85+.10*v)paint=carbon;
       }else if(pattern==8){
         // One long, closed ribbon per foil. The pigment ends inboard
         // rather than being cut off by the shape of the wing or fin.
@@ -409,10 +413,17 @@ void main(){
           paint=mix(paint,amber,band(hex-.355,.025)*smoothstep(.2,.68,t));
           if(v<.11||v>.92)paint=carbon;
         }else if(pattern==11){
-          float bolt=v-.51-.99*(t-.5)+clamp(4.6*(t-.51),-.28,.28);
-          paint=bolt<0.?carbon:pearl;
-          paint=mix(paint,flare,band(bolt,.156));
-          paint=mix(paint,amber,band(bolt+.21,.021));
+          // Offset lightning forks cut through a dark field. The fine
+          // conductors follow the hard breaks of the broad main flash.
+          float jolt=.47*clamp((t-.30)*9.,0.,1.)+.36*clamp((t-.67)*12.,0.,1.);
+          float flash=v-.21-1.38*t+jolt;
+          paint=mix(carbon,slate,smoothstep(.18,.81,abs(flash)));
+          paint=mix(paint,pearl,band(flash+.144,.044));
+          paint=mix(paint,flare,band(flash,.102));
+          paint=mix(paint,amber,band(flash-.153,.017));
+          float lead=t+.24*v;
+          paint=mix(paint,carbon,band(lead-.27,.086)+band(lead-1.04,.086));
+          paint=mix(paint,amber,band(lead-.27,.023)+band(lead-1.04,.023));
         }else{
           // Concentric wing insignia, repeated on a smaller scale aft.
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
