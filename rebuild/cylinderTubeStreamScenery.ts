@@ -45,7 +45,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,
-        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,seaTime,reduced,gridWeight:field.gridWeight,windowOrigin:field.windowOrigin})
+        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,seaTime,reduced,gridWeight:field.gridWeight})
       visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
     },
     removed(t){

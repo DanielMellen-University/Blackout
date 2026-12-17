@@ -14,19 +14,13 @@ export const habitatVertex=`
   varying float connector;
   varying vec4 soil;
   varying vec3 mineral;
-  uniform float windowOrigin;
   attribute vec4 lighting;
-  varying vec2 ring;
   varying vec3 along;
   varying vec2 horizons;
   void province(float climate){
-    // Angular offset to the first of three equal skylights. Interpolate
-    // the unit circle so the fill stays continuous across the chart cut.
-    float angle=6.28318530718*(windowOrigin+1./6.-chart.x);
     vec2 xy=(lighting.xy*255.-128.)/127.;
     along=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
     horizons=lighting.zw;
-    ring=vec2(cos(angle),sin(angle));
     float p=climate*${provinces.length-1}.;
     ${provinces.map(({soil,stone,snow},i)=>{
       const base=`vec4(${rgb(soil)},${snow}.)`
@@ -40,38 +34,16 @@ export const habitatVertex=`
 export const habitatFragment=`
   varying float connector;
   uniform sampler2D grain;
-  uniform float windowOrigin,distanceScale;
+  uniform float distanceScale;
   varying vec3 point,rockNormal,upDraft,data;
   varying vec2 station;
   varying vec4 soil;
   varying vec3 mineral;
-  varying vec2 ring;
   varying vec3 along;
   varying vec2 horizons;
   #ifdef WATER
     uniform float seaTime;
     uniform bool reduced;
-  #else
-    // Project each strip onto the local wall normal and tangent. The
-    // chord to the strip is (1-cos(a), sin(a)) in this basis. Weighting
-    // by its opening angle cancels the normalization and fades a strip
-    // as it becomes edge-on, without a singularity directly on the deck.
-    float skyFill(vec2 surface){
-      const mat2 third=mat2(-.5,.8660254,-.8660254,-.5);
-      vec2 a=normalize(ring),b=third*a,c=third*b;
-      vec3 light=surface.x*(1.-vec3(a.x,b.x,c.x))+surface.y*vec3(a.y,b.y,c.y);
-      return dot(max(light,vec3(0.)),vec3(1./3.));
-    }
-    // Integral of a periodic strip. Filtering the unwrapped coordinate
-    // preserves the mean light when a pixel spans several frames.
-    float covered(float x,float width){
-      return floor(x)*width+min(fract(x),width);
-    }
-    float strip(float x,float halfWidth){
-      float span=max(.00001,fwidth(x));
-      float lo=x+halfWidth-.5*span;
-      return clamp((covered(lo+span,2.*halfWidth)-covered(lo,2.*halfWidth))/span,0.,1.);
-    }
   #endif
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
   float line(float q,float width){
@@ -115,9 +87,12 @@ export const habitatFragment=`
       return;
     }
     #endif
-    float cloud=fleck(vec2(uv.x*5.+uv.y,uv.y*2.-uv.x*3.)+altitude*0.000014);
-    float vein=fleck(vec2(29.*uv.x-uv.y*4.,8.*uv.y+uv.x*11.)
-      +vec2(.14,-.21)*cloud+altitude*vec2(.000027,-.000042));
+    // Match the axial period to broad features around the shell. Only
+    // use integer turns so tile rebases and the angular wrap stay exact.
+    float nearDetail=1.-smoothstep(54000.,380000.,dist);
+    float cloud=fleck(vec2(uv.x*29.+uv.y,uv.y-uv.x*19.)+altitude*.000006);
+    float vein=fleck(vec2(92.*uv.x-uv.y*3.,4.*uv.y+uv.x*57.)
+      +vec2(.14,-.21)*cloud+altitude*vec2(.000012,-.000016))*(.38+.62*nearDetail);
     #ifdef WATER
       float depth=max(0.,-bank);
       float openSea=smoothstep(4200.,9900.,depth);
@@ -140,21 +115,11 @@ export const habitatFragment=`
       vec3 wave=normalize(n+energy*(east*(a+.42*chop)+along*(1.2*b-.45*a+.6*chop)));
       vec3 ray=reflect(-view,wave);
       float fresnel=pow(1.-clamp(dot(view,wave),0.,1.),3.);
-      // The reflected chord hits a second point on this same ring.
-      // Double its angle to locate that point relative to the skylights.
-      vec2 chord=vec2(dot(ray,up),dot(ray,east));
-      float spread=dot(chord,chord);
-      vec2 hit=vec2(1.,0.)+2.*chord.x*vec2(-chord.x,chord.y)/max(.001,spread);
-      float cosine=clamp(dot(hit,normalize(ring)),-1.,1.);
-      float strips=cosine*(4.*cosine*cosine-3.);
-      // Widen and dim unresolved highlights instead of tracing a
-      // high-contrast outline around each ripple at boost speed.
-      float clarity=1.-smoothstep(.22,1.35,fwidth(strips));
-      float glint=smoothstep(reduced?.05:.26,1.,strips)*smoothstep(.03,.26,spread)
-        *(.28+.72*clarity)*(.52+.48*nearby)
-        *smoothstep(0.,.18,chord.x)*(1.-.8*shelter);
-      vec3 reflected=mix(vec3(.47,.70,.85),mineral*.65+.22,shelter);
-      reflected+=vec3(.30,.24,.14)*glint;
+      // A broad sky lobe follows the local vertical, with a darker
+      // horizon where the terrain blocks the sky.
+      float glint=smoothstep(.12,.94,dot(ray,up))*(1.-.8*shelter);
+      vec3 reflected=mix(vec3(.45,.70,.87),mineral*.65+.20,shelter);
+      reflected+=vec3(.27,.21,.13)*glint;
       vec3 bottom=mix(soil.rgb,mineral,.43)+.18*vein;
       vec3 shelf=mix(vec3(.045,.67,.60),vec3(.40,.81,.86),ice);
       shelf=mix(shelf,bottom,.58*(1.-smoothstep(0.,1400.,depth)));
@@ -169,9 +134,9 @@ export const habitatFragment=`
       color=mix(color,vec3(.82,.96,.95),foam*(1.-shelter)*nearby*(reduced?.31:.76));
     #else
       float slope=clamp(1.-dot(n,up),0.,1.);
-      float layer=altitude/5700.+.54*cloud+.21*vein;
-      float fractures=fleck(vec2(uv.x*69.+uv.y*10.+layer*.11,layer-uv.y*2.+uv.x*7.));
-      float grit=fleck(vec2(uv.x*194.-uv.y*17.,uv.y*37.+uv.x*81.)
+      float layer=altitude/8600.+.54*cloud+.21*vein;
+      float fractures=(.26+.74*nearDetail)*fleck(vec2(uv.x*69.+uv.y*10.+layer*.11,layer-uv.y*2.+uv.x*7.));
+      float grit=nearDetail*fleck(vec2(uv.x*194.-uv.y*17.,uv.y*37.+uv.x*81.)
         +vec2(.23,.16)*vein+altitude*vec2(.00016,-.00028));
       float dry=smoothstep(.52,.81,data.y);
       float exposed=smoothstep(.06,.42,slope+.15*vein+.15*fractures+.08*cloud);
@@ -188,23 +153,22 @@ export const habitatFragment=`
       vec3 color=mix(mix(ground,stone,exposed),vec3(.86,.95,.99)+.09*vein,snow);
       // Light fractures and grain in the same wall frame as the broad
       // ridges. The existing mipmapped samples lose amplitude at distance.
-      // Leave the geometric normal for slope, skylight access and rims.
+      // Leave the geometric normal for slope, sky access and rims.
       float relief=mix(.18,.54,exposed)*(1.-.78*snow);
       vec3 detail=east*(vein-.6*grit)+along*(fractures+.55*grit);
       vec3 litNormal=normalize(n+relief*(detail-n*dot(n,detail)));
       float direct=max(0.,dot(litNormal,sun));
-      float sky=skyFill(vec2(dot(n,up),dot(n,east)));
+      float sky=.40+.60*max(0.,dot(n,up));
       float open=smoothstep(0.,26000.,altitude);
-      vec3 fill=vec3(.20,.25,.34)+vec3(.20,.25,.29)*sky;
+      vec3 fill=vec3(.19,.23,.30)+vec3(.22,.27,.31)*sky;
       // The lateral projection of the key rises .92 per .82 east.
       // Compare it to the east horizon (packed slope / 2). A broad
       // source and a pixel-wide penumbra soften the moving terminator.
       float pitch=${.5*wallKey[1]/wallKey[0]};
       float penumbra=.17+min(.16,fwidth(horizons.y));
       float shadow=smoothstep(pitch-penumbra,pitch+penumbra,horizons.y);
-      vec3 key=vec3(.98,.82,.60)*direct*(1.-.56*shadow);
-      // Broad, low floors already see all three strips. Keep the extra
-      // bounce on tilted faces so small rises still read in a tight neck.
+      vec3 key=vec3(.98,.86,.70)*direct*(1.-.62*shadow);
+      // Soft bounce makes steep faces legible on the shaded wall.
       float wall=smoothstep(.025,.4,slope);
       float access=1.-.22*(horizons.x+horizons.y);
       color*=fill*(.60+.22*wall+.18*open)*access+key;
@@ -216,45 +180,29 @@ export const habitatFragment=`
       float crest=open*access*(1.-shadow)*smoothstep(.12,.53,slope);
       color+=mix(vec3(.04,.07,.11),vec3(.38,.32,.22),crest)*rim;
       color+=vec3(.085,.104,.12)*crest*(.5+.5*direct);
-      // Recessed longitudinal mirrors, framed by two rails. Their
-      // cross members repeat exactly at the chart's 65.536 km rebase.
-      float across=3.*(uv.x-windowOrigin)-.5;
-      float panel=abs(fract(across+.5)-.5);
-      float frame=strip(across,.040),pane=strip(across,.035);
-      float rib=1.-strip(uv.y,.019);
-      // Keep a bright core and cooler edges. Apply reflected light to
-      // the adjacent ground only, so it cannot blow out the panel ribs.
-      float core=1.-smoothstep(.003,.036,panel);
-      vec3 glass=mix(vec3(.64,.83,.92),vec3(.99,.96,.82),core)+.045*cloud;
-      vec3 rail=vec3(.22,.32,.37)+.18*sky;
-      vec3 deck=mix(rail,glass,.40+.60*rib);
-      color+=vec3(.18,.15,.10)*(1.-smoothstep(.040,.094,panel));
-      // Roll off snow and salt highlights before compositing emissive
-      // glass. Scale by the peak channel to preserve the mineral hue.
+      // Roll off snow and salt highlights without changing their hue.
       float peak=max(color.r,max(color.g,color.b));
       float excess=max(0.,peak-.80);
       color*=1.-(excess/max(.8,peak))*(excess/(excess+.20));
-      // Broad fill can flatten the last few kilometres of relief at
-      // wall level. Restore midtone separation without moving either
-      // endpoint, shifting the hue or affecting the emissive strips.
+      // Restore midtone separation near the floor.
       float floorWeight=1.-smoothstep(1300.,6400.,altitude);
       float luma=dot(color,vec3(.299,.587,.114));
       color*=1.+.86*floorWeight*(1.-luma)*(luma-.50);
-      color=mix(color,rail,frame)+(deck-rail)*min(pane,frame);
+
     #endif
     // Keep opposite slopes legible, even high above a large chamber.
     // Use the geometric wall frame on both sides of a shoreline. The
     // shallow sightline through a valley picks up cooler scattered light.
     float path=dist*distanceScale;
     float acrossWall=smoothstep(.18,.88,abs(dot(view,up)));
-    float air=1.-exp(-path*.0000034);
+    float air=1.-exp(-path*.0000027);
     float middle=smoothstep(32000.,195000.,path)*(1.-smoothstep(260000.,580000.,path));
     vec3 scatter=mix(vec3(.43,.66,.84),vec3(.66,.76,.82),acrossWall);
     vec3 haze=mix(scatter,${rgb(habitatSky)},smoothstep(290000.,860000.,path));
-    color=mix(color,haze,air*(.78-.17*middle*acrossWall));
+    color=mix(color,haze,air*(.71-.22*middle*acrossWall));
     #ifndef WATER
     if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif
-    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(950000.,620000.,distanceScale),${habitatHorizon}.,dist)),1.);
+    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1020000.,820000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
 `

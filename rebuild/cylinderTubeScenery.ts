@@ -8,7 +8,7 @@ import type { TubeShore } from './cylinderTubeShore'
 import { landLighting } from './cylinderTubeLighting'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={seaTime?:T.Uniform<number>;reduced?:T.Uniform<boolean>;gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
+type TubeSceneryOptions={seaTime?:T.Uniform<number>;reduced?:T.Uniform<boolean>;gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;distanceScale?:T.Uniform<number>;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
@@ -73,7 +73,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       }
     }
     const shader=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{grain:{value:grain},windowOrigin:{value:options.windowOrigin??0},
+      side:T.DoubleSide,uniforms:{grain:{value:grain},
         seaTime:options.seaTime??{value:0},reduced:options.reduced??{value:false},
         distanceScale:options.distanceScale??{value:1}},
       defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},

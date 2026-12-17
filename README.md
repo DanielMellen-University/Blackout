@@ -43,7 +43,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 ## The cylinder
 
-The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Three skylight strips follow the wall as it twists.
+The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Long natural chambers carry continuous terrain under soft daylight. White grid connectors have zero gravity and no steering or leveling assistance. Carry your entry path through them and watch for gravity returning beyond the grid.
 
 Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 

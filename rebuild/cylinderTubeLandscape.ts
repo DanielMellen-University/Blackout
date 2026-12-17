@@ -179,5 +179,5 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const sea=site&&abs(z-site.mid)<site.half+58000&&abs(coastAngle(site,arc,twist))<1.12
     return {habitat:gridWeight(z)>.5?'grid':islands?'archipelago':height<waterLevel?(sea?'ocean':'water'):province.name,height,aridity,waterLevel}
   }
-  return {ocean,renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
+  return {ocean,renderSample,gridWeight,habitatAt,launchArc,home}
 }
