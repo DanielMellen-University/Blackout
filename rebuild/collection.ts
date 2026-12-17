@@ -232,11 +232,11 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   }
   if(pattern==21){
     // The wing coordinates use absolute span, so both badges mirror.
-    if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
     if(!wing){
       if(!fin)return pearl;
-      base=mix(pearl,flare,smoothstep(.33,.35,v));
-      return mix(base,carbon,band(v-.38,.06));
+      // The upright fins get the same roundel, without the wing's bars.
+      vec2 roundel=vec2(p.z+4.65,st.x-1.66)/.43;
+      return insignia(roundel,mix(pearl,slate,.18*(1.-v)));
     }
     base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
     base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
