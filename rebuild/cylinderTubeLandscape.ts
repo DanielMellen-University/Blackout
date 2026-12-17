@@ -1,3 +1,5 @@
+import { catchment,coastline,oceanSurvey } from './chamberWater'
+import type { createHabitatProfile } from './cylinderTubeProfile'
 import { landform,reliefRow } from './chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
@@ -35,6 +37,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   const handed=hash(0,13,seed)&1?1:-1
   const home=688000
   const launchArc=wrapArc((origin-profile.twistAt(home))*cylinderRadius)
+  const ocean='byId' in profile?oceanSurvey(profile as ReturnType<typeof createHabitatProfile>,seed,launchArc,home):()=>null
   const period=260000+90000*hash(0,20,seed)/2**32
 
   // Constant-radius bends join two regions at their shared station.
@@ -58,7 +61,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
     const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    return {z,region:reliefRow(z,seed),launch:wrapArc((origin-profile.twistAt(z))*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    const bay=profile.chamber(z)
+    const site='id' in bay&&typeof bay.id==='number'?ocean(bay.id):null
+    const lake=ramp(-.52,.72,sin(z/103000+wind)+.43*sin(z/45000+weather))
+    return {z,site,lake,region:reliefRow(z,seed),launch:wrapArc((origin-profile.twistAt(z))*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -132,12 +138,16 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const ground=landform(s.region[sector]!,angle,z,s.relief,mass,fold,cut,country)
     const route=mix(min(ground,floorHeight),ground,ramp(edge,edge+toeSpan+32000,across))
     const bed=mix(route,mix(floorHeight,divide*s.relief,toe),approach)
-    const drainage=mix(bed,min(bed,channel-3900+fork*.14),inlet)
+    const wet=ramp(.04,.56,1-climate+.24*rain-.15*sand)
+    const stream=catchment(bed,across,wet,s.lake,fjord,ice,mass,fold,cut)
+    const basin=catchment(stream,fork,wet,1-s.lake,fjord,ice,mass,fold,cut)
+    const drainage=mix(basin,mix(bed,min(bed,channel-3900+fork*.14),inlet),approach)
     const valley=s.branch?shapePass(s.branch,u,s.scale,drainage,fold,cut):drainage
     // Three long strips of glazing follow the twist of the habitat.
     // Grade the surrounding shoulders down to the solid window deck.
     const window=abs(3*wrapArc(u-launchArc)/circumference%1-.5)
-    const height=mix(2100,valley,ramp(.055,.16,window))
+    const coast=s.site?coastline(s.site,u,z,valley,mass,fold,cut):valley
+    const height=mix(2100,coast,ramp(.055,.16,window))
     // Smooth compression leaves an open axial core. Water is a continuous
     // radial datum shared by the drawn shoreline and the contact triangles.
     const knee=.77*s.relief
@@ -152,7 +162,9 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
     const province=provinces[Math.round(aridity*(provinces.length-1))]!
     const window=abs(3*wrapArc(arc-launchArc)/circumference%1-.5)
-    return {habitat:gridWeight(z)>.5?'grid':window<.04?'window':height<waterLevel?'water':province.name,height,aridity,waterLevel}
+    const site=at(Math.round(z/cylinderStep)).site
+    const sea=site&&abs(z-site.mid)<site.half+58000&&abs(deltaArc(arc,site.arc))<.91*cylinderRadius
+    return {habitat:gridWeight(z)>.5?'grid':window<.04?'window':height<waterLevel?(sea?'ocean':'water'):province.name,height,aridity,waterLevel}
   }
-  return {renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
+  return {ocean,renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
 }

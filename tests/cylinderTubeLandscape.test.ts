@@ -34,7 +34,7 @@ it('keeps water and wrap exact while making only broad chambers tall enough for 
     }
   }
   expect(water).toBeGreaterThan(100)
-  expect(habitats).toEqual(new Set(['grid','water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
+  expect(habitats).toEqual(new Set(['grid','water','ocean','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
   expect(highest).toBeGreaterThan(88_000)
 })
 

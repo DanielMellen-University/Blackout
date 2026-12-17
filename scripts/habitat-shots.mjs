@@ -5,6 +5,7 @@ import { build,preview } from 'vite'
 import { chromium } from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
+const ocean=process.argv.includes('--ocean'),low=process.argv.includes('--low')
 const lighting=process.argv.includes('--lighting')
 const dir=process.env.HABITAT_OUT??(lighting?'artifacts/terrain/lighting':'artifacts/terrain/habitat')
 await mkdir(dir,{recursive:true})
@@ -15,9 +16,9 @@ const shots=[],surfaces=[]
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await binary.executablePath(),
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  const routes=lighting?[73,'saddle',34]:[73,'saddle',34,14,20,28,19,4,37,41,48]
+  const routes=ocean?['cruise','boost','brake']:lighting?[73,'saddle',34]:[73,'saddle',34,14,20,28,19,4,37,41,48]
   for(const route of routes){
-    const seed=route==='saddle'?73:route
+    const seed=ocean?12:route==='saddle'?73:route
     const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
@@ -41,7 +42,7 @@ try{
         for(const f of batch)f(now)
       }
     })
-    await page.goto(server.resolvedUrls.local[0]+'?previewStats=1&seed='+seed,{waitUntil:'domcontentloaded'})
+    await page.goto(server.resolvedUrls.local[0]+'?previewStats=1&seed='+seed+(low?'&quality=low':''),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{
       window.tick(16)
       return document.querySelector('#loading').hidden
@@ -89,7 +90,35 @@ try{
         {...pose,resident:tiles.resident,refined:tiles.refined,owner:tiles.owner})
       return state
     }
-    if(route==='saddle'){
+    if(ocean){
+      // Normal Launch and controls through the first bend, then a dive
+      // and pullout before the western shore. No pose injection.
+      await page.keyboard.down('Shift')
+      await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
+      await page.keyboard.up('Shift')
+      await fly(188);await fly(6,'s');await fly(84);await fly(6,'w')
+      if(route==='cruise')await capture('estuary')
+      await fly(17)
+      const west=await capture(route+'-west')
+      assert.equal(west.habitat,'ocean')
+      if(route==='boost')await page.keyboard.down('Shift')
+      if(route==='brake')await fly(10,'Space')
+      let state=west
+      for(const [name,goal] of [['open',3550000],['east',3780000],['land',3890000]]){
+        while(state.station<goal){
+          await fly(Math.min(10,Math.max(1,Math.floor((goal-state.station)/19500))))
+          state=await page.evaluate(()=>window.blackoutTubePreview.snapshot())
+          assert.equal(state.phase,'flying')
+        }
+        state=await capture(route+'-'+name)
+        if(name==='land')assert.notEqual(state.habitat,'ocean')
+        else assert.equal(state.habitat,'ocean')
+      }
+      if(route==='boost'){
+        assert(state.worldSpeed>215000)
+        await page.keyboard.up('Shift')
+      }
+    }else if(route==='saddle'){
       await fly(3,'w');await fly(4);await fly(6,'a');await fly(4)
       await capture('saddle')
       await fly(9,'d');await fly(3,'s');await fly(4);await fly(5,'a');await fly(15)
