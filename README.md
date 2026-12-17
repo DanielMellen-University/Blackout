@@ -2,7 +2,7 @@
 
 [Play Blackout on GitHub Pages](https://danielmellen-university.github.io/Blackout/)
 
-Choose **Free flight · Random World** and press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. New players start with Random Pattern and Random Color Scheme. Each random choice changes independently at launch or restart and stays the same on resume. Equip saves your choices. Drag with any mouse button to rotate the preview. The previous /?flight link still works.
+Choose **Free flight · Random World** and press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. New players start with Random Pattern and the Random color option. Each random choice changes independently at launch or restart and stays the same on resume. Equip saves your choices. Drag with any mouse button to rotate the preview. The previous /?flight link still works.
 
 One world unit is one metre. The fictional jet measures 15.7 m from nose to tail, excluding the exhaust. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
