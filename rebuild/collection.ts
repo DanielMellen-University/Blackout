@@ -38,25 +38,55 @@ vec3 insignia(vec2 q,vec3 base){
 vec3 collection(vec2 uv,vec2 q,bool deck){
   float t=uv.x, v=uv.y;
   vec3 base=mix(pearl,slate,.26*(1.-v));
+  bool wing=region>1.5 && region<2.5, fin=region>3.5;
   if(pattern==13){
-    // Altitude — closed contours wrap an offset summit.
-    vec2 ridge=uv-vec2(.49,.49);
-    ridge.y+=.14*sin(8.*t+.8)+.051*cos(14.*t-4.*v);
-    float h=length(ridge*vec2(1.43,1.))+.031*sin(17.*v+3.*t);
-    base=mix(carbon,slate,smoothstep(.06,.78,h));
-    base=mix(base,flare,band(h-.246,.132));
-    base=mix(base,pearl,band(fract(10.*h)-.5,.069));
-    return mix(base,amber,band(h-.45,.018));
+    // Outrun — a sunset over two ridgelines, with the road below the canopy.
+    if(deck){
+      float road=abs(t-.5)-.049-.48*(.81-v);
+      base=mix(carbon,slate,1.-smoothstep(-.01,.01,road));
+      base=mix(base,flare,band(road,.023));
+      base=mix(base,amber,band(t-.5,.029)*band(v-.29,.102));
+      return mix(base,amber,band(t-.5,.014)*band(v-.59,.051));
+    }
+    if(!wing){
+      float beam=v-.16-.62*t;
+      base=mix(carbon,slate,.56*v);
+      return mix(base,fin?amber:flare,band(beam,.09*(1.-t)));
+    }
+    base=mix(flare,pearl,smoothstep(.34,.86,v));
+    if(p.x<0.)base=mix(base,amber,band(length(q-vec2(-.12,.55)),.57));
+    float ridge=max(.79-1.19*abs(t-.21),.65-.94*abs(t-.73));
+    ridge+=.048*sin(25.*t+sign(p.x))+.023*cos(47.*t);
+    base=mix(base,slate,1.-smoothstep(-.007,.007,v-ridge));
+    float valley=.30+.55*abs(t-.46)+.054*sin(13.*t+2.*sign(p.x));
+    base=mix(base,carbon,1.-smoothstep(-.008,.008,v-valley));
+    return mix(base,flare,band(v-.13,.017));
   }
   if(pattern==14){
-    // Argyle — inlaid diamonds crossed by a fine diagonal stitch.
-    vec2 grid=uv*(deck?vec2(1.,3.):vec2(3.,1.5));
-    vec2 tile=abs(fract(grid)-.5);
-    float d=tile.x+tile.y;
-    base=mix(carbon,slate,band(d-.5,.47));
-    base=mix(base,flare,band(d,.445));
-    base=mix(base,pearl,band(1.-d,.445));
-    return mix(base,amber,band(abs(tile.x-tile.y),.021));
+    // Shark — jaws narrow into the wingtips. Gill cuts behind the cockpit.
+    if(deck){
+      float gill=v-.44-.33*abs(t-.5);
+      base=mix(pearl,slate,.5*v);
+      float cuts=min(abs(gill),min(abs(gill-.146),abs(gill+.146)));
+      base=mix(base,carbon,band(cuts,.062*(1.-abs(t-.5))));
+      return mix(base,flare,band(cuts,.027));
+    }
+    if(!wing){
+      float edge=t-.61-.25*v;
+      base=mix(slate,carbon,smoothstep(-.02,.02,edge));
+      return mix(base,flare,band(edge,.044));
+    }
+    float jaw=v-.40-.25*(t-.54)*(t-.54);
+    float width=.215*max(0.,1.-4.*(t-.47)*(t-.47));
+    base=mix(slate,pearl,smoothstep(.48,.80,v));
+    base=mix(base,flare,band(jaw,1.18*width));
+    base=mix(base,carbon,band(jaw,width));
+    float row=abs(fract(7.*t+.48*step(jaw,0.))-.5);
+    float teeth=band(jaw,width)*smoothstep(-.04,.04,abs(jaw)/max(.01,width)-.13-2.*row);
+    base=mix(base,mix(amber,vec3(1.),.81),teeth);
+    float eye=v-.76+.36*(t-.29);
+    base=mix(base,carbon,band(abs(eye)+.49*abs(t-.29),.084));
+    return mix(base,amber,band(length(vec2(2.*(t-.29),eye)),.047));
   }
   if(pattern==15){
     // Firebird — three tongues of flame, each with its own hot core.
@@ -91,15 +121,26 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     return mix(base,amber,band(keel+.051,.016));
   }
   if(pattern==18){
-    // Deco — stepped gilt ribs and a contrasting scalloped crown.
-    vec2 p=vec2(deck?abs(t-.5)*2.:t,v);
-    float column=p.x*(deck?3.:6.);
-    float crown=p.y-.86+.093*floor(column);
-    base=mix(carbon,flare,smoothstep(-.01,.01,crown));
-    base=mix(base,amber,band(crown+.057,.013));
-    float arch=length(vec2(fract(column)-.5,5.*max(0.,crown+.23)));
-    base=mix(base,amber,band(arch-.334,.055));
-    return mix(base,slate,band(arch,.19));
+    // Sabre — a curved, bevelled blade and a wrapped hilt.
+    if(deck){
+      float grip=abs(t-.5);
+      base=mix(carbon,flare,band(grip,.127)*band(v-.302,.204));
+      base=mix(base,carbon,band(v+.51*t-.465,.034)*band(grip,.129));
+      base=mix(base,carbon,band(v+.51*t-.620,.034)*band(grip,.129));
+      base=mix(base,amber,band(v-.53,.028)*band(grip,.34));
+      return mix(base,slate,band(grip,.106)*step(.56,v));
+    }
+    if(!wing){
+      float slash=v-.26-.56*t;
+      return mix(carbon,fin?pearl:amber,band(slash,.18*max(0.,1.-t)));
+    }
+    float spine=v-.22-.41*t*t;
+    float bevel=.425*max(0.,1.-t*t);
+    base=mix(carbon,slate,.60*v);
+    base=mix(base,flare,band(spine-.50*bevel,.50*bevel));
+    base=mix(base,mix(pearl,flare,.47),band(spine-.83*bevel,.17*bevel));
+    base=mix(base,carbon,band(spine-.64*bevel,.022));
+    return mix(base,amber,band(spine+.068,.022)*band(t-.405,.363));
   }
   if(pattern==19){
     // Relay — a three-lane circuit routed between annular pads.
