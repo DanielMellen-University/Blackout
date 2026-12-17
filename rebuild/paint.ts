@@ -1,7 +1,7 @@
 import type { ShaderMaterial } from 'three'
 
 export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse',
-  'Altitude','Argyle','Firebird','Compass','Manta','Deco','Relay','Tiger','Corsair','Sakura'] as const
+  'Outrun','Shark','Firebird','Compass','Manta','Sabre','Relay','Tiger','Corsair','Sakura'] as const
 // Body, dark trim, panels, racing graphic and pinstripe, in display space.
 type Scheme = readonly [string,string,string,string,string]
 export const schemes={
@@ -57,16 +57,19 @@ export function readPaint():Preference{
     const stored=localStorage.getItem(storageKey)
     if(stored===null)return {pattern:randomPattern,scheme:randomScheme}
     const choice=JSON.parse(stored)
-    if(choice?.scheme==='Patina' && (choice.pattern===randomPattern || patterns.includes(choice.pattern))){
-      // Lagoon retains Patina's mint graphic. Keep the selected pattern.
-      const migrated:Preference={pattern:choice.pattern,scheme:'Lagoon'}
-      try{localStorage.setItem(storageKey,JSON.stringify(migrated))}
-      catch{ /* Read-only storage still gets the replacement in memory. */ }
-      return migrated
+    // Preserve the selected slot and the other field when a finish retires.
+    const pattern=choice?.pattern==='Altitude'?'Outrun':choice?.pattern==='Argyle'?'Shark':
+      choice?.pattern==='Deco'?'Sabre':choice?.pattern
+    const scheme=choice?.scheme==='Patina'?'Lagoon':choice?.scheme
+    if((pattern===randomPattern || patterns.includes(pattern)) &&
+       (scheme===randomScheme || (typeof scheme==='string' && Object.hasOwn(schemes,scheme)))){
+      const saved:Preference={pattern,scheme}
+      if(pattern!==choice.pattern || scheme!==choice.scheme){
+        try{localStorage.setItem(storageKey,JSON.stringify(saved))}
+        catch{ /* Read-only storage still gets the replacement in memory. */ }
+      }
+      return saved
     }
-    if((choice?.pattern===randomPattern || patterns.includes(choice?.pattern)) &&
-       (choice.scheme===randomScheme || (typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))))
-      return {pattern:choice.pattern,scheme:choice.scheme}
   }catch{ /* Storage may be unavailable. */ }
   return {...original}
 }

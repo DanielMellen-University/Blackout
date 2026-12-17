@@ -246,8 +246,10 @@ void main(){
         paint=mix(paint,core,1.-smoothstep(-.108-px,-.108+px,edge));
       }
       if(pattern==2){
-        float split=abs(x-.32)+.21*abs(z+1.9);
-        paint=mix(paint,p.x<0.?carbon:flare,band(split,.255));
+        float division=p.x+.22*(z+1.89);
+        float panel=max(x,abs(z+1.89)*.37);
+        vec3 halves=mix(carbon,flare,smoothstep(-.02,.02,division));
+        paint=mix(paint,halves,band(panel,.58));
       }
       if(pattern==4 && z<.35){
         float sweep=abs(z+1.9)-1.6*lane;
@@ -323,7 +325,6 @@ void main(){
       if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
-      float d=fin?u-.35*v:(wing?x-.43*z-4.65:x-.48*(z+4.)-3.25);
       if(pattern==1){
         float sweep=fin?u-.48*v-1.5:(wing?x-.65*z-5.76:x-.63*(z+4.)-3.88);
         sweep/=wing?1.:.64;
@@ -340,14 +341,20 @@ void main(){
         if(p.x<0.)paint=split<0.?carbon:flare;
         if(p.x<0.)paint=mix(paint,pearl,band(split-.43,.27));
       }else if(pattern==4){
-        // Mirrored arcs sweep across both wings and repeat on the fins.
-        float arc=fin?u-1.52+.46*v:(wing?z+1.8+.24*(x-3.45)*(x-3.45):z+4.9+.2*(x-2.7)*(x-2.7));
-        float scale=wing?1.:.59;
-        arc/=scale;
-        paint=mix(carbon,slate,smoothstep(-1.6,1.6,arc));
-        paint=mix(paint,pearl,band(arc,.88));
-        paint=mix(paint,flare,band(arc-.17,.48));
-        paint=mix(paint,amber,band(arc+.52,.061));
+        // The crossing on the spine opens into paired vortices.
+        if(wing){
+          float curl=length(vec2(x-3.65,z+1.48));
+          float theta=atan(z+1.48,x-3.65);
+          float spiral=sin(2.*theta-4.7*curl);
+          float fade=1.-smoothstep(1.13,2.4,curl);
+          paint=mix(carbon,slate,smoothstep(.38,1.8,curl));
+          paint=mix(paint,flare,smoothstep(-.1,.04,spiral)*fade);
+          paint=mix(paint,amber,band(spiral+.48,.11)*fade);
+          paint=mix(paint,carbon,band(curl,.215));
+        }else{
+          paint=mix(carbon,slate,.42*v);
+          if(!fin)paint=mix(paint,pearl,band(z+4.9+.2*(x-2.7)*(x-2.7),.13));
+        }
       }else if(pattern==5){
         float lane=fin?u-1.54:(wing?x-4.8:x-3.04);
         paint=lane<0.?pearl:carbon;
@@ -360,34 +367,35 @@ void main(){
         }
       }else if(pattern==6){
         // Radial wedges open from the aft root toward the leading edge.
-        vec2 ray=fin?vec2(u+.15,v+.25):(wing?vec2(x-1.62,z+3.3):vec2(x-.95,z+6.28));
-        float phase=atan(ray.y,ray.x)*(wing?8.:5.);
-        float fan=cos(phase);
-        paint=mix(carbon,flare,smoothstep(-.14,.04,fan));
-        paint=mix(paint,pearl,smoothstep(.54,.68,fan));
-        paint=mix(paint,amber,band(fan+.75,.105));
-        if(v<.14)paint=mix(paint,slate,.53);
+        if(wing){
+          float fan=cos(8.*atan(z+3.3,x-1.62));
+          paint=mix(carbon,flare,smoothstep(-.14,.04,fan));
+          paint=mix(paint,pearl,smoothstep(.54,.68,fan));
+          paint=mix(paint,amber,band(fan+.75,.105));
+          if(v<.14)paint=mix(paint,slate,.53);
+        }else paint=mix(carbon,fin?amber:flare,smoothstep(.0,1.,v*v));
         if(v>.94)paint=carbon;
       }else if(pattern==7){
         // A swept leading edge breaks into individually notched primaries.
         float span=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
         float arch=v-.58+.29*span-.22*sin(3.14159*span);
-        paint=mix(slate,pearl,smoothstep(.05,.78,v));
-        paint=mix(paint,carbon,smoothstep(-.08,-.06,arch));
-        paint=mix(paint,flare,band(arch-.08,.099));
-        paint=mix(paint,amber,band(arch+.05,.015));
-        float quill=(span+.40*v)*(wing?6.:4.);
-        float feather=abs(fract(quill)-.5);
-        float notch=v-.43+.21*span+.49*feather;
-        paint=mix(paint,carbon,1.-smoothstep(-.012,.012,notch));
-        paint=mix(paint,flare,band(notch+.065,.027)*smoothstep(.08,.18,v));
+        if(wing){
+          paint=mix(slate,pearl,smoothstep(.05,.78,v));
+          paint=mix(paint,carbon,smoothstep(-.08,-.06,arch));
+          paint=mix(paint,flare,band(arch-.08,.099));
+          paint=mix(paint,amber,band(arch+.05,.015));
+          float quill=(span+.40*v)*6.;
+          float feather=abs(fract(quill)-.5);
+          float notch=v-.43+.21*span+.49*feather;
+          paint=mix(paint,carbon,1.-smoothstep(-.012,.012,notch));
+          paint=mix(paint,flare,band(notch+.065,.027)*smoothstep(.08,.18,v));
+        }else paint=mix(carbon,fin?amber:flare,band(arch,.12));
         if(span>.85+.10*v)paint=carbon;
       }else if(pattern==8){
-        // Two slip lines split around a hollow swept blade. Its bright
-        // edge leads into a dark trailing field on all three surfaces.
+        // Two slip lines split around a hollow swept blade.
         float span=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
         float s=clamp(span,0.,1.);
-        float bow=.42*sin(3.14159*s);
+        float bow=wing?.42*sin(3.14159*s):0.;
         float wake=v-.12-.67*s;
         float blade=wake-.36*bow;
         paint=mix(carbon,pearl,smoothstep(-.045,.045,wake));
@@ -400,47 +408,57 @@ void main(){
       }else if(pattern>=9){
         float t=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
         if(pattern==9){
-          float wave=v-.48-.21*sin(t*6.28-.65);
+          float wave=wing?v-.48-.21*sin(t*6.28-.65):v-.15-.35*t;
           paint=mix(carbon,pearl,smoothstep(-.1,.1,wave));
           paint=mix(paint,slate,band(wave+.13,.21));
           paint=mix(paint,flare,band(wave,.13));
           paint=mix(paint,amber,band(wave-.19,.019));
         }else if(pattern==10){
-          // Nearest cell in two interleaved grids of hexagons.
-          vec2 point=fin?vec2(u,1.8*v):vec2(x,z);
-          point*=wing?1.42:1.97;
-          vec2 unit=vec2(1.,1.732);
-          vec2 a=mod(point,unit)-unit*.5;
-          vec2 b=mod(point+unit*.5,unit)-unit*.5;
-          vec2 cell=abs(dot(a,a)<dot(b,b)?a:b);
-          float hex=max(cell.x,dot(cell,vec2(.5,.866)));
-          vec3 tile=mix(slate,flare,smoothstep(.12,.72,t));
-          paint=mix(carbon,tile,band(hex,.426));
-          paint=mix(paint,amber,band(hex-.355,.025)*smoothstep(.2,.68,t));
+          if(wing){
+            // A comb of cells dissolves out toward the tips.
+            vec2 point=vec2(x,z)*1.42;
+            vec2 unit=vec2(1.,1.732);
+            vec2 a=mod(point,unit)-unit*.5;
+            vec2 b=mod(point+unit*.5,unit)-unit*.5;
+            vec2 offset=dot(a,a)<dot(b,b)?a:b;
+            vec2 cell=abs(offset);
+            float hex=max(cell.x,dot(cell,vec2(.5,.866)));
+            float span=(point.x-offset.x)/1.42;
+            float size=.425*(1.-smoothstep(4.24,6.4,span));
+            vec3 tile=mix(slate,flare,smoothstep(2.,4.23,span));
+            paint=mix(carbon,tile,band(hex,size));
+            paint=mix(paint,amber,band(hex-.82*size,.054*size));
+          }else paint=mix(carbon,fin?flare:slate,smoothstep(.43,.56,t+.3*v));
           if(v<.11||v>.92)paint=carbon;
         }else if(pattern==11){
-          // Offset lightning forks cut through a dark field. The fine
-          // conductors follow the hard breaks of the broad main flash.
-          float jolt=.47*clamp((t-.30)*9.,0.,1.)+.36*clamp((t-.67)*12.,0.,1.);
-          float flash=v-.21-1.38*t+jolt;
-          paint=mix(carbon,slate,smoothstep(.18,.81,abs(flash)));
-          paint=mix(paint,pearl,band(flash+.144,.044));
-          paint=mix(paint,flare,band(flash,.102));
-          paint=mix(paint,amber,band(flash-.153,.017));
+          if(wing){
+            // Offset lightning forks cut through a dark field. The fine
+            // conductors follow the hard breaks of the broad main flash.
+            float jolt=.47*clamp((t-.30)*9.,0.,1.)+.36*clamp((t-.67)*12.,0.,1.);
+            float flash=v-.21-1.38*t+jolt;
+            paint=mix(carbon,slate,smoothstep(.18,.81,abs(flash)));
+            paint=mix(paint,pearl,band(flash+.144,.044));
+            paint=mix(paint,flare,band(flash,.102));
+            paint=mix(paint,amber,band(flash-.153,.017));
+          }else paint=mix(carbon,slate,.54*v);
           float lead=t+.24*v;
           paint=mix(paint,carbon,band(lead-.27,.086)+band(lead-1.04,.086));
           paint=mix(paint,amber,band(lead-.27,.023)+band(lead-1.04,.023));
         }else if(pattern==12){
-          // Concentric wing insignia, repeated on a smaller scale aft.
-          vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
-          float r=length(center)/(fin?.33:(wing?.88:.53));
-          paint=mix(carbon,slate,smoothstep(.35,.92,v));
-          paint=mix(paint,flare,band(v-.51,.084));
-          paint=mix(paint,carbon,band(r,1.16));
-          paint=mix(paint,pearl,band(r,1.));
-          paint=mix(paint,carbon,band(r,.79));
-          paint=mix(paint,amber,band(r-.61,.053));
-          paint=mix(paint,flare,band(r,.43));
+          // Eclipse: one crescent on the body inside an inclined orbit.
+          paint=mix(carbon,slate,.45*v);
+          if(wing){
+            float orbit=v-.35-.48*t*t+.13*sign(p.x);
+            float halo=exp(-6.*abs(orbit));
+            paint=mix(paint,flare,.46*halo);
+            paint=mix(paint,flare,band(orbit,.048));
+            paint=mix(paint,amber,band(orbit+.086,.011));
+            if(p.x<0.){
+              float satellite=length(vec2(x-4.46,z+1.57));
+              paint=mix(paint,carbon,band(satellite,.37));
+              paint=mix(paint,amber,band(satellite,.26));
+            }
+          }
         }else{
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
           vec2 mark=center/(fin?.31:(wing?.94:.54));
@@ -451,8 +469,8 @@ void main(){
         paint=wing?pearl:flare;
         if(wing && v<.28)paint=slate;
         if(wing && x>5.7)paint=carbon;
-        if(!wing && d>(fin?1.84:.88))paint=carbon;
-        paint=mix(paint,amber,band(wing?x-5.67:d-(fin?1.79:.83),.05));
+        if(!wing)paint=mix(flare,amber,smoothstep(.48,1.,v));
+        if(wing)paint=mix(paint,amber,band(x-5.67,.05));
       }
     }
   }

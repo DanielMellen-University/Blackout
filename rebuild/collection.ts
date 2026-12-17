@@ -38,76 +38,164 @@ vec3 insignia(vec2 q,vec3 base){
 vec3 collection(vec2 uv,vec2 q,bool deck){
   float t=uv.x, v=uv.y;
   vec3 base=mix(pearl,slate,.26*(1.-v));
+  bool wing=region>1.5 && region<2.5, fin=region>3.5;
   if(pattern==13){
-    // Altitude — closed contours wrap an offset summit.
-    vec2 ridge=uv-vec2(.49,.49);
-    ridge.y+=.14*sin(8.*t+.8)+.051*cos(14.*t-4.*v);
-    float h=length(ridge*vec2(1.43,1.))+.031*sin(17.*v+3.*t);
-    base=mix(carbon,slate,smoothstep(.06,.78,h));
-    base=mix(base,flare,band(h-.246,.132));
-    base=mix(base,pearl,band(fract(10.*h)-.5,.069));
-    return mix(base,amber,band(h-.45,.018));
+    // Outrun — a sunset over two ridgelines, with the road below the canopy.
+    if(deck){
+      float road=abs(t-.5)-.049-.48*(.81-v);
+      base=mix(carbon,slate,1.-smoothstep(-.01,.01,road));
+      base=mix(base,flare,band(road,.023));
+      base=mix(base,amber,band(t-.5,.029)*band(v-.29,.102));
+      return mix(base,amber,band(t-.5,.014)*band(v-.59,.051));
+    }
+    if(!wing){
+      float beam=v-.16-.62*t;
+      base=mix(carbon,slate,.56*v);
+      return mix(base,fin?amber:flare,band(beam,.09*(1.-t)));
+    }
+    base=mix(flare,pearl,smoothstep(.34,.86,v));
+    if(p.x<0.)base=mix(base,amber,band(length(q-vec2(-.12,.55)),.57));
+    float ridge=max(.79-1.19*abs(t-.21),.65-.94*abs(t-.73));
+    ridge+=.048*sin(25.*t+sign(p.x))+.023*cos(47.*t);
+    base=mix(base,slate,1.-smoothstep(-.007,.007,v-ridge));
+    float valley=.30+.55*abs(t-.46)+.054*sin(13.*t+2.*sign(p.x));
+    base=mix(base,carbon,1.-smoothstep(-.008,.008,v-valley));
+    return mix(base,flare,band(v-.13,.017));
   }
   if(pattern==14){
-    // Argyle — inlaid diamonds crossed by a fine diagonal stitch.
-    vec2 grid=uv*(deck?vec2(1.,3.):vec2(3.,1.5));
-    vec2 tile=abs(fract(grid)-.5);
-    float d=tile.x+tile.y;
-    base=mix(carbon,slate,band(d-.5,.47));
-    base=mix(base,flare,band(d,.445));
-    base=mix(base,pearl,band(1.-d,.445));
-    return mix(base,amber,band(abs(tile.x-tile.y),.021));
+    // Shark — jaws narrow into the wingtips. Gill cuts behind the cockpit.
+    if(deck){
+      float gill=v-.44-.33*abs(t-.5);
+      base=mix(pearl,slate,.5*v);
+      float cuts=min(abs(gill),min(abs(gill-.146),abs(gill+.146)));
+      base=mix(base,carbon,band(cuts,.062*(1.-abs(t-.5))));
+      return mix(base,flare,band(cuts,.027));
+    }
+    if(!wing){
+      float edge=t-.61-.25*v;
+      base=mix(slate,carbon,smoothstep(-.02,.02,edge));
+      return mix(base,flare,band(edge,.044));
+    }
+    float jaw=v-.40-.25*(t-.54)*(t-.54);
+    float width=.215*max(0.,1.-4.*(t-.47)*(t-.47));
+    base=mix(slate,pearl,smoothstep(.48,.80,v));
+    base=mix(base,flare,band(jaw,1.18*width));
+    base=mix(base,carbon,band(jaw,width));
+    float row=abs(fract(7.*t+.48*step(jaw,0.))-.5);
+    float teeth=band(jaw,width)*smoothstep(-.04,.04,abs(jaw)/max(.01,width)-.13-2.*row);
+    base=mix(base,mix(amber,vec3(1.),.81),teeth);
+    float eye=v-.76+.36*(t-.29);
+    base=mix(base,carbon,band(abs(eye)+.49*abs(t-.29),.084));
+    return mix(base,amber,band(length(vec2(2.*(t-.29),eye)),.047));
   }
   if(pattern==15){
     // Firebird — three tongues of flame, each with its own hot core.
     base=mix(carbon,slate,.44*v);
+    if(deck){
+      // A rising ember with a curved opening in the flame.
+      float tongue=t-.5-.11*sin(6.28*v);
+      float width=max(0.,sin(3.14159*(v-.09)*1.18))*(.44-.41*v);
+      base=mix(base,flare,band(tongue,width));
+      return mix(base,amber,band(tongue+.11*width,width*max(0.,.92-v)));
+    }
+    if(!wing)return mix(base,fin?amber:flare,smoothstep(.59,.97,t+.21*v));
     for(int i=0;i<3;i++){
       float f=float(i);
-      float s=deck?1.-v:t;
-      float axis=(deck?t:v)-.22-.27*f;
-      float heat=1.-smoothstep(.0,.96-.13*abs(1.-f),s);
-      float flame=axis-.101*sin(7.8*s+f)*sin(3.14159*s);
+      float axis=v-.22-.27*f;
+      float heat=1.-smoothstep(.0,.96-.13*abs(1.-f),t);
+      float flame=axis-.101*sin(7.8*t+f)*sin(3.14159*t);
       base=mix(base,flare,band(flame,.186*heat));
       base=mix(base,amber,band(flame+.061*heat,.076*heat));
     }
     return base;
   }
   if(pattern==16){
-    float line=deck?t-.5:v-.50;
-    base=mix(base,carbon,band(line,.13));
-    base=mix(base,amber,band(abs(line)-.092,.013));
-    return insignia(q,base);
+    // One compass rose on the spine. The wings carry the bearing scale.
+    if(deck){
+      base=mix(base,carbon,band(t-.5,.13));
+      base=mix(base,amber,band(abs(t-.5)-.092,.013));
+      return insignia(q,base);
+    }
+    if(!wing){
+      float cap=t+.22*v;
+      base=mix(pearl,carbon,smoothstep(.78,.80,cap));
+      return mix(base,amber,band(cap-.78,.018));
+    }
+    float scale=v-.42+.17*(t-.5);
+    float graduation=abs(fract(12.*t+.5)-.5);
+    float tick=.048+.058*band(fract(4.*t+.5)-.5,.085);
+    base=mix(base,carbon,band(scale,.18));
+    base=mix(base,amber,band(scale+.106,.012));
+    base=mix(base,amber,band(graduation,.067)*band(scale+.08-.5*tick,.5*tick));
+    float needle=clamp(.91-t,0.,1.)*.113;
+    return mix(base,flare,band(scale-.115,needle)*band(t-.475,.435));
   }
   if(pattern==17){
-    // Manta — a curved delta with twin swept tips in negative space.
-    float s=deck?abs(2.*t-1.):t;
-    float crest=v-.78+.39*s*s;
-    float keel=v-.11-.88*s+.31*s*s;
-    float cut=max(crest,-keel);
-    base=mix(slate,carbon,smoothstep(.03,.32,abs(keel)));
-    base=mix(base,pearl,band(crest,.145));
-    base=mix(base,flare,1.-smoothstep(-.006,.006,cut));
-    base=mix(base,carbon,band(keel-.12*(1.-s),.046*(1.-s)));
-    return mix(base,amber,band(keel+.051,.016));
+    // A single ray silhouette with swept horns and a tapering whip tail.
+    if(deck){
+      float tail=t-.5+.16*sin(9.*v)*max(0.,1.-2.*v);
+      float spread=abs(t-.5);
+      float back=v-.74+.32*spread-.10*smoothstep(.17,.39,spread);
+      float belly=v-.38-1.24*spread+1.13*spread*spread;
+      float ray=max(back,-belly);
+      base=mix(carbon,slate,.54*v);
+      base=mix(base,flare,band(tail,.009+.082*v)*band(v-.215,.24));
+      base=mix(base,flare,1.-smoothstep(-.01,.01,ray));
+      return mix(base,amber,band(length(vec2(spread-.125,2.45*(v-.63))),.035));
+    }
+    if(!wing)return mix(carbon,slate,.38*v);
+    float horn=v-.91+.41*sin(2.64*t);
+    float belly=v-.10-.59*t*t*t;
+    float ray=max(horn,-belly);
+    base=mix(pearl,slate,.35*(1.-v));
+    base=mix(base,carbon,1.-smoothstep(-.01,.01,ray));
+    base=mix(base,flare,band(horn+.085,.087)*smoothstep(.0,.19,belly));
+    vec2 spots=q-vec2(-.26,-.52);
+    float d=min(length(spots),length(spots-vec2(-.46,.10))*1.48);
+    d=min(d,length(spots-vec2(.33,.0))*1.8);
+    return mix(base,amber,band(d,.124));
   }
   if(pattern==18){
-    // Deco — stepped gilt ribs and a contrasting scalloped crown.
-    vec2 p=vec2(deck?abs(t-.5)*2.:t,v);
-    float column=p.x*(deck?3.:6.);
-    float crown=p.y-.86+.093*floor(column);
-    base=mix(carbon,flare,smoothstep(-.01,.01,crown));
-    base=mix(base,amber,band(crown+.057,.013));
-    float arch=length(vec2(fract(column)-.5,5.*max(0.,crown+.23)));
-    base=mix(base,amber,band(arch-.334,.055));
-    return mix(base,slate,band(arch,.19));
+    // Sabre — a curved, bevelled blade and a wrapped hilt.
+    if(deck){
+      float grip=abs(t-.5);
+      base=mix(carbon,flare,band(grip,.127)*band(v-.302,.204));
+      base=mix(base,carbon,band(v+.51*t-.465,.034)*band(grip,.129));
+      base=mix(base,carbon,band(v+.51*t-.620,.034)*band(grip,.129));
+      base=mix(base,amber,band(v-.53,.028)*band(grip,.34));
+      return mix(base,slate,band(grip,.106)*step(.56,v));
+    }
+    if(!wing){
+      float slash=v-.26-.56*t;
+      return mix(carbon,fin?pearl:amber,band(slash,.18*max(0.,1.-t)));
+    }
+    float spine=v-.22-.41*t*t;
+    float bevel=.425*max(0.,1.-t*t);
+    base=mix(carbon,slate,.60*v);
+    base=mix(base,flare,band(spine-.50*bevel,.50*bevel));
+    base=mix(base,mix(pearl,flare,.47),band(spine-.83*bevel,.17*bevel));
+    base=mix(base,carbon,band(spine-.64*bevel,.022));
+    return mix(base,amber,band(spine+.068,.022)*band(t-.405,.363));
   }
   if(pattern==19){
-    // Relay — a three-lane circuit routed between annular pads.
+    // Relay — conductors feed a single central microchip.
     base=mix(carbon,slate,.34*v);
+    if(deck){
+      vec2 chip=abs(uv-.5);
+      float pin=band(fract(12.*v)-.5,.24)*band(v-.5,.167);
+      base=mix(base,amber,pin*band(chip.x-.32,.074));
+      base=mix(base,flare,band(chip.x,.28)*band(chip.y,.177));
+      base=mix(base,carbon,band(chip.x,.236)*band(chip.y,.154));
+      return mix(base,amber,band(length(q-vec2(.29,.64)),.065));
+    }
+    if(!wing){
+      float pad=band(v-.48,.135)*band(t-.65,.21);
+      return mix(base,fin?slate:flare,pad);
+    }
     for(int i=0;i<3;i++){
       float lane=float(i)-1.;
-      float s=(deck?v:t)+.061*lane;
-      float h=(deck?t:v)-.34-.185*lane;
+      float s=t+.061*lane;
+      float h=v-.34-.185*lane;
       float trace=h-clamp(1.3*(s-.34),0.,.32);
       float pad=min(length(vec2(s-.16,h)),length(vec2(s-.84,h-.32)));
       base=mix(base,flare,band(trace,.029)*band(s-.5,.34));
@@ -118,7 +206,20 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   }
   if(pattern==20){
     // Tiger — asymmetric claws alternate from opposite edges.
-    float s=deck?v:t, h=deck?t:v;
+    if(deck){
+      // Low, slanted eyes with dark vertical pupils.
+      float eye=abs(t-.5)-.192;
+      float lid=abs(v-.56-.34*eye)+.48*abs(eye);
+      base=mix(carbon,slate,smoothstep(.0,.4,lid));
+      base=mix(base,flare,band(lid,.104));
+      base=mix(base,amber,band(lid,.073));
+      return mix(base,carbon,band(eye,.022)*band(lid,.081));
+    }
+    if(!wing){
+      float claw=t-.6+.2*sin(3.*v);
+      return mix(carbon,fin?amber:flare,band(claw,.29*v));
+    }
+    float s=t, h=v;
     float stripe=s*5.+.43*sin(h*4.+s*3.)+.12*sin(13.*s);
     float wave=abs(fract(stripe)-.5);
     base=mix(flare,amber,smoothstep(.25,1.,h));
@@ -127,11 +228,23 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     return mix(base,pearl,band(h-.084,.02));
   }
   if(pattern==21){
-    float line=deck?t-.5:v-.5;
-    base=mix(base,carbon,band(line,.186));
-    base=mix(base,flare,band(line,.146));
-    base=mix(base,amber,band(line,.037));
-    return insignia(q,base);
+    // Naval markings: a port star and bars opposite a recognition band.
+    if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
+    if(!wing){
+      if(!fin)return pearl;
+      base=mix(pearl,flare,smoothstep(.33,.35,v));
+      return mix(base,carbon,band(v-.38,.06));
+    }
+    if(p.x>0.){
+      base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
+      base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
+      base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
+      return insignia(q,base);
+    }
+    float stripe=t-.51+.13*(v-.5);
+    base=mix(base,carbon,band(stripe,.205));
+    base=mix(base,flare,band(stripe,.154));
+    return mix(base,amber,band(abs(stripe)-.103,.016));
   }
   // Sakura — bright flowers on a curved lacquer stem.
   float stem=(deck?t:v)-.5+.17*sin(6.28318*(deck?v:t));

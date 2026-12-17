@@ -46,6 +46,25 @@ it('preserves existing paint IDs and loads the additional finishes',()=>{
   }finally{vi.unstubAllGlobals()}
 })
 
+it('maps retired patterns to their original slots and preserves the scheme',()=>{
+  const setItem=vi.fn()
+  try{
+    for(const [old,pattern,id] of [['Altitude','Outrun',13],['Argyle','Shark',14],['Deco','Sabre',18]] as const){
+      expect(patterns[id]).toBe(pattern)
+      expect(patterns).not.toContain(old)
+      for(const scheme of ['Icebreaker',randomScheme,'Patina']){
+        vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({pattern:old,scheme}),setItem})
+        const saved={pattern,scheme:scheme==='Patina'?'Lagoon':scheme}
+        expect(readPaint()).toEqual(saved)
+        expect(setItem).toHaveBeenLastCalledWith('blackout.paint.v1',JSON.stringify(saved))
+      }
+    }
+    setItem.mockImplementation(()=>{throw Error('blocked')})
+    vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({pattern:'Deco',scheme:'Solar'}),setItem})
+    expect(readPaint()).toEqual({pattern:'Sabre',scheme:'Solar'})
+  }finally{vi.unstubAllGlobals()}
+})
+
 it('defaults only absent preferences to random and preserves either saved random field',()=>{
   try{
     vi.stubGlobal('localStorage',{getItem:()=>null})
