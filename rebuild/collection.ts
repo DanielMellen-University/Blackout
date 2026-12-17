@@ -91,11 +91,22 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     // Firebird — three tongues of flame, each with its own hot core.
     base=mix(carbon,slate,.44*v);
     if(deck){
-      // A rising ember with a curved opening in the flame.
-      float tongue=t-.5-.11*sin(6.28*v);
-      float width=max(0.,sin(3.14159*(v-.09)*1.18))*(.44-.41*v);
-      base=mix(base,flare,band(tongue,width));
-      return mix(base,amber,band(tongue+.11*width,width*max(0.,.92-v)));
+      // A broad ember with a hooked main tongue and a shorter side lick.
+      float h=clamp((v-.12)/.75,0.,1.);
+      float spine=.49+.13*sin(3.14159*h)-.25*h*h*h;
+      float w=.23*sqrt(h)*pow(1.-h,.88)*2.3;
+      float main=max(abs(t-spine)-w,max(.12-v,v-.87));
+      float k=clamp((v-.17)/.47,0.,1.);
+      float side=.49-.42*k+.16*k*k;
+      float sideW=.17*sqrt(k)*pow(1.-k,1.2)*2.1;
+      float lick=max(abs(t-side)-sideW,max(.17-v,v-.64));
+      base=mix(base,flare,1.-smoothstep(-.009,.009,min(main,lick)));
+      float j=clamp((v-.19)/.51,0.,1.);
+      float coreSpine=.50+.065*sin(3.14159*j)-.13*j*j;
+      float coreW=.20*sqrt(j)*pow(1.-j,1.25)*2.1;
+      float core=max(abs(t-coreSpine)-coreW,max(.19-v,v-.70));
+      base=mix(base,amber,1.-smoothstep(-.008,.008,max(core,main+.020)));
+      return base;
     }
     if(!wing)return mix(base,fin?amber:flare,smoothstep(.59,.97,t+.21*v));
     for(int i=0;i<3;i++){
