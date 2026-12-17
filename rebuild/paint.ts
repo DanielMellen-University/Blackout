@@ -1,6 +1,7 @@
 import type { ShaderMaterial } from 'three'
 
-export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'] as const
+export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse',
+  'Altitude','Argyle','Firebird','Compass','Manta','Deco','Relay','Tiger','Corsair','Sakura'] as const
 // Body, dark trim, panels, racing graphic and pinstripe, in display space.
 type Scheme = readonly [string,string,string,string,string]
 export const schemes={
@@ -25,24 +26,60 @@ export const schemes={
   'Magma':['#29252d','#100d17','#71372f','#ff4010','#ffdc45'],
   'Horizon':['#3e99ea','#09244e','#2450a4','#fff7e1','#ff602b'],
   'Peony':['#ffb7cc','#401232','#ae426b','#a90d47','#fff2d0'],
-  'Patina':['#a64e2d','#241521','#713a30','#6bffcc','#ffdfa9'],
   'Infrared':['#3a1230','#12091f','#892865','#ff246a','#ffe753'],
   'Monochrome':['#d7dce2','#090b10','#717880','#454951','#ffffff'],
   'Ultraviolet':['#4221a6','#100a34','#7862dc','#bbff25','#e7ffab'],
   'Dune':['#e7be86','#251d20','#966237','#71391d','#fffbdd'],
-  'Icebreaker':['#112d40','#03121a','#356785','#9ef4ff','#ff6323']
+  'Icebreaker':['#112d40','#03121a','#356785','#9ef4ff','#ff2537'],
+  'Riptide':['#092e50','#031222','#285679','#21ebbd','#ffe779'],
+  'Cardinal':['#fff3df','#240f20','#914252','#cc153b','#ffc555'],
+  'Bluehour':['#30347b','#080e2b','#615cb1','#ff9967','#fff4ce'],
+  'Citron':['#ffdf66','#14162e','#ae662e','#425bce','#faffee'],
+  'Aubergine':['#482141','#160e26','#88577d','#98f47d','#ffbbed'],
+  'Catalina':['#bce9f0','#0b1628','#45809f','#c33646','#ffdb71'],
+  'Graphite':['#252932','#08090e','#5b6473','#efebdd','#ff334f'],
+  'Foxglove':['#27184b','#110d22','#693889','#ff93dd','#6cf8ff'],
+  'Brass':['#263830','#0a1615','#596c56','#ffba4b','#fff6db']
 } as const satisfies Record<string,Scheme>
 export type Finish={pattern:typeof patterns[number], scheme:keyof typeof schemes}
 export const original:Finish={pattern:'Original',scheme:'Ignition'}
 export const storageKey='blackout.paint.v1'
-export function readPaint():Finish{
+export const schemeNames=Object.keys(schemes) as Finish['scheme'][]
+export const randomPattern='Random Pattern'
+export const randomScheme='Random Color Scheme'
+export type Preference={
+  pattern:Finish['pattern']|typeof randomPattern
+  scheme:Finish['scheme']|typeof randomScheme
+}
+
+export function readPaint():Preference{
   try{
-    const choice=JSON.parse(localStorage.getItem(storageKey) || 'null')
-    if(patterns.includes(choice?.pattern) && typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))
+    const stored=localStorage.getItem(storageKey)
+    if(stored===null)return {pattern:randomPattern,scheme:randomScheme}
+    const choice=JSON.parse(stored)
+    if(choice?.scheme==='Patina' && (choice.pattern===randomPattern || patterns.includes(choice.pattern))){
+      // Lagoon retains Patina's mint graphic. Keep the selected pattern.
+      const migrated:Preference={pattern:choice.pattern,scheme:'Lagoon'}
+      try{localStorage.setItem(storageKey,JSON.stringify(migrated))}
+      catch{ /* Read-only storage still gets the replacement in memory. */ }
+      return migrated
+    }
+    if((choice?.pattern===randomPattern || patterns.includes(choice?.pattern)) &&
+       (choice.scheme===randomScheme || (typeof choice.scheme==='string' && Object.hasOwn(schemes,choice.scheme))))
       return {pattern:choice.pattern,scheme:choice.scheme}
   }catch{ /* Storage may be unavailable. */ }
   return {...original}
 }
+
+// Sample only on a new flight. The picker and the renderer never draw lots.
+export function resolvePaint(choice:Preference,random=Math.random):Finish{
+  const pick=<T>(pool:readonly T[])=>pool[Math.floor(random()*pool.length)]!
+  return {
+    pattern:choice.pattern===randomPattern?pick(patterns):choice.pattern,
+    scheme:choice.scheme===randomScheme?pick(schemeNames):choice.scheme
+  }
+}
+
 export function applyPaint(material:ShaderMaterial,choice:Finish){
   const uniforms=material.uniforms
   uniforms.pattern!.value=patterns.indexOf(choice.pattern)

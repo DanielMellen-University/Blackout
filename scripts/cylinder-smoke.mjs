@@ -36,9 +36,9 @@ async function checkSavedHangarFocus(browser){
     assert.equal(await narrow.locator('#patterns button:visible').count(),12)
     assert.equal(await narrow.locator('#schemes button:visible').count(),12)
     await narrow.locator('#ptNext').press('Enter')
-    assert.equal(await narrow.locator('#patterns button:visible').first().textContent(),'Eclipse')
+    assert.equal(await narrow.locator('#patterns button:visible').first().textContent(),'Voltage')
     await narrow.locator('#ctPrev').press('Enter')
-    assert.equal(await narrow.locator('#schemes button:visible').count(),3)
+    assert.equal(await narrow.locator('#schemes button:visible').count(),12)
     assert.equal(await chosen.textContent(),'Slipstream','Browsing changed the selected pattern')
     await narrow.locator('#ptPrev').press('Enter')
     await narrow.locator('#ctNext').press('Enter')
@@ -160,7 +160,7 @@ try{
       }
     }
     addEventListener('pointerdown',e=>{
-      if(e.button===0&&e.target instanceof HTMLElement&&e.target.id==='turntable')smoke.hangarPointer=e.pointerId
+      if(e.button<=2&&e.target instanceof HTMLElement&&e.target.id==='turntable')smoke.hangarPointer=e.pointerId
     },true)
     for(const key of ['width','height']){
       const d=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,key)
@@ -262,6 +262,14 @@ try{
   await emit('blur');await tick()
   assert(!(await tick()).captured,'Hangar kept pointer capture after losing focus')
   await page.mouse.up({button:'left'});await emit('focus')
+  for(const button of ['left','middle','right']){
+    await page.mouse.move(x,y)
+    await page.mouse.down({button})
+    await page.mouse.move(x+38,y-15)
+    assert((await tick()).captured,button+' did not capture the turntable')
+    await page.mouse.up({button})
+    assert(!(await tick()).captured,button+' did not release the turntable')
+  }
   await page.locator('#ctPrev').press('Enter')
   const lastPaint=page.locator('#schemes button').last()
   const focused=()=>lastPaint.evaluate(node=>document.activeElement===node)
