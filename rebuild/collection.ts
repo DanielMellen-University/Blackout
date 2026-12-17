@@ -228,23 +228,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     return mix(base,pearl,band(h-.084,.02));
   }
   if(pattern==21){
-    // Naval markings: a port star and bars opposite a recognition band.
+    // The wing coordinates use absolute span, so both badges mirror.
     if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
     if(!wing){
       if(!fin)return pearl;
       base=mix(pearl,flare,smoothstep(.33,.35,v));
       return mix(base,carbon,band(v-.38,.06));
     }
-    if(p.x>0.){
-      base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
-      base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
-      base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
-      return insignia(q,base);
-    }
-    float stripe=t-.51+.13*(v-.5);
-    base=mix(base,carbon,band(stripe,.205));
-    base=mix(base,flare,band(stripe,.154));
-    return mix(base,amber,band(abs(stripe)-.103,.016));
+    base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
+    base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
+    base=mix(base,amber,band(v-.5,.037)*band(t-.49,.388));
+    return insignia(q,base);
   }
   // Sakura — bright flowers on a curved lacquer stem.
   float stem=(deck?t:v)-.5+.17*sin(6.28318*(deck?v:t));
