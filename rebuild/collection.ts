@@ -35,6 +35,20 @@ vec3 insignia(vec2 q,vec3 base){
   return mix(base,amber,band(r-.251,.039)*smoothstep(.35,.51,sin(10.*angle)));
 }
 
+// Signed distance and winding parity for a traced livery contour.
+void flameEdge(vec2 point,vec2 a,vec2 b,inout vec2 contour){
+  vec2 edge=b-a, offset=point-a;
+  vec2 nearest=offset-edge*clamp(dot(offset,edge)/dot(edge,edge),0.,1.);
+  contour.x=min(contour.x,dot(nearest,nearest));
+  if((a.y>point.y)!=(b.y>point.y)){
+    if(point.x<a.x+(b.x-a.x)*(point.y-a.y)/(b.y-a.y))contour.y=-contour.y;
+  }
+}
+float flameCoverage(vec2 contour){
+  return 1.-smoothstep(-.65,.65,sqrt(contour.x)*contour.y);
+}
+
+
 vec3 collection(vec2 uv,vec2 q,bool deck){
   float t=uv.x, v=uv.y;
   vec3 base=mix(pearl,slate,.26*(1.-v));
@@ -91,11 +105,103 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
     // Firebird — three tongues of flame, each with its own hot core.
     base=mix(carbon,slate,.44*v);
     if(deck){
-      // A rising ember with a curved opening in the flame.
-      float tongue=t-.5-.11*sin(6.28*v);
-      float width=max(0.,sin(3.14159*(v-.09)*1.18))*(.44-.41*v);
-      base=mix(base,flare,band(tongue,width));
-      return mix(base,amber,band(tongue+.11*width,width*max(0.,.92-v)));
+      // The reference flame is traced in the deck panel's own coordinates.
+      vec2 point=vec2(62.5-60.*t,166.-160.*v);
+      if(point.x<5. || point.x>63. || point.y<12. || point.y>158.)return base;
+      vec2 flame=vec2(1e6,1.);
+      flameEdge(point,vec2(36.0,14.0),vec2(39.0,25.0),flame);
+      flameEdge(point,vec2(39.0,25.0),vec2(43.0,39.0),flame);
+      flameEdge(point,vec2(43.0,39.0),vec2(46.0,54.0),flame);
+      flameEdge(point,vec2(46.0,54.0),vec2(48.0,69.0),flame);
+      flameEdge(point,vec2(48.0,69.0),vec2(49.0,81.0),flame);
+      flameEdge(point,vec2(49.0,81.0),vec2(52.0,72.0),flame);
+      flameEdge(point,vec2(52.0,72.0),vec2(54.0,59.0),flame);
+      flameEdge(point,vec2(54.0,59.0),vec2(55.0,43.0),flame);
+      flameEdge(point,vec2(55.0,43.0),vec2(58.0,52.0),flame);
+      flameEdge(point,vec2(58.0,52.0),vec2(60.0,67.0),flame);
+      flameEdge(point,vec2(60.0,67.0),vec2(61.0,85.0),flame);
+      flameEdge(point,vec2(61.0,85.0),vec2(60.0,100.0),flame);
+      flameEdge(point,vec2(60.0,100.0),vec2(57.0,111.0),flame);
+      flameEdge(point,vec2(57.0,111.0),vec2(52.0,123.0),flame);
+      flameEdge(point,vec2(52.0,123.0),vec2(45.0,133.0),flame);
+      flameEdge(point,vec2(45.0,133.0),vec2(37.0,142.0),flame);
+      flameEdge(point,vec2(37.0,142.0),vec2(32.0,149.0),flame);
+      flameEdge(point,vec2(32.0,149.0),vec2(29.0,156.0),flame);
+      flameEdge(point,vec2(29.0,156.0),vec2(24.0,149.0),flame);
+      flameEdge(point,vec2(24.0,149.0),vec2(19.0,142.0),flame);
+      flameEdge(point,vec2(19.0,142.0),vec2(14.0,132.0),flame);
+      flameEdge(point,vec2(14.0,132.0),vec2(10.0,122.0),flame);
+      flameEdge(point,vec2(10.0,122.0),vec2(7.0,110.0),flame);
+      flameEdge(point,vec2(7.0,110.0),vec2(6.0,98.0),flame);
+      flameEdge(point,vec2(6.0,98.0),vec2(6.0,88.0),flame);
+      flameEdge(point,vec2(6.0,88.0),vec2(8.0,75.0),flame);
+      flameEdge(point,vec2(8.0,75.0),vec2(12.0,63.0),flame);
+      flameEdge(point,vec2(12.0,63.0),vec2(14.0,54.0),flame);
+      flameEdge(point,vec2(14.0,54.0),vec2(15.0,47.0),flame);
+      flameEdge(point,vec2(15.0,47.0),vec2(17.0,60.0),flame);
+      flameEdge(point,vec2(17.0,60.0),vec2(18.0,71.0),flame);
+      flameEdge(point,vec2(18.0,71.0),vec2(19.0,80.0),flame);
+      flameEdge(point,vec2(19.0,80.0),vec2(24.0,70.0),flame);
+      flameEdge(point,vec2(24.0,70.0),vec2(29.0,59.0),flame);
+      flameEdge(point,vec2(29.0,59.0),vec2(33.0,49.0),flame);
+      flameEdge(point,vec2(33.0,49.0),vec2(36.0,39.0),flame);
+      flameEdge(point,vec2(36.0,39.0),vec2(37.0,29.0),flame);
+      flameEdge(point,vec2(37.0,29.0),vec2(36.0,14.0),flame);
+      vec2 centerHeat=vec2(1e6,1.);
+      flameEdge(point,vec2(40.0,43.0),vec2(41.0,55.0),centerHeat);
+      flameEdge(point,vec2(41.0,55.0),vec2(42.0,68.0),centerHeat);
+      flameEdge(point,vec2(42.0,68.0),vec2(41.0,82.0),centerHeat);
+      flameEdge(point,vec2(41.0,82.0),vec2(39.0,96.0),centerHeat);
+      flameEdge(point,vec2(39.0,96.0),vec2(36.0,110.0),centerHeat);
+      flameEdge(point,vec2(36.0,110.0),vec2(34.0,123.0),centerHeat);
+      flameEdge(point,vec2(34.0,123.0),vec2(33.0,135.0),centerHeat);
+      flameEdge(point,vec2(33.0,135.0),vec2(31.0,146.0),centerHeat);
+      flameEdge(point,vec2(31.0,146.0),vec2(29.0,155.0),centerHeat);
+      flameEdge(point,vec2(29.0,155.0),vec2(25.0,149.0),centerHeat);
+      flameEdge(point,vec2(25.0,149.0),vec2(21.0,142.0),centerHeat);
+      flameEdge(point,vec2(21.0,142.0),vec2(19.0,132.0),centerHeat);
+      flameEdge(point,vec2(19.0,132.0),vec2(18.0,124.0),centerHeat);
+      flameEdge(point,vec2(18.0,124.0),vec2(20.0,113.0),centerHeat);
+      flameEdge(point,vec2(20.0,113.0),vec2(23.0,103.0),centerHeat);
+      flameEdge(point,vec2(23.0,103.0),vec2(27.0,92.0),centerHeat);
+      flameEdge(point,vec2(27.0,92.0),vec2(31.0,81.0),centerHeat);
+      flameEdge(point,vec2(31.0,81.0),vec2(35.0,69.0),centerHeat);
+      flameEdge(point,vec2(35.0,69.0),vec2(38.0,57.0),centerHeat);
+      flameEdge(point,vec2(38.0,57.0),vec2(40.0,43.0),centerHeat);
+      vec2 leftHeat=vec2(1e6,1.);
+      flameEdge(point,vec2(13.0,71.0),vec2(13.0,80.0),leftHeat);
+      flameEdge(point,vec2(13.0,80.0),vec2(12.0,90.0),leftHeat);
+      flameEdge(point,vec2(12.0,90.0),vec2(12.0,103.0),leftHeat);
+      flameEdge(point,vec2(12.0,103.0),vec2(13.0,113.0),leftHeat);
+      flameEdge(point,vec2(13.0,113.0),vec2(16.0,124.0),leftHeat);
+      flameEdge(point,vec2(16.0,124.0),vec2(19.0,134.0),leftHeat);
+      flameEdge(point,vec2(19.0,134.0),vec2(15.0,128.0),leftHeat);
+      flameEdge(point,vec2(15.0,128.0),vec2(11.0,121.0),leftHeat);
+      flameEdge(point,vec2(11.0,121.0),vec2(8.0,111.0),leftHeat);
+      flameEdge(point,vec2(8.0,111.0),vec2(7.0,100.0),leftHeat);
+      flameEdge(point,vec2(7.0,100.0),vec2(8.0,90.0),leftHeat);
+      flameEdge(point,vec2(8.0,90.0),vec2(10.0,81.0),leftHeat);
+      flameEdge(point,vec2(10.0,81.0),vec2(13.0,71.0),leftHeat);
+      vec2 rightHeat=vec2(1e6,1.);
+      flameEdge(point,vec2(56.0,66.0),vec2(58.0,78.0),rightHeat);
+      flameEdge(point,vec2(58.0,78.0),vec2(58.0,92.0),rightHeat);
+      flameEdge(point,vec2(58.0,92.0),vec2(56.0,105.0),rightHeat);
+      flameEdge(point,vec2(56.0,105.0),vec2(53.0,117.0),rightHeat);
+      flameEdge(point,vec2(53.0,117.0),vec2(47.0,127.0),rightHeat);
+      flameEdge(point,vec2(47.0,127.0),vec2(40.0,135.0),rightHeat);
+      flameEdge(point,vec2(40.0,135.0),vec2(35.0,143.0),rightHeat);
+      flameEdge(point,vec2(35.0,143.0),vec2(32.0,150.0),rightHeat);
+      flameEdge(point,vec2(32.0,150.0),vec2(33.0,137.0),rightHeat);
+      flameEdge(point,vec2(33.0,137.0),vec2(37.0,125.0),rightHeat);
+      flameEdge(point,vec2(37.0,125.0),vec2(42.0,113.0),rightHeat);
+      flameEdge(point,vec2(42.0,113.0),vec2(47.0,101.0),rightHeat);
+      flameEdge(point,vec2(47.0,101.0),vec2(51.0,88.0),rightHeat);
+      flameEdge(point,vec2(51.0,88.0),vec2(54.0,75.0),rightHeat);
+      flameEdge(point,vec2(54.0,75.0),vec2(56.0,66.0),rightHeat);
+      float mask=flameCoverage(flame);
+      float heat=max(flameCoverage(centerHeat),max(flameCoverage(leftHeat),flameCoverage(rightHeat)));
+      base=mix(base,flare,mask);
+      return mix(base,amber,heat*mask);
     }
     if(!wing)return mix(base,fin?amber:flare,smoothstep(.59,.97,t+.21*v));
     for(int i=0;i<3;i++){
@@ -232,11 +338,11 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   }
   if(pattern==21){
     // The wing coordinates use absolute span, so both badges mirror.
-    if(deck)return mix(pearl,slate,.4*abs(2.*t-1.));
     if(!wing){
       if(!fin)return pearl;
-      base=mix(pearl,flare,smoothstep(.33,.35,v));
-      return mix(base,carbon,band(v-.38,.06));
+      // The upright fins get the same roundel, without the wing's bars.
+      vec2 roundel=vec2(p.z+4.65,st.x-1.66)/.43;
+      return insignia(roundel,mix(pearl,slate,.18*(1.-v)));
     }
     base=mix(base,carbon,band(v-.5,.186)*band(t-.49,.405));
     base=mix(base,flare,band(v-.5,.128)*band(t-.49,.388));
