@@ -354,6 +354,7 @@ function fly(resume=false,fromLaunch=false){
   phase='flying'
   if(!resume){
     pendingHandoff='flying'
+    hangar.startFlight()
     if(cylinder&&fromLaunch&&requestedWorld!==undefined){
       // A seed link is drawn in the menu already. Keep its prepared
       // terrain, but start the flight and cameras like any other launch.
