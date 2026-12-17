@@ -3,6 +3,7 @@ import { setGroundHeightSampler } from '../src/world/ground'
 import { cylinderPace,cylinderRadius } from './cylinderCoordinates'
 import { createCylinderTerrain } from './cylinderTerrain'
 import { createTubeLandscape } from './cylinderTubeLandscape'
+import { aircraftLight } from './cylinderTubeLighting'
 import { habitatSky } from './cylinderTubePaint'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
@@ -39,6 +40,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   type Prepared=ReturnType<typeof prepare>
   type Progress=(done:number,total:number)=>void
+  let reduced=_lowDetail
   let active:Prepared,pending:Prepared|null=null,alive=true,x=0,y=0,z=0,triangles=0
   const terrain:TerrainQuery={
     height:(u,v)=>active.stream.window.terrain.height(u,v),
@@ -48,7 +50,8 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     sampleMany:(pairs,out)=>active.stream.window.terrain.sampleMany(pairs,out),
     clearsHull:(u,h,v,r)=>active.stream.window.terrain.clearsHull!(u,h,v,r)
   }
-  function move(arc:number,elevation:number,station:number,_time?:number,_vx?:number,vz?:number){
+  function move(arc:number,elevation:number,station:number,time=0,_vx?:number,vz?:number){
+    active.stream.seaTime.value=time
     x=arc;y=elevation;z=station
     frame.move(active.profile,active.stream.rebase(z,vz),terrain,{x,y,z})
   }
@@ -97,7 +100,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   const flight:FlightSpace={model:regional?'habitat':undefined,pace:regional?undefined:cylinderPace,travelScale:regional?habitatScale:8,
     gravity:(h,z)=>active.movement.gravity!(h,z),
-    guide:jet=>active.movement.guide?.(jet)??0,
+    inGrid:z=>active.movement.inGrid?.(z)??false,
     move(p,a,b,c){
       if(regional)return active.movement.move(p,a,b,c)
       // Reserve the same 8.5 km around the axis as the survey. No
@@ -113,6 +116,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
     frame.backdrop(view,farLens)
+    active.stream.reduced.value=reduced
     active.stream.select(farLens)
     const auto=renderer.autoClear,alpha=renderer.getClearAlpha()
     renderer.getClearColor(savedColor)
@@ -148,7 +152,11 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
   return {world:{terrain,restart,get seed(){return seed},get launchY(){return active.launchY}},
+    setReduced(value:boolean){reduced=value},
     flight,launch,move,draw,crashAt,floor,pauseStreaming,dispose,
-    shadeJet(_a:number,_x:number,_z:number,key:T.Vector4){key.set(0,0,0,-1)},
+    shadeJet(clearance:number,_x:number,_z:number,key:T.Vector4){
+      if(regional&&Number.isFinite(clearance))aircraftLight(clearance,active.profile.radiusAt(z),key)
+      else key.set(0,0,0,-1)
+    },
     stats:snapshot,snapshot,prime,prepareRestart}
 }

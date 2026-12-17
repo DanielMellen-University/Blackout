@@ -13,9 +13,9 @@ import { createTerrainQuery } from '../rebuild/terrainQuery'
 it('keeps water and wrap exact while making only broad chambers tall enough for major alpine relief',()=>{
   const a=new Float32Array(3),b=new Float32Array(3),c=new Float32Array(3),habitats=new Set<string>()
   let highest=0,water=0
-  for(const seed of [616,43819,2450242805]){
+  for(const seed of [41,616,43819,2450242805]){
     const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile),replica=createTubeLandscape(seed,profile)
-    for(let j=-2048;j<540000;j+=2501){
+    for(let j=-2048;j<12000000;j+=37777){
       const radius=profile.radiusAt(j*cylinderStep)
       for(let i=0;i<cylinderColumns;i+=337){
         land.renderSample(i,j,a,0);replica.renderSample(i-cylinderColumns,j,b,0)
@@ -34,7 +34,7 @@ it('keeps water and wrap exact while making only broad chambers tall enough for 
     }
   }
   expect(water).toBeGreaterThan(100)
-  expect(habitats).toEqual(new Set(['grid','water','window','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
+  expect(habitats).toEqual(new Set(['grid','water','ocean','archipelago','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
   expect(highest).toBeGreaterThan(88_000)
 })
 

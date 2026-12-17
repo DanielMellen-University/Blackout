@@ -10,7 +10,7 @@ In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km 
 
 Gravity pulls toward the local wall, even in bends. Level cruise sinks gradually near the wall and barely drifts near the axis. Hard banks, inverted flight and heavy braking cost more altitude. Tap W to recover.
 
-As the white grid appears at a tunnel mouth, the jet eases onto a route through the bends. Boost and brake still work. Steering returns gradually as the grid fades on the way out.
+Fly the white grid tunnels manually. Gravity and automatic leveling switch off, so line up before the mouth and correct any drift yourself. Boost, brake and steering stay available throughout. Gravity eases back in after the exit.
 
 Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
 
@@ -43,7 +43,7 @@ The world, flight model and presentation live in `rebuild/`. Shared camera code 
 
 ## The cylinder
 
-The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Three skylight strips follow the wall as it twists.
+The cylinder wraps around its circumference and continues indefinitely along its axis. Chambers range from 120 to nearly 1,500 km in diameter. Their twisting connectors narrow to 30–120 km across. Try `/?seed=34` for a 37 km neck followed by a 1,466 km chamber. Long natural chambers carry continuous terrain under soft daylight. White grid connectors have zero gravity and no steering or leveling assistance. Carry your entry path through them and watch for gravity returning beyond the grid.
 
 Climbing toward the axis gives you a view of the full cylinder. Keep an eye on clearance as the walls close in again.
 

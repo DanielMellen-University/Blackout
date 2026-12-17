@@ -1,3 +1,4 @@
+import { sweepTravel } from './chamberSweeps'
 import { cylinderRadius,wrapArc } from './cylinderCoordinates'
 import { ramp } from './terrainNoise'
 import { habitatScale } from './habitatDynamics'
@@ -6,7 +7,11 @@ import type { FlightSpace } from './race'
 
 export const axisReserve=8500
 // The painted grid fades from 10 to 32 km beyond each bend.
-const gridEdge=32000,deckHeight=1200
+const gridEdge=32000
+function beyondGrid(profile:ReturnType<typeof createHabitatProfile>,z:number){
+  const bay=profile.chamber(z)
+  return Math.min(z-bay.lo,bay.hi-z)-gridEdge
+}
 
 /** Integrate in true metres around the shell. The inside of a bend has a
  * shorter path than its outside. Correct the station increment for that
@@ -14,33 +19,15 @@ const gridEdge=32000,deckHeight=1200
 export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfile>,
   offset:FlightSpace['offset']):FlightSpace{
   return {model:'habitat',travelScale:habitatScale,offset,
-    // Effective centrifugal pull in world metres per second squared.
-    // Measure from the local axis, including at either end of an S bend.
-    // Fade the field to zero with zero slope at the innermost flyable orbit.
+    // The grid is a location, never steering authority. Include the
+    // entire painted apron and recover the field gradually on either side.
+    inGrid:z=>beyondGrid(profile,z)<=0,
     gravity(height,station){
+      const weight=ramp(0,165000,beyondGrid(profile,station))
+      if(!weight)return 0
       const span=profile.radiusAt(station)-axisReserve
       const radial=Math.min(1,Math.max(0,1-height/span))
-      return 11000*radial*radial*(2-radial)
-    },
-    // Signed authority also remembers which end we entered, across the
-    // change of chamber at the centre of the bend. Fade over the grid apron.
-    guide(jet){
-      const z=jet.z,bay=profile.chamber(z)
-      const bend=z-bay.lo<bay.hi-z?bay.a:bay.b
-      const half=2*bend.leg,along=z-bend.station
-      const depth=half-Math.abs(along)
-      if(depth<=-gridEdge)return 0
-      const sign=Math.sign(jet.tunnel||jet.direction.z)
-      if(!sign||(!jet.tunnel&&depth<0&&sign*along>0))return 0
-
-      // Follow the local tangent at a safe radius, leaving the pilot's
-      // meridian free. Pull inward before the terrain returns at the exit.
-      const exit=half-sign*along
-      const room=bend.throat-deckHeight-axisReserve
-      const lane=axisReserve+1500+Math.min(6300,room*.32-1500)*ramp(95000,195000,exit)
-      const error=profile.radiusAt(z,bay)-jet.y-lane
-      jet.route.set(0,Math.max(-.32,Math.min(.65,error/26500)),sign).normalize()
-      return sign*ramp(-gridEdge,sign*along<0?-10000:0,depth)
+      return weight*11000*radial*radial*(2-radial)
     },
     move(p,across,up,forward){
       const z=p.z,bay=profile.chamber(z)
@@ -69,7 +56,7 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
         const toJoin=boundary-along,remaining=Math.abs(forward)-toJoin*factor
         const next=boundary===2*leg?1:boundary===-leg?1+k:1-k
         forward=remaining>0?dir*(toJoin+remaining/next):forward/factor
-      }
+      }else forward=sweepTravel(bay.sweeps,z,forward,midRadius,theta+.5*angle)
       p.z=z+forward
       p.x=wrapArc((theta+angle-profile.twistAt(p.z))*cylinderRadius)
       p.y=profile.radiusAt(p.z)-Math.max(axisReserve,radius-up)

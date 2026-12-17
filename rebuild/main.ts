@@ -120,6 +120,7 @@ function resize(force=false){
   if(graphicsLost)return
   const width=innerWidth,height=innerHeight,ratio=Math.min(devicePixelRatio,reducedPixels ? .82 : 1.5)
   if(!force&&width===surfaceWidth&&height===surfaceHeight&&ratio===surfaceRatio)return
+  tubeLoader?.setReduced(reducedPixels)
   surfaceWidth=width;surfaceHeight=height;surfaceRatio=ratio
   resized=true
   // Setting the ratio and size separately clears the canvas twice.

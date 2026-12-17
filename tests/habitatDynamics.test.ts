@@ -9,7 +9,7 @@ import { createHabitatMotion } from '../rebuild/habitatMotion'
 const profile=createHabitatProfile(73)
 const motion=createHabitatMotion(profile,()=>{})
 // This test rig translates in a straight, unbounded air column.
-const space={...motion,guide:undefined,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
+const space={...motion,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
   p.x+=x;p.y+=y;p.z+=z
 }}
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
@@ -118,9 +118,9 @@ it('coasts briefly on all three axes and settles before hands-off leveling',()=>
   }
 })
 
-it('fades toward the accessible core on straight sections and both legs of a bend',()=>{
-  const {a}=profile.byId(1)
-  for(const z of [688000,a.station-a.leg,a.station,a.station+a.leg]){
+it('fades toward the accessible core on straight and curved natural terrain',()=>{
+  const b=profile.byId(1)
+  for(const z of [688000,b.lo+b.entry,b.hi-b.exit]){
     const span=profile.radiusAt(z)-8500
     const g=(fraction:number)=>motion.gravity!(span*(1-fraction),z)
     expect(g(0)).toBe(0)

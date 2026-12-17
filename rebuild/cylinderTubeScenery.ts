@@ -5,9 +5,10 @@ import { cylinderGrain } from './cylinderPaint'
 import { cylinderStep } from './cylinderCoordinates'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
+import { landLighting } from './cylinderTubeLighting'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
+type TubeSceneryOptions={seaTime?:T.Uniform<number>;reduced?:T.Uniform<boolean>;gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;distanceScale?:T.Uniform<number>;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
@@ -42,12 +43,14 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     }
     return index
   }
+  const lighting=options.regional?new T.BufferAttribute(landLighting(lattice,shore),4,true):null
   const make=(sea:boolean)=>{
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.BufferAttribute(sea?data.water:data.rock,3))
     geometry.setAttribute('inward',inward);geometry.setAttribute('bed',bed);geometry.setAttribute('chart',chart)
     if(grid)geometry.setAttribute('gridWeight',grid)
     geometry.setIndex(new T.BufferAttribute(sea?data.waterFaces:data.landFaces,1))
+    if(lighting)geometry.setAttribute('lighting',lighting)
     geometry.computeVertexNormals()
     const n=geometry.getAttribute('normal') as T.BufferAttribute,average=new T.Vector3()
     for(let row=0;row<lattice.rows;row++){
@@ -70,7 +73,8 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       }
     }
     const shader=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{grain:{value:grain},windowOrigin:{value:options.windowOrigin??0},
+      side:T.DoubleSide,uniforms:{grain:{value:grain},
+        seaTime:options.seaTime??{value:0},reduced:options.reduced??{value:false},
         distanceScale:options.distanceScale??{value:1}},
       defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},
       vertexShader:`

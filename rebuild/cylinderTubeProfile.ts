@@ -1,3 +1,4 @@
+import { chamberSweeps,shortening,sweepFrame } from './chamberSweeps'
 import { cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
 
@@ -70,7 +71,7 @@ export function tubePoint(section:TubeSection,angle:number,elevation:number):Tub
 
 // A knot is the centre of a seeded S-bend. Jitter stays below half
 // the nominal spacing, so lookup is constant time even on a new continent.
-export const habitatSpan=2_320_000
+export const habitatSpan=4_640_000
 const projectionLoss=26500
 const ease=(t:number)=>t*t*(3-2*t)
 
@@ -78,12 +79,14 @@ export function createHabitatProfile(seed:number){
   const phase=turn*hash(0,0x832a,seed)/2**32
   const unit=(id:number,salt:number)=>hash(id,salt,seed)/2**32
   function knot(id:number){
-    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*720000
+    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*2_100_000
     const pinch=unit(id,22)
     const throat=pinch<.62?15000+15000*pinch/.62:30000+30000*(pinch-.62)/.38
     // Vary sharpness inversely with the inner radius. Every bend loses
     // exactly the same axial distance, avoiding any integrated drift.
-    const angle=.77-.27*pinch
+    // A gentler, longer connector still consumes the same projection.
+    const long=id!==0&&unit(id,26)<.28
+    const angle=long?.42+.07*unit(id,35):.77-.27*pinch
     const leg=projectionLoss/(4*(1-Math.sin(angle)/angle))
     const turnRadius=leg/angle,bearing=turn*unit(id,24)
     return {id,station,throat,angle,leg,turnRadius,run:turnRadius*Math.sin(angle),
@@ -96,12 +99,13 @@ export function createHabitatProfile(seed:number){
     // The departure bay has a broad level floor. Farther out the widest
     // chambers occur only where both transitions have room to develop.
     const peak=id===0?166000+unit(0,91)*50000:
-      size>.86&&hi-lo>1800000?400000+350000*unit(id,29):
-      size>.40||id===1?150000+250000*unit(id,29):60000+90000*unit(id,29)
+      size>.86&&hi-lo>2700000?400000+350000*unit(id,29):
+      size>.40?150000+250000*unit(id,29):60000+90000*unit(id,29)
     const span=hi-lo
-    const entry=id===0?335000:span*(.30+.14*unit(id,30))
-    const exit=span*(.31+.14*unit(id,31))
-    return {id,a,b,start:a.station,length,lo,hi,entry,exit,peak}
+    const entry=id===0?335000:span*(.22+.14*unit(id,30))
+    const exit=span*(.23+.14*unit(id,31))
+    const sweeps=chamberSweeps(id,seed,id===0?1120000:lo,hi,peak)
+    return {id,a,b,start:a.station,length,lo,hi,entry,exit,peak,sweeps}
   }
   const cache:Array<ReturnType<typeof region>|undefined>=new Array(8)
   function byId(id:number){
@@ -131,24 +135,27 @@ export function createHabitatProfile(seed:number){
       const entering=z<bay.lo+bay.entry,span=entering?bay.entry:bay.exit
       const t=Math.min(1,(entering?z-bay.lo:bay.hi-z)/span)
       const gain=entering?bay.peak-bay.a.throat:bay.b.throat-bay.peak
-      return {station:z,radius,radiusSlope:gain*6*t*(1-t)/span,
-        center:[0,cylinderRadius,z-(bay.id+.5)*projectionLoss],tangent:[0,0,1],
-        down:[s,-c,0],right:[c,s,0]}
+      const {ex,ey,along,offset,sinA,cosA}=sweepFrame(bay.sweeps,z)
+      const base=z-(bay.id+.5)*projectionLoss-shortening(bay.id,seed)
+      return frame(gain*6*t*(1-t)/span,ex,ey,offset,base-along,sinA,cosA)
     }
 
     const {id,station,leg,angle,turnRadius,run,ex,ey}=z<bay.lo?bay.a:bay.b
-    const d=z-station,dist=Math.abs(d),base=station-id*projectionLoss
+    const d=z-station,dist=Math.abs(d),base=station-id*projectionLoss-shortening(id,seed)
     const inner=dist<leg,a=(inner?dist:2*leg-dist)/turnRadius
     const sinA=-Math.sign(d)*Math.sin(a),cosA=Math.cos(a)
     const offset=turnRadius*(inner?1-2*Math.cos(angle)+cosA:1-cosA)
     const along=Math.sign(d)*(inner?turnRadius*Math.sin(a):2*run-turnRadius*Math.sin(a))
-    function rotate(x:number,y:number):TubeVector{
-      const v=x*ex+y*ey
-      return [x+ex*(cosA-1)*v,y+ey*(cosA-1)*v,-sinA*v]
+    return frame(0,ex,ey,offset,base+along,sinA,cosA)
+
+    function frame(radiusSlope:number,ex:number,ey:number,offset:number,axial:number,sinA:number,cosA:number):TubeSection{
+      function rotate(x:number,y:number):TubeVector{
+        const v=x*ex+y*ey
+        return [x+ex*(cosA-1)*v,y+ey*(cosA-1)*v,-sinA*v]
+      }
+      return {station:z,radius,radiusSlope,center:[ex*offset,cylinderRadius+ey*offset,axial],
+        tangent:[ex*sinA,ey*sinA,cosA],down:rotate(s,-c),right:rotate(c,s)}
     }
-    return {station:z,radius,radiusSlope:0,
-      center:[ex*offset,cylinderRadius+ey*offset,base+along],
-      tangent:[ex*sinA,ey*sinA,cosA],down:rotate(s,-c),right:rotate(c,s)}
   }
   return {chamber,radiusAt,twistAt,section,byId}
 }
