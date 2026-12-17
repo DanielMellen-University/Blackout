@@ -43,7 +43,7 @@ it('reserves rare, separated open-water routes between the glass strips',()=>{
 // Fly the same ocean from either coast in the actual contact window.
 // Normal Launch, the preceding tunnel and the dive are covered by --ocean.
 it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
-  const profile=createHabitatProfile(12),field=createTubeLandscape(12,profile)
+  const profile=createHabitatProfile(41),field=createTubeLandscape(41,profile)
   const {mid,half,bearing}=field.ocean(1)!
   const z=mid-dir*half
   const {terrain,maintain}=createTubeWindow(profile,field,z,{},3,'follow')

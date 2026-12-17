@@ -14,7 +14,7 @@ export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:nu
     if(!id)return null
     const bay=profile.byId(id)
     const a=bay.lo+bay.entry,b=bay.hi-bay.exit,mid=.5*(a+b)
-    if(b-a<572000||bay.peak<150000||hash(id,473,seed)/2**32>.77)return null
+    if(b-a<572000||bay.peak<150000||hash(id,473,seed)/2**32>.20)return null
     const half=min((b-a)/2-22000,243000+32000*hash(id,471,seed)/2**32)
     let lo=Infinity,hi=-Infinity
     for(let i=-12;i<=12;i++){

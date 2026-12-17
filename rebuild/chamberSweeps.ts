@@ -5,11 +5,11 @@ type Sweep={start:number;length:number;ex:number;ey:number;loss:number;k:number}
 
 // Give each boundary a known projected position. Neighboring differences
 // telescope even for negative or very distant stations. Equal end values
-// leave an occasional straight bay, including the departure survey.
+// leave an occasional straight bay, with the starting gorge kept straight separately.
 export function shortening(id:number,seed:number){
-  if(id===0||id===1)return 0
+  if(id===0)return 0
   const jitter=hash(id,621,seed)%3
-  return 3000*(id-(id>0?1:0)+(jitter-1)*.5)
+  return 14000*(id+(jitter-1)*.5)
 }
 
 export function chamberSweeps(id:number,seed:number,lo:number,hi:number,radius:number){
@@ -19,7 +19,7 @@ export function chamberSweeps(id:number,seed:number,lo:number,hi:number,radius:n
   if(!loss)return turns
   // Maximum curvature = 4π sqrt(loss/length) / length. Include
   // submerged relief in the outer radius and leave the grid aprons flat.
-  const minLength=(cost:number)=>Math.max(265000,Math.pow(2*tau*(radius+14000)*Math.sqrt(cost)/.47,2/3))
+  const minLength=(cost:number)=>Math.max(300000,18*cost,Math.pow(2*tau*(radius+14000)*Math.sqrt(cost)/.47,2/3))
   const span=hi-lo-72000,angle=tau*unit(622)
   function add(start:number,length:number,cost:number,bearing:number){
     turns.push({start,length,loss:cost,k:2*cost/length,ex:Math.cos(bearing),ey:Math.sin(bearing)})
@@ -32,7 +32,10 @@ export function chamberSweeps(id:number,seed:number,lo:number,hi:number,radius:n
     add(lo+36000,left,first,angle)
     add(lo+36000+left+gap,span-gap-left,loss-first,angle+tau*unit(627))
   }else{
-    const spare=(span-minLength(loss))*.9*unit(628)
+    // Occasionally spend almost the entire angular change over a short
+    // section. Keep an unobstructed lead-in on both sides of the reversal.
+    const fraction=unit(630)<.22?.94:.84*unit(628)
+    const spare=(span-minLength(loss))*fraction
     add(lo+36000+spare*unit(629),span-spare,loss,angle)
   }
   return turns

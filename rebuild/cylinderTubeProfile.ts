@@ -71,7 +71,7 @@ export function tubePoint(section:TubeSection,angle:number,elevation:number):Tub
 
 // A knot is the centre of a seeded S-bend. Jitter stays below half
 // the nominal spacing, so lookup is constant time even on a new continent.
-export const habitatSpan=2_320_000
+export const habitatSpan=4_640_000
 const projectionLoss=26500
 const ease=(t:number)=>t*t*(3-2*t)
 
@@ -79,12 +79,14 @@ export function createHabitatProfile(seed:number){
   const phase=turn*hash(0,0x832a,seed)/2**32
   const unit=(id:number,salt:number)=>hash(id,salt,seed)/2**32
   function knot(id:number){
-    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*720000
+    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*2_100_000
     const pinch=unit(id,22)
     const throat=pinch<.62?15000+15000*pinch/.62:30000+30000*(pinch-.62)/.38
     // Vary sharpness inversely with the inner radius. Every bend loses
     // exactly the same axial distance, avoiding any integrated drift.
-    const angle=.77-.27*pinch
+    // A gentler, longer connector still consumes the same projection.
+    const long=id!==0&&unit(id,26)<.28
+    const angle=long?.42+.07*unit(id,35):.77-.27*pinch
     const leg=projectionLoss/(4*(1-Math.sin(angle)/angle))
     const turnRadius=leg/angle,bearing=turn*unit(id,24)
     return {id,station,throat,angle,leg,turnRadius,run:turnRadius*Math.sin(angle),
@@ -97,12 +99,12 @@ export function createHabitatProfile(seed:number){
     // The departure bay has a broad level floor. Farther out the widest
     // chambers occur only where both transitions have room to develop.
     const peak=id===0?166000+unit(0,91)*50000:
-      size>.86&&hi-lo>1800000?400000+350000*unit(id,29):
-      size>.40||id===1?150000+250000*unit(id,29):60000+90000*unit(id,29)
+      size>.86&&hi-lo>2700000?400000+350000*unit(id,29):
+      size>.40?150000+250000*unit(id,29):60000+90000*unit(id,29)
     const span=hi-lo
-    const entry=id===0?335000:span*(.30+.14*unit(id,30))
-    const exit=span*(.31+.14*unit(id,31))
-    const sweeps=chamberSweeps(id,seed,lo,hi,peak)
+    const entry=id===0?335000:span*(.22+.14*unit(id,30))
+    const exit=span*(.23+.14*unit(id,31))
+    const sweeps=chamberSweeps(id,seed,id===0?1120000:lo,hi,peak)
     return {id,a,b,start:a.station,length,lo,hi,entry,exit,peak,sweeps}
   }
   const cache:Array<ReturnType<typeof region>|undefined>=new Array(8)

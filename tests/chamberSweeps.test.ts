@@ -5,19 +5,28 @@ import {createHabitatMotion} from '../rebuild/habitatMotion'
 import {cylinderRadius} from '../rebuild/cylinderCoordinates'
 
 it('keeps the entire bed inside the bend radius and clear of the handoff',()=>{
+  let shortest=Infinity,longest=0,extended=0,wideTurn=0
   const counts=[0,0,0]
   for(let seed=1;seed<=100;seed++){
     const profile=createHabitatProfile(seed)
     for(let i=-50;i<50;i++){
-      const {lo,hi,peak,sweeps}=profile.byId(i)
+      const {lo,hi,peak,sweeps,length:span,a}=profile.byId(i)
+      shortest=Math.min(shortest,span)
+      longest=Math.max(longest,span)
+      if(a.leg*4>720000)extended++
       counts[sweeps.length]!++
       for(const {start,length,loss} of sweeps){
+        if(peak>300000&&2*Math.sqrt(loss/length)>.18)wideTurn++
         const bend=4*Math.PI*Math.sqrt(loss/length)/length
         if(start<lo+35999||start+length>hi-35999||(peak+13500)*bend>.47)
           throw Error('Invalid sweep '+[seed,i])
       }
     }
   }
+  expect(shortest).toBeLessThan(2700000)
+  expect(longest).toBeGreaterThan(6500000)
+  expect(extended).toBeGreaterThan(500)
+  expect(wideTurn).toBeGreaterThan(50)
   expect(counts.every(n=>n>500)).toBe(true)
 })
 
