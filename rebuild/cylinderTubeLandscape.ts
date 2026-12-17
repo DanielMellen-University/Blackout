@@ -1,6 +1,6 @@
 import { catchment,coastline,oceanSurvey } from './chamberWater'
 import type { createHabitatProfile } from './cylinderTubeProfile'
-import { landform,reliefRow } from './chamberRelief'
+import { biome,landform,reliefRow } from './chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -55,16 +55,24 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     // departure survey, then successive bends reverse every few seconds.
     const mouth=1-ramp(85000,170000,abs(d))
     const narrow=1-ramp(32000,105000,radius)
+    const bay=profile.chamber(z)
+    const natural='peak' in bay?bay as ReturnType<ReturnType<typeof createHabitatProfile>['chamber']>:null
+    const peak=natural?.peak??radius
+    const type=biome(seed,natural?.id??0,peak)
+    const twist=profile.twistAt(z)
     const wave=turn*(d-104000)/period
     const meander=handed*(34000*sin(wave)+11000*sin(1.63*wave+.4))
     const sweep=.70*sin(d/303000+drift)+.32*sin(d/158000+wind)
-    const bend=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
+    const gorge=mix(meander/radius+sweep*ramp(145000,450000,abs(d)),
       .035*sin(d/27500),mouth)
-    const arc=wrapArc((origin-profile.twistAt(z)+bend)*cylinderRadius)
-    const bay=profile.chamber(z)
+    // Lead the terrain into the turn over several hundred kilometres.
+    // The low valley and the high pass need not bend in the same plane.
+    const swing=(.34+.32*sin(weather))*sin(d/367000+drift)+.27*cos(d/189000+wind)
+    const bend=mix(gorge,swing,ramp(330000,650000,abs(d)))
+    const arc=wrapArc((origin-twist+bend)*cylinderRadius)
     const site='id' in bay&&typeof bay.id==='number'?ocean(bay.id):null
     const lake=ramp(-.52,.72,sin(z/103000+wind)+.43*sin(z/45000+weather))
-    return {z,site,lake,region:reliefRow(z,seed),launch:wrapArc((origin-profile.twistAt(z))*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,site,lake,type,peak,twist,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -92,8 +100,12 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const fold=wrappedNoise(u+mass*7600,z,26,47800,seed+102)
     const cut=wrappedNoise(u+fold*2600,z,60,21700,seed+103)
     const rain=wrappedNoise(u,z,8,183000,seed+104)
-    const climate=clamp(s.climate+.54*rain+.18*mass+.034*cut)
-    const zone=climate*(provinces.length-1)
+    // Preserve the flight-tested initial saddle, then use a broad
+    // palette with local soil variations within one chamber climate.
+    const departure=1-ramp(290000,460000,abs(z-home))
+    const old=clamp(s.climate+.54*rain+.18*mass+.034*cut)
+    const climate=clamp((s.type+.22*rain+.12*mass+.07*cut)/8)
+    const zone=mix(climate,old,departure)*(provinces.length-1)
     const ice=1-ramp(.2,1.8,zone),limestone=band(zone,3,1.2)
     const lava=band(zone,5,1),red=band(zone,6,1.1)
     const salt=band(zone,7,1),sand=ramp(7,8,zone)
@@ -132,22 +144,23 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const floorHeight=(shelf+3300*ramp(1800,edge,across)+1400*red*bench)*(1-.62*s.narrow)
     // Keep the departure gorge and its two tested routes local to the
     // launch. Elsewhere let the lower flank fall away into open ground.
-    const approach=(1-ramp(290000,460000,abs(z-home)))
+    const approach=departure
       *(1-ramp(40000,94000,abs(deltaArc(u,s.launch)*s.scale)))
-    const sector=Math.round(3*wrapArc(u-launchArc)/circumference)%3
-    const ground=landform(s.region[sector]!,angle,z,s.relief,mass,fold,cut,country)
-    const route=mix(min(ground,floorHeight),ground,ramp(edge,edge+toeSpan+32000,across))
+    const ground=landform(s.region,angle+s.twist,z,s.relief,mass,fold,cut,country,s.type,s.peak)
+    const width=max(edge,.055*s.peak)
+    const passage=ramp(width,width+toeSpan+max(37000,.12*s.peak),across)
+    const route=mix(min(ground,floorHeight),ground,passage)
     const bed=mix(route,mix(floorHeight,divide*s.relief,toe),approach)
-    const wet=ramp(.04,.56,1-climate+.24*rain-.15*sand)
+    const wet=ramp(.12,.66,1-climate+.18*rain-.15*sand)
     const stream=catchment(bed,across,wet,s.lake,fjord,ice,mass,fold,cut)
     const basin=catchment(stream,fork,wet,1-s.lake,fjord,ice,mass,fold,cut)
     const drainage=mix(basin,mix(bed,min(bed,channel-3900+fork*.14),inlet),approach)
     const valley=s.branch?shapePass(s.branch,u,s.scale,drainage,fold,cut):drainage
-    // Three long strips of glazing follow the twist of the habitat.
-    // Grade the surrounding shoulders down to the solid window deck.
-    const window=abs(3*wrapArc(u-launchArc)/circumference%1-.5)
-    const coast=s.site?coastline(s.site,u,z,valley,mass,fold,cut):valley
-    const height=mix(2100,coast,ramp(.055,.16,window))
+    // Where the climbing branch rejoins, cut a short natural saddle.
+    // Both banks continue into the slope, with no longitudinal deck.
+    const rejoin=band(z-home,270000,92000)*band(deltaArc(u,s.launch)*s.scale,0,34000)
+    const passBed=mix(valley,min(valley,15800+2200*fold),rejoin)
+    const height=s.site?coastline(s.site,u,z,passBed,mass,fold,cut):passBed
     // Smooth compression leaves an open axial core. Water is a continuous
     // radial datum shared by the drawn shoreline and the contact triangles.
     const knee=.77*s.relief
@@ -161,10 +174,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     renderSample(Math.round(arc/cylinderStep),Math.round(z/cylinderStep),sample,0)
     const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
     const province=provinces[Math.round(aridity*(provinces.length-1))]!
-    const window=abs(3*wrapArc(arc-launchArc)/circumference%1-.5)
-    const site=at(Math.round(z/cylinderStep)).site
+    const {site,type,peak}=at(Math.round(z/cylinderStep))
+    const islands=peak<150000&&type===3
     const sea=site&&abs(z-site.mid)<site.half+58000&&abs(deltaArc(arc,site.arc))<.91*cylinderRadius
-    return {habitat:gridWeight(z)>.5?'grid':window<.04?'window':height<waterLevel?(sea?'ocean':'water'):province.name,height,aridity,waterLevel}
+    return {habitat:gridWeight(z)>.5?'grid':islands?'archipelago':height<waterLevel?(sea?'ocean':'water'):province.name,height,aridity,waterLevel}
   }
   return {ocean,renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
 }
