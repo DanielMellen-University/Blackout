@@ -1,3 +1,4 @@
+import { sweepTravel } from './chamberSweeps'
 import { cylinderRadius,wrapArc } from './cylinderCoordinates'
 import { ramp } from './terrainNoise'
 import { habitatScale } from './habitatDynamics'
@@ -69,7 +70,7 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
         const toJoin=boundary-along,remaining=Math.abs(forward)-toJoin*factor
         const next=boundary===2*leg?1:boundary===-leg?1+k:1-k
         forward=remaining>0?dir*(toJoin+remaining/next):forward/factor
-      }
+      }else forward=sweepTravel(bay.sweeps,z,forward,midRadius,theta+.5*angle)
       p.z=z+forward
       p.x=wrapArc((theta+angle-profile.twistAt(p.z))*cylinderRadius)
       p.y=profile.radiusAt(p.z)-Math.max(axisReserve,radius-up)
