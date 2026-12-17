@@ -1,6 +1,7 @@
 import type { ShaderMaterial } from 'three'
 
-export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'] as const
+export const patterns=['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse',
+  'Altitude','Argyle','Firebird','Compass','Manta','Deco','Relay','Tiger','Corsair','Sakura'] as const
 // Body, dark trim, panels, racing graphic and pinstripe, in display space.
 type Scheme = readonly [string,string,string,string,string]
 export const schemes={

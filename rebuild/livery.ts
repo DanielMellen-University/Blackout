@@ -1,5 +1,7 @@
 import { DoubleSide, ShaderMaterial, Vector3, Vector4 } from 'three'
 
+import { collection } from './collection'
+
 export const Region = { Hull:0, Glass:1, Wing:2, Tail:3, Fin:4, Fairing:5, Collar:6 } as const
 export type Region = typeof Region[keyof typeof Region]
 
@@ -51,6 +53,7 @@ float band(float d,float size){
   float px=max(fwidth(d),.001);
   return clamp((size-abs(d))/px+.5,0.,min(1.,2.*size/px));
 }
+${collection}
 float number07(vec2 q){
   q.x-=q.y*.18;
   vec2 zero=abs(q+vec2(.315,0.));
@@ -309,6 +312,14 @@ void main(){
         paint=mix(paint,flare,band(length(moon),.56));
         paint=mix(paint,carbon,band(length(moon-vec2(.18,.12)),.39));
       }
+      if(pattern>=13 && z<.13){
+        vec2 badge=vec2(p.x,z+1.94);
+        vec2 deck=badge/vec2(1.58,3.87)+.5;
+        float edge=max(abs(deck.x-.5),abs(deck.y-.5)+.23*abs(deck.x-.5));
+        vec3 graphic=collection(deck,badge/.68,true);
+        paint=mix(paint,carbon,1.-smoothstep(.476,.49,edge));
+        paint=mix(paint,graphic,1.-smoothstep(.442,.456,edge));
+      }
       if(pattern==3 && z< -2.2+.57*x && z>=-4.3+.54*x)paint=carbon;
     }else if(region>1.5 && region<4.5){
       bool wing=region<2.5, fin=region>3.5;
@@ -419,7 +430,7 @@ void main(){
           float lead=t+.24*v;
           paint=mix(paint,carbon,band(lead-.27,.086)+band(lead-1.04,.086));
           paint=mix(paint,amber,band(lead-.27,.023)+band(lead-1.04,.023));
-        }else{
+        }else if(pattern==12){
           // Concentric wing insignia, repeated on a smaller scale aft.
           vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
           float r=length(center)/(fin?.33:(wing?.88:.53));
@@ -430,6 +441,11 @@ void main(){
           paint=mix(paint,carbon,band(r,.79));
           paint=mix(paint,amber,band(r-.61,.053));
           paint=mix(paint,flare,band(r,.43));
+        }else{
+          vec2 center=fin?vec2(t-.5,v-.5):(wing?vec2(x-4.,z+1.57):vec2(x-2.63,z+4.96));
+          vec2 mark=center/(fin?.31:(wing?.94:.54));
+          paint=collection(vec2(t,v),mark,false);
+          if(v<.043 || v>.966)paint=mix(paint,carbon,.73);
         }
       }else{
         paint=wing?pearl:flare;

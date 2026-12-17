@@ -30,7 +30,9 @@ it('rejects corrupt or unknown saved choices',()=>{
 })
 
 it('preserves existing paint IDs and loads the additional finishes',()=>{
-  expect(patterns).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'])
+  expect(patterns.length+1).toBe(2*12)
+  expect(new Set(patterns).size).toBe(patterns.length)
+  expect(patterns.slice(0,13)).toEqual(['Original','Center stripe','Split wings','Contrast tail','Vortex','Checkpoint','Sunburst','Kestrel','Slipstream','Tidal','Hive','Voltage','Eclipse'])
   expect(Object.keys(schemes)).toEqual(['Ignition','Admiral','Glacier','Ember','Orchid','Circuit','Lagoon','Solar','Royale','Sorbet','Midnight','Evergreen','Foundry','Seabird','Gilded','Ube',
     'Porcelain','Wasabi','Magma','Horizon','Peony','Patina','Infrared','Monochrome','Ultraviolet','Dune','Icebreaker'])
   try{
