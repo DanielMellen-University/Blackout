@@ -7,7 +7,7 @@ import {createHabitatProfile} from '../rebuild/cylinderTubeProfile'
 import {createTubeLandscape} from '../rebuild/cylinderTubeLandscape'
 import {cylinderRadius,wrapArc} from '../rebuild/cylinderCoordinates'
 
-it('reserves rare, separated open-water routes between the glass strips',()=>{
+it('reserves rare, separated open-water routes through the twisting shell',()=>{
   let count=0,seconds=0
   for(let seed=1;seed<=100;seed++){
     const p=createHabitatProfile(seed),field=createTubeLandscape(seed,p)
@@ -28,7 +28,7 @@ it('reserves rare, separated open-water routes between the glass strips',()=>{
       for(let i=-12;i<=12;i++){
         const z=mid+i*half/12
         const arc=wrapArc((bearing-p.twistAt(z))*cylinderRadius)
-        for(const dx of [-.05,0,.05]){
+        for(const dx of [-.18,0,.18]){
           const sample=field.habitatAt(arc+dx*cylinderRadius,z)
           if(sample.habitat!=='ocean'||sample.height>=0)throw Error('Blocked crossing '+[seed,id,i,dx,sample.height])
         }

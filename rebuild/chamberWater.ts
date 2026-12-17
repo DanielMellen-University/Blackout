@@ -1,4 +1,4 @@
-import {circumference,cylinderRadius,deltaArc,wrapArc} from './cylinderCoordinates'
+import {cylinderRadius,deltaArc} from './cylinderCoordinates'
 import type {createHabitatProfile} from './cylinderTubeProfile'
 import {hash,ramp} from './terrainNoise'
 
@@ -6,25 +6,17 @@ const {abs,min,max}=Math
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Profile=ReturnType<typeof createHabitatProfile>
 
-// Find a straight pilot meridian through a twisting chamber. Pick the
-// sector between decks that best matches an unsteered departure. Measure
-// the actual offset path, since a turn can shorten an inside crossing.
+// Reserve a pilot meridian in the moving frame. Measure the actual
+// offset path, since a turn can shorten an inside crossing.
 export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:number){
   function candidate(id:number){
     if(!id)return null
     const bay=profile.byId(id)
     const a=bay.lo+bay.entry,b=bay.hi-bay.exit,mid=.5*(a+b)
-    if(b-a<572000||bay.peak<150000||hash(id,473,seed)/2**32>.20)return null
+    if(b-a<572000||bay.peak<150000||hash(id,473,seed)/2**32>.16)return null
     const half=min((b-a)/2-22000,243000+32000*hash(id,471,seed)/2**32)
-    let lo=Infinity,hi=-Infinity
-    for(let i=-12;i<=12;i++){
-      const twist=profile.twistAt(mid+i*half/12,bay)
-      lo=min(lo,twist);hi=max(hi,twist)
-    }
-    if(hi-lo>1.24)return null
-    const third=circumference/3,twist=(hi+lo)*.5
-    const arc=wrapArc(launchArc+third*Math.round((profile.twistAt(home)-twist)*cylinderRadius/third))
-    const bearing=arc/cylinderRadius+twist
+    const bearing=launchArc/cylinderRadius+profile.twistAt(home)
+    const phase=hash(id,478,seed)/2**32*2*Math.PI
     let metres=2*half
     for(const {start,length,ex,ey,k} of bay.sweeps){
       const angle=(z:number)=>2*Math.asin(Math.sqrt(k/2)*Math.sin(2*Math.PI*clamp((z-start)/length)))
@@ -32,7 +24,7 @@ export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:nu
       metres-=r*(angle(mid+half)-angle(mid-half))
     }
     if(metres<432000||metres>576000)return null
-    return {id,mid,half,arc,bearing,metres,priority:hash(id,472,seed)}
+    return {id,mid,half,phase,bearing,metres,priority:hash(id,472,seed)}
   }
   const cache=new Map<number,ReturnType<typeof candidate>>()
   return (id:number)=>{
@@ -50,24 +42,34 @@ export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:nu
 const clamp=(v:number)=>min(1,max(0,v))
 export type Ocean=NonNullable<ReturnType<ReturnType<typeof oceanSurvey>>>
 
-export function coastline(site:Ocean,u:number,z:number,bed:number,mass:number,fold:number,cut:number){
+export function coastAngle(site:Ocean,u:number,twist:number){
+  return deltaArc(u,(site.bearing-twist)*cylinderRadius)/cylinderRadius
+}
+
+export function coastline(site:Ocean,angle:number,z:number,bed:number,mass:number,fold:number,cut:number){
   const d=abs(z-site.mid)-site.half
   if(d>260000)return bed
-  const angle=deltaArc(u,site.arc)/cylinderRadius,across=abs(angle)
+  const across=abs(angle)
   const inlet=mass+.42*fold+.19*cut
-  const side=across+.11*inlet*ramp(.56,.9,across)
-  const delta=angle-.34*Math.sin(z/107000)+.13*mass
-  const estuary=1-ramp(.015,.19,abs(delta))
-  const end=d-49000*estuary+30000*inlet+13500*Math.sin(14*angle+z/68000)
+  // Cape and inlet placement is independent of the climate texture.
+  // The central run and its level aprons remain unobstructed both ways.
+  const cape=Math.sin(angle*7+site.phase+z/115000)
+  const point=Math.cos(z/69000+site.phase+angle*3)
+  const edge=ramp(.25,.72,across)
+  const side=across+(.22*inlet+.13*point+.085*cape)*edge
+  const delta=angle-.30*Math.sin(z/107000+site.phase)+.13*mass
+  const estuary=1-ramp(.015,.21,abs(delta))
+  const end=d-63000*estuary+43000*inlet+32000*cape
   const beachFront=mix(d,min(d+9000,end),ramp(-43000,10000,d))
+    +edge*(43000*cape+15000*fold)
   // Reserve both approaches before blending the foothills back in. Even
   // at boost the pilot sees low ground before encountering a high ridge.
-  const mouth=(1-ramp(38000,260000,d))*(1-ramp(.71,1.04,side))
+  const mouth=(1-ramp(92000,260000,d))*(1-ramp(.79,1.14,side))
   const cliff=ramp(.12,.66,mass+.32*fold)*ramp(.34,.84,across)
   const beach=1200+2300*ramp(40000,158000,d)+850*fold+370*cut
     +cliff*44000*ramp(34000,110000,end)
   const land=mix(bed,beach,mouth)
-  const shelf=(1-ramp(-5000,52000,beachFront))*(1-ramp(.71,.91,side))
+  const shelf=(1-ramp(-5000,52000,beachFront))*(1-ramp(165000,230000,d))*(1-ramp(.71,.91,side))
   const deep=(1-ramp(-109000,-18000,beachFront))*(1-ramp(.29,.72,across))
   return mix(land,-2600+750*inlet-9850*deep,shelf)
 }

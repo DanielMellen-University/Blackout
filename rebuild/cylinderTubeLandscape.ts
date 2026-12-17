@@ -1,4 +1,4 @@
-import { catchment,coastline,oceanSurvey } from './chamberWater'
+import { catchment,coastAngle,coastline,oceanSurvey } from './chamberWater'
 import type { createHabitatProfile } from './cylinderTubeProfile'
 import { biome,landform,reliefRow } from './chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
@@ -160,7 +160,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     // Both banks continue into the slope, with no longitudinal deck.
     const rejoin=band(z-home,270000,92000)*band(deltaArc(u,s.launch)*s.scale,0,34000)
     const passBed=mix(valley,min(valley,15800+2200*fold),rejoin)
-    const height=s.site?coastline(s.site,u,z,passBed,mass,fold,cut):passBed
+    const height=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,passBed,mass,fold,cut):passBed
     // Smooth compression leaves an open axial core. Water is a continuous
     // radial datum shared by the drawn shoreline and the contact triangles.
     const knee=.77*s.relief
@@ -174,9 +174,9 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     renderSample(Math.round(arc/cylinderStep),Math.round(z/cylinderStep),sample,0)
     const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
     const province=provinces[Math.round(aridity*(provinces.length-1))]!
-    const {site,type,peak}=at(Math.round(z/cylinderStep))
+    const {site,type,peak,twist}=at(Math.round(z/cylinderStep))
     const islands=peak<150000&&type===3
-    const sea=site&&abs(z-site.mid)<site.half+58000&&abs(deltaArc(arc,site.arc))<.91*cylinderRadius
+    const sea=site&&abs(z-site.mid)<site.half+58000&&abs(coastAngle(site,arc,twist))<1.12
     return {habitat:gridWeight(z)>.5?'grid':islands?'archipelago':height<waterLevel?(sea?'ocean':'water'):province.name,height,aridity,waterLevel}
   }
   return {ocean,renderSample,gridWeight,habitatAt,launchArc,home,windowOrigin:launchArc/circumference}
