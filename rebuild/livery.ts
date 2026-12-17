@@ -317,7 +317,7 @@ void main(){
         paint=mix(paint,flare,band(length(moon),.56));
         paint=mix(paint,carbon,band(length(moon-vec2(.18,.12)),.39));
       }
-      if(pattern>=13 && z<.13){
+      if(pattern>=13 && pattern!=21 && z<.13){
         vec2 badge=vec2(p.x,z+1.94);
         vec2 deck=badge/vec2(1.58,3.87)+.5;
         float edge=max(abs(deck.x-.5),abs(deck.y-.5)+.23*abs(deck.x-.5));
