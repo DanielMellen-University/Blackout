@@ -54,7 +54,6 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
       return mix(base,fin?amber:flare,band(beam,.09*(1.-t)));
     }
     base=mix(flare,pearl,smoothstep(.34,.86,v));
-    if(p.x<0.)base=mix(base,amber,band(length(q-vec2(-.12,.55)),.57));
     float ridge=max(.79-1.19*abs(t-.21),.65-.94*abs(t-.73));
     ridge+=.048*sin(25.*t+sign(p.x))+.023*cos(47.*t);
     base=mix(base,slate,1.-smoothstep(-.007,.007,v-ridge));
