@@ -379,18 +379,20 @@ void main(){
         paint=mix(paint,flare,band(notch+.065,.027)*smoothstep(.08,.18,v));
         if(span>.85+.10*v)paint=carbon;
       }else if(pattern==8){
-        // One long, closed ribbon per foil. The pigment ends inboard
-        // rather than being cut off by the shape of the wing or fin.
+        // Two slip lines split around a hollow swept blade. Its bright
+        // edge leads into a dark trailing field on all three surfaces.
         float span=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
-        float t=clamp(span,0.,1.);
-        float taper=smoothstep(.0,.21,t)*(1.-smoothstep(.71,1.,t));
-        float sweep=v-.32-.345*t-.067*sin(3.141593*t);
-        float width=(wing?.25:.209)*(1.-.28*t)*taper;
-        paint=mix(pearl,slate,.17+.34*smoothstep(.27,1.,t));
-        if(v<.126||v>.936)paint=mix(paint,carbon,.68);
-        paint=mix(paint,carbon,band(sweep,width));
-        paint=mix(paint,flare,band(sweep+.024,width*.54));
-        paint=mix(paint,amber,band(sweep-width*.78,.018*taper));
+        float s=clamp(span,0.,1.);
+        float bow=.42*sin(3.14159*s);
+        float wake=v-.12-.67*s;
+        float blade=wake-.36*bow;
+        paint=mix(carbon,pearl,smoothstep(-.045,.045,wake));
+        paint=mix(paint,slate,band(wake+.22*bow,.78*bow));
+        paint=mix(paint,carbon,band(blade,.68*bow));
+        paint=mix(paint,flare,band(blade,.52*bow));
+        paint=mix(paint,carbon,band(blade+.09*bow,.25*bow));
+        paint=mix(paint,amber,band(wake+.72*bow,.024));
+        paint=mix(paint,pearl,band(wake+.88*bow+.08,.012));
       }else if(pattern>=9){
         float t=fin?(u-.38)/2.24:(wing?(x-1.92)/4.45:(x-1.23)/2.73);
         if(pattern==9){
