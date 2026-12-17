@@ -40,7 +40,8 @@ export function customize(material:ShaderMaterial){
     }
   }
   preview.onpointerdown=e=>{
-    if(e.button!==0 || pointer!==null || e.target!==preview)return
+    if(e.button<0 || e.button>2 || pointer!==null || e.target!==preview)return
+    e.preventDefault()
     try{preview.setPointerCapture(e.pointerId)}
     catch{return}
     pointer=e.pointerId
@@ -49,14 +50,16 @@ export function customize(material:ShaderMaterial){
   }
   preview.onpointermove=e=>{
     if(e.pointerId!==pointer)return
-    if(!(e.buttons&1)){dropDrag();return}
-    rotate((e.clientX-x)*Math.PI*2/preview.clientWidth,(e.clientY-y)*Math.PI/preview.clientHeight)
+    if(!(e.buttons&7)){dropDrag();return}
+    rotate((x-e.clientX)*Math.PI*2/preview.clientWidth,(e.clientY-y)*Math.PI/preview.clientHeight)
     x=e.clientX
     y=e.clientY
   }
   function releaseDrag(e:PointerEvent){
     if(e.pointerId===pointer)dropDrag()
   }
+  preview.oncontextmenu=e=>{if(e.target===preview)e.preventDefault()}
+  preview.onauxclick=e=>{if(e.target===preview && e.button===1)e.preventDefault()}
   preview.onpointerup=releaseDrag
   preview.onpointercancel=releaseDrag
   preview.onlostpointercapture=releaseDrag
