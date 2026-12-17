@@ -22,8 +22,9 @@ function pilot(y=17500){
 it('travels 72 km in one second, boosts through the former ceiling and coasts while recharging',()=>{
   const {jet,fly}=pilot()
   fly(1)
-  expect(jet.z).toBeCloseTo(760000,4)
-  expect(jet.y).toBeCloseTo(17500,5)
+  expect(jet.z).toBeCloseTo(760000,-1)
+  expect(jet.y).toBeLessThan(17400)
+  expect(jet.y).toBeGreaterThan(17100)
   fly(2,'ShiftLeft')
   expect(jet.speed).toBeGreaterThan(5500)
   fly(3,'ShiftLeft')
@@ -114,4 +115,31 @@ it('coasts briefly on all three axes and settles before hands-off leveling',()=>
     fly(.1)
     expect(rested.angleTo(jet.attitude)).toBeLessThan(.00001)
   }
+})
+
+it('fades toward the accessible core on straight sections and both legs of a bend',()=>{
+  const {a}=profile.byId(1)
+  for(const z of [688000,a.station-a.leg,a.station,a.station+a.leg]){
+    const span=profile.radiusAt(z)-8500
+    const g=(fraction:number)=>motion.gravity!(span*(1-fraction),z)
+    expect(g(0)).toBe(0)
+    expect(g(.01)).toBeLessThan(3)
+    expect(g(.5)).toBeGreaterThan(3000)
+    expect(g(.5)).toBeLessThan(g(.9))
+    expect(g(1)).toBeCloseTo(11000)
+    expect(motion.gravity!(span+200,z)).toBe(0)
+  }
+})
+
+it('changes level trajectory without commanding pitch, bank or yaw',()=>{
+  const wall=pilot(),core=pilot(profile.radiusAt(688000)-10000)
+  for(const {jet,fly} of [wall,core]){
+    const attitude=jet.attitude.clone()
+    fly(1)
+    expect(jet.attitude.angleTo(attitude)).toBe(0)
+    expect(jet.hullPose.angleTo(attitude)).toBe(0)
+    expect(jet.speed).toBe(3000)
+  }
+  expect(wall.jet.sink).toBeGreaterThan(250)
+  expect(core.jet.sink).toBeLessThan(1)
 })

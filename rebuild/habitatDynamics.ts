@@ -62,18 +62,20 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
 
   // Velocity turns toward the nose. A high-speed pull carries a little
   // more momentum, but releasing a short tap settles within a few frames.
-  // Lift trims a level cruise. Bank tilts that lift off the local
+  // Leave a small untrimmed load even at cruise. Bank tilts lift off the local
   // vertical and braking reduces it with dynamic pressure. Retain sink
   // velocity through the recovery instead of changing pitch for the pilot.
   const q=j.hullPose
-  const lift=(1-2*(q.x*q.x+q.z*q.z))*min(1,speedRatio**2)
+  const lift=.915*(1-2*(q.x*q.x+q.z*q.z))*min(1,speedRatio**2)
   const sinkDamping=1.3+max(0,lift)
   j.sink=follow(j.sink,gravity*(1-lift)/sinkDamping,sinkDamping,dt)
+  // Only climbing or diving under pilot power changes the speed trim.
+  const climb=target.y
   target.y-=j.sink/(habitatScale*j.speed)
   j.direction.lerp(target.normalize(),1-exp(-dt*38/authority)).normalize()
   if(power<=0)j.boostReleased=true
   j.burning=power>0&&j.boostReleased&&j.reserve>0
-  const resistance=16*load+gravity*j.direction.y/habitatScale
+  const resistance=16*load+gravity*climb/habitatScale
   if(j.burning){
     const burn=min(dt,j.reserve)
     j.reserve=max(0,j.reserve-burn)

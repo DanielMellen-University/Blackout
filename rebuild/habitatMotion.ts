@@ -3,6 +3,8 @@ import { habitatScale } from './habitatDynamics'
 import type { createHabitatProfile } from './cylinderTubeProfile'
 import type { FlightSpace } from './race'
 
+export const axisReserve=8500
+
 /** Integrate in true metres around the shell. The inside of a bend has a
  * shorter path than its outside. Correct the station increment for that
  * curvature, and cancel shell twist so the wall rolls under a level jet. */
@@ -10,13 +12,18 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
   offset:FlightSpace['offset']):FlightSpace{
   return {model:'habitat',travelScale:habitatScale,offset,
     // Effective centrifugal pull in world metres per second squared.
-    // Equal wall gravity in every chamber, decreasing linearly inward.
-    gravity(height,station){return 11000*Math.max(0,1-height/profile.radiusAt(station))},
+    // Measure from the local axis, including at either end of an S bend.
+    // Fade the field to zero with zero slope at the innermost flyable orbit.
+    gravity(height,station){
+      const span=profile.radiusAt(station)-axisReserve
+      const radial=Math.min(1,Math.max(0,1-height/span))
+      return 11000*radial*radial*(2-radial)
+    },
     move(p,across,up,forward){
       const z=p.z,bay=profile.chamber(z)
       const radius=profile.radiusAt(z,bay)-p.y
       if(up>0&&radius<14700){
-        const room=Math.max(0,(radius-8500)/6200)
+        const room=Math.max(0,(radius-axisReserve)/6200)
         up*=room*room*(3-2*room)
       }
       const midRadius=radius-.5*up
@@ -42,6 +49,6 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
       }
       p.z=z+forward
       p.x=wrapArc((theta+angle-profile.twistAt(p.z))*cylinderRadius)
-      p.y=profile.radiusAt(p.z)-Math.max(8500,radius-up)
+      p.y=profile.radiusAt(p.z)-Math.max(axisReserve,radius-up)
     }}
 }
