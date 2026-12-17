@@ -206,13 +206,17 @@ vec3 collection(vec2 uv,vec2 q,bool deck){
   if(pattern==20){
     // Tiger — asymmetric claws alternate from opposite edges.
     if(deck){
-      // Low, slanted eyes with dark vertical pupils.
-      float eye=abs(t-.5)-.192;
-      float lid=abs(v-.56-.34*eye)+.48*abs(eye);
-      base=mix(carbon,slate,smoothstep(.0,.4,lid));
-      base=mix(base,flare,band(lid,.104));
-      base=mix(base,amber,band(lid,.073));
-      return mix(base,carbon,band(eye,.022)*band(lid,.081));
+      // Three curved claw marks with staggered tips.
+      base=mix(carbon,slate,.38*v);
+      for(int i=0;i<3;i++){
+        float lane=float(i)-1.;
+        float along=(v-.51+.066*lane)*(1.+.23*abs(lane));
+        float cut=t-.49-.218*lane-.42*along+.32*along*along;
+        float width=.076*max(0.,1.-6.25*along*along);
+        base=mix(base,amber,band(cut,width));
+        base=mix(base,flare,band(cut+.23*width,.72*width));
+      }
+      return base;
     }
     if(!wing){
       float claw=t-.6+.2*sin(3.*v);
