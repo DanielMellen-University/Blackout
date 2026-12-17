@@ -5,6 +5,7 @@ import { cylinderGrain } from './cylinderPaint'
 import { cylinderStep } from './cylinderCoordinates'
 import type { TubeLattice } from './cylinderTubeSurface'
 import type { TubeShore } from './cylinderTubeShore'
+import { landLighting } from './cylinderTubeLighting'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
 type TubeSceneryOptions={gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;windowOrigin?:number;distanceScale?:T.Uniform<number>;
@@ -48,6 +49,9 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     geometry.setAttribute('inward',inward);geometry.setAttribute('bed',bed);geometry.setAttribute('chart',chart)
     if(grid)geometry.setAttribute('gridWeight',grid)
     geometry.setIndex(new T.BufferAttribute(sea?data.waterFaces:data.landFaces,1))
+    if(options.regional&&!sea){
+      geometry.setAttribute('lighting',new T.BufferAttribute(landLighting(lattice,shore),4,true))
+    }
     geometry.computeVertexNormals()
     const n=geometry.getAttribute('normal') as T.BufferAttribute,average=new T.Vector3()
     for(let row=0;row<lattice.rows;row++){
