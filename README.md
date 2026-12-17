@@ -2,13 +2,17 @@
 
 [Play Blackout on GitHub Pages](https://danielmellen-university.github.io/Blackout/)
 
-Choose **Free flight · Random World** and press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. New players start with Random Pattern and Random Color Scheme. Each random choice changes independently at launch or restart and stays the same on resume. Equip saves your choices. Drag with any mouse button to rotate the preview. The previous /?flight link still works.
+Choose **Free flight · Random World** and press Enter to fly inside a procedurally generated O’Neill cylinder. A and D turn the jet. Turn, pitch and roll ease to a stop when released. Short taps make smaller corrections. Shallow banks begin leveling after three seconds without steering or rolling. Press Esc to pause or resume. Use Main menu to leave a flight. Choose Customize to change your paint. New players start with Random Pattern and the Random color option. Each random choice changes independently at launch or restart and stays the same on resume. Equip saves your choices. Drag with any mouse button to rotate the preview. The previous /?flight link still works.
 
 One world unit is one metre. The fictional jet measures 15.7 m from nose to tail, excluding the exhaust. Speed is in metres per second (m/s). Altitude (AGL) measures outward from the jet’s centre to the surface directly below it on the inner wall, including the surface of the sea rather than the seabed.
 
 In the live habitat the jet cruises at an indicated 3,000 m/s and travels 72 km across the terrain each second. The simulation scales travel by 24. A full five-second boost takes a level jet past 240 km/s across the ground. Nitro has no speed cap. Release Shift to coast and allow 20 seconds for a full recharge. The 11,000 mark is the end of the dial.
 
-Gravity pulls toward the wall and weakens near the axis. Level flight trims out that pull at cruise. Hard banks, inverted flight and heavy braking cost altitude. Tap W to recover. Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
+Gravity pulls toward the local wall, even in bends. Level cruise sinks gradually near the wall and barely drifts near the axis. Hard banks, inverted flight and heavy braking cost more altitude. Tap W to recover.
+
+As the white grid appears at a tunnel mouth, the jet eases onto a route through the bends. Boost and brake still work. Steering returns gradually as the grid fades on the way out.
+
+Chase follows about a quarter of the lean from A/D turns. Q/E still rolls the entire view. Press C for orbit if you prefer a level horizon. Orbit eases around the jet when you fly through vertical. Legacy comparison worlds keep their previous motion.
 
 The gorge forks around ridges and rejoins further along the wall. Follow the water or climb over the saddle.
 

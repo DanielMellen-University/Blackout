@@ -28,7 +28,7 @@ const marks:Record<typeof patterns[number]|typeof randomPattern,string>={
   Sakura:'M50 17C30 -5 70 -5 50 17M53 19C67 -4 84 24 53 19M52 22C80 27 54 52 52 22M48 22C46 52 20 27 48 22M47 19C16 24 33 -4 47 19 M22 18Q8 18 4 5Q19 7 22 18 M78 18Q92 18 96 5Q81 7 78 18',
   Eclipse:'M0 16H100V24H0Z M50 1A19 19 0 1 0 50 39A19 19 0 1 0 50 1 M50 8A12 12 0 1 0 50 32A12 12 0 1 0 50 8'
 }
-const display=(label:string)=>label==='Original'?'Racer 07':label
+const display=(label:string)=>label==='Original'?'Racer 07':label===randomScheme?'Random':label
 
 export function customize(material:ShaderMaterial){
   const dialog=document.querySelector<HTMLDialogElement>('#hangar')!
@@ -118,7 +118,7 @@ export function customize(material:ShaderMaterial){
     })
     dialog.style.setProperty('--graphic',schemes[scheme][3])
     dialog.style.setProperty('--trim',schemes[scheme][1])
-    dialog.querySelector('#finishName')!.textContent=display(draft.pattern)+'  /  '+draft.scheme
+    dialog.querySelector('#finishName')!.textContent=display(draft.pattern)+'  /  '+display(draft.scheme)
   }
   function restoreSaved(){
     draft={...saved}
