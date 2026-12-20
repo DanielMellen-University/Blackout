@@ -145,7 +145,7 @@ it.each([false,true])('allows a low turn or straight high pass on the basalt ben
       expect(jet.state).toBe('impact')
       expect(jet.impact?.point.y).toBeCloseTo(terrain.surface(jet.impact!.point.x,jet.impact!.point.z),1)
     }else{
-      expect(jet.state).toBe('flying')
+      expect(jet.state,JSON.stringify({line,boost,z:jet.z,x:jet.x,h:jet.y,imp:jet.impact,clearance:terrain.agl(jet.x,jet.y,jet.z)})).toBe('flying')
       expect(jet.z).toBeGreaterThan(1860000)
       expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
     }
@@ -167,7 +167,7 @@ it.each(['high','low','dive'])('checks a full-speed basalt approach on the %s li
     go(4,'KeyA');go(1);go(4,'KeyD');go(8)
   }
   expect(jet.speed).toBe(15000)
-  expect(jet.state).toBe(line==='dive'?'impact':'flying')
+  expect(jet.state,JSON.stringify({line,z:jet.z,x:jet.x,h:jet.y,imp:jet.impact})).toBe(line==='dive'?'impact':'flying')
   expect(jet.z).toBeGreaterThan(line==='dive'?950000:1860000)
 })
 

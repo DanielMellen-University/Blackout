@@ -1,0 +1,111 @@
+import { ramp } from '../terrainNoise'
+import { terrace } from '../cylinderTubeGeology'
+
+const {abs,cos,max,min,sin,sqrt}=Math
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+const wave=(angle:number,phase:number,amplitude:number)=>sin(angle+amplitude*sin(phase))
+const cleft=(field:number,low:number,high:number)=>1-ramp(low,high,abs(field))
+
+export function reliefScale(radius:number,tier:number){
+  // Start with the actual local width, not a multiplier chosen by biome.
+  // Bound alpine relief so even a massive range has high passages.
+  return {vertical:sqrt(radius/158000),long:1+tier*.24}
+}
+
+export function zoneLandform(type:number,angle:number,station:number,radius:number,tier:number,
+  phase:number,scale:ReturnType<typeof reliefScale>,mass:number,fold:number,cut:number){
+  const v=scale.vertical,z=station/scale.long
+  const winds=phase+.32*sin(z/913000)+.17*sin(z/472000)
+  const side=cos(angle+winds+.22*mass)
+  const roll=.48+mass*.52+fold*.25
+  const goodSide=ramp(-.5,.65,side+.45*mass)
+  const detail=(4200*fold+1550*cut)*v
+  const stream=wave(2*angle+winds+z/1180000,z/618000+phase,.57)
+  const tributary=wave(3*angle-winds-z/708000,z/473000-angle,.37)
+  const gully=cleft(stream+.12*fold,.025,.32)
+  const fork=cleft(tributary+.08*cut,.016,.19)
+  const bank=ramp(-.2,.6,mass+.24*fold+.26*side)
+  const small=tier<=1
+  switch(type){
+    case 0:{
+      // Ice shelves, wide glacial troughs and asymmetric glacial ridges.
+      const gouge=max(gully,.63*fork)
+      const moraine=ramp(.14,.78,cos(angle*3-winds+z/613000+.47*mass))
+      const uplift=ramp(.28,.91,side+.18*fold)
+      return (-4400+11_000*bank*(1-gouge))*v+
+        (1-.88*gouge)*moraine*(26_000*v+min(205_000,radius*.25)*uplift+detail)
+    }
+    case 1:{
+      // In a tight zone the dry ground is split by multiple entrances and
+      // submerged saddles. A wider section exposes deep mainland fjords.
+      const channel=max(gully,fork*(.52+.35*goodSide))
+      const link=cos(3*angle+z/730000-.7*winds)*.49+.34*side+.42*mass+.17*fold
+      const island=ramp(-.30,.44,link)*(1-.92*channel)
+      const mainland=ramp(-.10,.64,side+.37*mass)*(1-.83*channel)
+      const massifs=small?island:mix(island,mainland,.54)
+      return -5950-2800*channel+massifs*(15200*v+min(318000,.31*radius)*massifs+detail)
+    }
+    case 2:{
+      // A range has a broad skirt, one main crest and broken satellites
+      // rather than uniform tall walls. A saddle cuts clear through it.
+      const spine=cos(angle+winds+.37*mass+z/2520000)
+      const neighbors=.54*cos(3*angle-winds+.45*cos(z/960000))+.35*mass
+      const skirt=ramp(-.68,.63,spine+.19*fold)
+      const crown=ramp(.36,.96,spine+.18*mass+.07*fold)
+      const broken=ramp(-.5,.58,neighbors+.29*fold)*(.23+.74*goodSide)
+      const pass=(1-.75*gully)*(.54+.46*ramp(-.42,.67,sin(z/591000-angle+.31*mass)))
+      const mountain=min(680000,radius*(.35+.055*tier))
+      return (4300+14_400*roll+14_000*bank*(1-gully))*v+
+        (skirt*.22+crown*.72*sin(1.13+.56*mass)**2+broken*.16)*pass*mountain
+        +detail*(.38+.62*skirt)
+    }
+    case 3:{
+      if(small){
+        // A wetter strand through the islands: easier passages, steeper
+        // headlands, and a shallow apron around each separated island.
+        const gaps=max(fork,.93*gully)
+        const chain=ramp(-.15,.63,cos(4*angle+winds-z/831000)*.47+.52*mass+.21*fold)
+        const shoals=chain*(1-.97*gaps)
+        return -7100+shoals*(14_700*v+min(145000,radius*.34)*shoals+detail)
+      }
+      const domes=ramp(-.26,.68,.41*cos(6*angle-winds+z/870000)+.52*mass+.12*fold)
+      const towers=ramp(.30,.87,domes+.19*fold)
+      return (1900+13600*roll+6500*bank-6800*gully)*v+
+        (domes*.27+towers*.67)*(1-.89*max(gully,.66*fork))*min(360000,radius*.38)
+    }
+    case 4:{
+      const hills=ramp(-.24,.6,.59*mass+.3*fold+.35*side)
+      return (4100+9200*roll+(24000+15500*goodSide)*hills)*(1-.77*gully)*v
+        -8700*max(gully,.79*fork)+detail*.32
+    }
+    case 5:{
+      // Wide broken calderas with one or two low breaches in the rim.
+      const bowl=cos(2*angle+winds)+.81*cos(z/714000-winds)+.34*mass
+      const ring=ramp(.16,.68,bowl)*(1-ramp(.91,1.44,bowl))
+      const cone=ramp(.54,1.68,bowl)*(1-.64*ring)
+      const lava=1-.80*max(gully,.76*fork)
+      return (7500+8300*roll+6100*bank)*v+
+        (ring*.84+cone*.37)*lava*min(420000,radius*.39)+detail
+    }
+    case 6:{
+      // Layered tablelands. Two paths cut the mesa rather than a
+      // single permanent gorge aligned to the initial departure.
+      const mesa=ramp(-.24,.56,side+.56*mass+.17*fold)
+      const cutThrough=max(gully,.78*fork)
+      const upland=terrace(.55+.38*mesa+.10*fold,5)
+      return (2800+8700*roll+5200*bank)*v+
+        mesa*upland*(1-.91*cutThrough)*min(465000,radius*.41)+detail*.53
+    }
+    case 7:{
+      const escarpment=ramp(.23,.84,side+.36*mass)
+      const dryWash=cleft(tributary,.09,.29)
+      return (1400+3400*roll+960*cut+escarpment*(26000+14_000*fold))*v
+        +escarpment*bank*(1-.65*dryWash)*min(98000,radius*.10)
+    }
+    default:{
+      const angleOfWind=5*angle+z/438000+1.47*mass+winds
+      const drift=(sin(angleOfWind)+.28*sin(2*angleOfWind+.31))
+      return (13300+11400*roll+8400*goodSide+(.53+.64*bank)*11800*drift)*v+detail*.41
+    }
+  }
+}
