@@ -22,9 +22,9 @@ const up=new T.Vector3(0,1,0)
 
 /** World adapter only. Launch, input, HUD, cameras, sound and phase live in main.ts. */
 export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true,_lowDetail=false){
-  const params=new URLSearchParams(location.search),choice=params.get('shape')
+  const params=new URLSearchParams(location.search),choice=import.meta.env.DEV?params.get('shape'):null
   const mode:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
-  const regional=mode==='twist'&&params.get('landscape')!=='previous'&&params.get('preview')!=='variable-cylinder'
+  const regional=!import.meta.env.DEV||mode==='twist'&&params.get('landscape')!=='previous'&&params.get('preview')!=='variable-cylinder'
   const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
   function prepare(worldSeed:number,deferred=false){
     const profile=regional?createHabitatProfile(worldSeed):createTubeProfile(worldSeed,mode),bay=profile.chamber(0)
@@ -139,7 +139,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const hit=active.stream.window.cast(x,z)
     const next='byId'in active.profile?active.profile.byId(1):null
     const survey=next?{turn:next.start,leg:next.a.leg,wide:(next.lo+next.hi)/2}:null
-    return {seed,mode,regional,survey,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),drawnHeight:hit?.height,
+    return {seed,mode,regional,survey,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),worldPosition:tubePoint(active.profile.section(z),x/cylinderRadius,y),drawnHeight:hit?.height,
       habitat:'habitatAt'in active.field?active.field.habitatAt(x,z).habitat:null,
       sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
   }

@@ -623,8 +623,7 @@ export class CameraSystem {
     framing.distance += flightConfig.boostChasePullback * this.boostFraming
     framing.lookLeadLimit *= MathUtils.lerp(1, flightConfig.boostChaseLookLeadScale, this.boostFraming)
 
-    _pivot.copy(aircraft.displayPosition)
-    _pivot.y += 1.2
+    _pivot.copy(aircraft.displayPosition).addScaledVector(_viewUp.copy(_Y_UP).applyQuaternion(this.flightReference),1.2)
 
     this.camera.up.copy(_Y_UP)
     if (this.mode === 'orbit') this.camera.up.applyQuaternion(this.flightReference)

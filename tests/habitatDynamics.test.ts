@@ -2,8 +2,10 @@ import { expect,it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
-import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
-import { cylinderRadius } from '../rebuild/cylinderCoordinates'
+import { createHabitatProfile,createTubeProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
+import { cylinderRadius,deltaArc } from '../rebuild/cylinderCoordinates'
+import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
+import { createTubeWindow } from '../rebuild/cylinderTubeTiles'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createHabitatMotion } from '../rebuild/habitatMotion'
 
@@ -22,7 +24,7 @@ function pilot(y=17500){
   return {jet,fly}
 }
 
-it('travels 240 km in one second, reaches the nitro cap and coasts while recharging',()=>{
+it('travels 240 km in one second and preserves speed until a thrust or brake command',()=>{
   const {jet,fly}=pilot()
   fly(1)
   expect(jet.z).toBeCloseTo(928000,-1)
@@ -35,11 +37,16 @@ it('travels 240 km in one second, reaches the nitro cap and coasts while recharg
   expect(jet.reserve).toBe(0)
   fly(.25,'ShiftLeft')
   expect(jet.burning).toBe(false)
-  expect(jet.speed).toBeLessThan(peak)
-  expect(jet.speed).toBeGreaterThan(7000)
+  expect(jet.speed).toBe(peak)
   fly(19.75)
   expect(jet.reserve).toBeCloseTo(5,6)
-  expect(jet.speed).toBeCloseTo(10000,2)
+  expect(jet.speed).toBe(peak)
+  fly(.35,'Space')
+  expect(jet.speed).toBeLessThan(7500)
+  const slow=jet.speed
+  fly(2,'KeyQ','KeyD')
+  fly(1)
+  expect(jet.speed).toBe(slow)
 })
 
 it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>{
@@ -106,15 +113,46 @@ it('coasts briefly on all three axes and settles without correcting bank',()=>{
   }
 })
 
-it('honors climb to the axis reserve and permits immediate descent without steering',()=>{
-  const z=688000
-  const point={x:0,y:profile.radiusAt(z)-9400,z}
-  motion.move(point,0,600,0)
-  expect(profile.radiusAt(z)-point.y).toBeCloseTo(8800)
-  motion.move(point,0,700,0)
-  expect(profile.radiusAt(z)-point.y).toBeCloseTo(8500)
-  motion.move(point,0,-600,0)
-  expect(profile.radiusAt(z)-point.y).toBeCloseTo(9100)
+it('retains exact centre points and projects straight onto the opposite half',()=>{
+  const straight=createTubeProfile(73,'fixed')
+  const space=createTubeFlight(straight,[0,0,0])
+  const z=688000,point={x:0,y:cylinderRadius-600,z}
+  const startPoint=space.project(point,new Vector3())
+  space.flight.move(point,0,600,0)
+  expect(point.y).toBe(cylinderRadius)
+  expect(point.x).toBe(0)
+  space.flight.move(point,0,700,0)
+  expect(point.y).toBeCloseTo(cylinderRadius-700)
+  expect(Math.abs(deltaArc(point.x,0))).toBeCloseTo(Math.PI*cylinderRadius)
+  expect(space.project(point,new Vector3()).distanceTo(startPoint)).toBeCloseTo(1300)
+})
+
+it.each([34,616,73])('coasts through the axis in the rendered habitat without clipping or a turn on seed %i',seed=>{
+  const p=createHabitatProfile(seed),z=688000,x=26220
+  const space=createTubeFlight(p,p.section(z).center),motion=createHabitatMotion(p,space)
+  const {terrain}=createTubeWindow(p,createTubeLandscape(seed,p),z,{},2,'follow')
+  const jet=start(10000);jet.x=x;jet.z=z;jet.y=p.radiusAt(z)-3600
+  jet.direction.set(0,1,0)
+  jet.attitude.setFromUnitVectors(new Vector3(0,0,1),jet.direction)
+  jet.hullPose.copy(jet.attitude)
+  const initial=space.project(jet,new Vector3())
+  const frame=space.orientation(jet,new Quaternion())
+  const world=frame.clone().multiply(jet.attitude)
+  const velocity=jet.direction.clone().applyQuaternion(frame)
+  expect(terrain.clearsHull!(jet.x,jet.y,jet.z,800)).toBe(true)
+  // 3600 m to the axis and 3600 m after it. The mesh remains the
+  // collision authority, including for a hull exactly on the axis.
+  advance(jet,new Set<string>(),.015,terrain,motion)
+  expect(p.radiusAt(jet.z)-jet.y).toBeLessThan(.0003)
+  expect(terrain.clearsHull!(jet.x,jet.y,jet.z,800)).toBe(true)
+  advance(jet,new Set<string>(),.015,terrain,motion)
+  expect(jet.state).toBe('flying')
+  expect(Math.abs(deltaArc(jet.x,x))).toBeCloseTo(Math.PI*cylinderRadius,4)
+  const finalFrame=space.orientation(jet,new Quaternion())
+  expect(finalFrame.clone().multiply(jet.attitude).angleTo(world)).toBeLessThan(.000001)
+  expect(jet.direction.clone().applyQuaternion(finalFrame).angleTo(velocity)).toBeLessThan(.000001)
+  expect(space.project(jet,new Vector3()).distanceTo(initial.addScaledVector(velocity,7200))).toBeLessThan(.0003)
+  expect(jet.speed).toBe(10000)
 })
 
 it('holds altitude and attitude at any bank and throttle',()=>{

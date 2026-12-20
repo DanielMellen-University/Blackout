@@ -8,7 +8,7 @@ export const boostSeconds=5
 export const levelAfter=3
 type Jet=ReturnType<typeof start>
 const {abs,min,max,exp,sqrt,sign}=Math
-const axis=new Vector3(),nose=new Vector3(0,0,1),rotation=new Quaternion(),target=new Vector3()
+const axis=new Vector3(),nose=new Vector3(0,0,1),rotation=new Quaternion(),headingChange=new Quaternion(),target=new Vector3()
 
 // A key winds up command pressure. Braking through neutral is much faster
 // than winding up, so a correction doesn't have to fight the last turn.
@@ -27,7 +27,7 @@ const response=(x:number)=>x*(.38+.62*abs(x))
 const follow=(from:number,to:number,rate:number,dt:number)=>to+(from-to)*exp(-rate*dt)
 
 /** Integrate body angular velocity as a single local rotation. Wing lean
- * represents the lateral load. Manual roll rotates the control frame. */
+ * is fixed to the commanded attitude, with no coordinated auto-bank. */
 export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:number,dt:number){
   const inputs=j.command
   inputs.x=pressure(inputs.x,pitch,dt,.36)
@@ -43,28 +43,28 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   j.bank+=j.rollRate*dt
   axis.set(-j.pitchRate,yawRate,j.rollRate)
   const rate=axis.length()
-  if(rate>0)j.attitude.multiply(rotation.setFromAxisAngle(axis.multiplyScalar(1/rate),rate*dt)).normalize()
+  if(rate>0){
+    headingChange.copy(j.attitude).invert()
+    j.attitude.multiply(rotation.setFromAxisAngle(axis.multiplyScalar(1/rate),rate*dt)).normalize()
+    headingChange.premultiply(j.attitude)
+    j.direction.applyQuaternion(headingChange).normalize()
+  }
   target.copy(nose).applyQuaternion(j.attitude)
   j.pitch=Math.asin(min(1,max(-1,target.y)))
   if(abs(target.y)<.99999999)j.yaw=Math.atan2(target.x,target.z)
-  const load=yawRate*yawRate+j.pitchRate*j.pitchRate
-  j.lean=follow(j.lean,-.83*Math.tanh(yawRate*.56),roll?10:6,dt)
-  j.hullPose.copy(j.attitude).multiply(rotation.setFromAxisAngle(nose,j.lean))
+  j.hullPose.copy(j.attitude)
 
-  j.direction.lerp(target.normalize(),1-exp(-dt*38/authority)).normalize()
+  // Thrust and braking change speed only while commanded. Let the jet
+  // coast at its current speed when boost expires or either key is released.
   if(power<=0)j.boostReleased=true
   j.burning=power>0&&j.boostReleased&&j.reserve>0
-  const resistance=16*load
   if(j.burning){
     const burn=min(dt,j.reserve)
     j.reserve=max(0,j.reserve-burn)
-    j.speed=min(habitatNitro,j.speed+(1150+155*speedRatio-resistance)*burn)
+    j.speed=min(habitatNitro,j.speed+(1150+155*speedRatio)*burn)
     if(j.reserve<1e-9){j.reserve=0;j.boostReleased=false;j.burning=false}
   }else{
     j.reserve=min(boostSeconds,j.reserve+dt*boostSeconds/20)
-    const braking=power<0
-    const trim=braking?890:habitatCruise
-    const damping=braking?3.2:j.speed>trim ? .86 : 1.65
-    j.speed=follow(j.speed,max(650,trim-resistance/damping),damping,dt)
+    if(power<0)j.speed=follow(j.speed,890,3.2,dt)
   }
 }

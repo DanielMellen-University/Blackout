@@ -1,7 +1,8 @@
 export type RebuildWorld='variable-cylinder'|'constant-cylinder'|'archipelago'|'inlet'
 
-/** The old worlds remain explicit URLs; ordinary Launch uses the streamed tube. */
-export function selectRebuildWorld(terrain:string|null,oldCapture=false):RebuildWorld{
+/** Public links always open the same manual-flight world; older worlds are local diagnostics. */
+export function selectRebuildWorld(terrain:string|null,development=false,oldCapture=false):RebuildWorld{
+  if(!development)return 'variable-cylinder'
   if(terrain==='classic')return 'inlet'
   if(terrain==='v2'||terrain==='flat'||oldCapture)return 'archipelago'
   return terrain==='constant'?'constant-cylinder':'variable-cylinder'
