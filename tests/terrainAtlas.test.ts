@@ -20,6 +20,22 @@ function read(layer:Layer,u:number,v:number){
 it('wraps every ring without resampling retained texels or changing mesh data',()=>{
   const field=createArchipelago(73), atlas=createTerrainAtlas(), focus=new Vector2()
   const grids=steps.map(step=>atlas.createGrid(step,field))
+  // The deterministic oracle does not need to regenerate the same
+  // world-space sample at every ring, scroll position, or rebased origin.
+  // Still compare every resident texel after each move, so a stale page
+  // fails even when most of its expected world coordinates overlap.
+  const oracle=createArchipelago(73),rows=new Map<number,Map<number,{height:number;zone:number}>>()
+  function expected(x:number,z:number){
+    let row=rows.get(z)
+    if(!row)rows.set(z,row=new Map())
+    let value=row.get(x)
+    if(!value){
+      oracle.sample(x,z,value={height:0,zone:0})
+      value.height=Math.fround(value.height)
+      row.set(x,value)
+    }
+    return value
+  }
   const pages=new Set([...atlas.layers.values()].map(l=>l.heightMap.value))
   expect(pages.size).toBe(2)
   const focusBytes=2*37*37*3*Float32Array.BYTES_PER_ELEMENT
@@ -42,18 +58,18 @@ it('wraps every ring without resampling retained texels or changing mesh data',(
       const origin=layer.origin.value
       expect(corner.x+origin.x).toBe(cell(x)*step)
       expect(corner.y+origin.y).toBe(cell(z)*step)
-      const sample={height:0,zone:0}
+      const centerX=cell(x),centerZ=cell(z)
       for(let j=-margin;j<=margin;j++)for(let i=-margin;i<=margin;i++){
-        field.sample((cell(x)+i)*step,(cell(z)+j)*step,sample)
+        const sample=expected((centerX+i)*step,(centerZ+j)*step)
         const p=read(layer,i,j)
-        if(p.height!==Math.fround(sample.height)||p.zone!==sample.zone){
+        if(p.height!==sample.height||p.zone!==sample.zone){
           throw Error('Stale atlas texel at '+[step,x,z,i,j])
         }
       }
     }
     lastX=x;lastZ=z
   }
-})
+},12000) // Almost 500,000 comparisons; shared hosted runners have taken over 5 s.
 
 it('preserves every parent target and the exact old cut-out topology',()=>{
   const atlas=createTerrainAtlas(), focus=new Vector2(), field=createArchipelago(987654)
