@@ -72,6 +72,12 @@ export function galleryBed(plan:GalleryPlan,z:number,angle:number,ground:number,
   // The raised supports stand off a rounded transition from the native
   // ground. Unoccupied arcs still show geological elevation changes.
   const softened=roundOff(ground,.42*radius-.4*masonry)
-  const bed=softened*(1-.68*ribs)+masonry*(ribs+form-recess)
+  // Preserve the heavy bank on one side, but break the native ridge
+  // with a wider, approach-visible shoulder on the other. This is
+  // real terrain, not a guide that alters the path of the jet.
+  const opening=ramp(-.30,.88,-cos(bearing+hand*.29*sin(t*2.2)))
+    *(1-ramp(.66,1.20,abs(t)))
+  const shoulder=roundOff(ground,.29*radius-.27*masonry)
+  const bed=blend(softened,shoulder,opening)*(1-.68*ribs)+masonry*(ribs+form-recess)
   return blend(ground,roundOff(bed,.57*relief),band)
 }
