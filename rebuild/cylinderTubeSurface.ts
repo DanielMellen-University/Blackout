@@ -90,7 +90,8 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
       n.children=[partition(x0,x1,z0,mid),partition(x0,x1,mid,z1)]
     }
     if(n.children)box.union(n.children[0].box).union(n.children[1].box)
-    box.expandByScalar(shore?.06:.00001)
+    // A quantized shore join can sit just outside its original edge.
+    box.expandByScalar(shore?shore.rounding+.001:.00001)
     return n
   }
   const root=partition(0,lattice.columns,0,lattice.rows-1)
