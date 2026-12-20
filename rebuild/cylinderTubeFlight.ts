@@ -38,7 +38,7 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     const {across,up,forward}=localFrame(u,z)
     return target.set(across[0]*x+up[0]*y+forward[0]*k,across[1]*x+up[1]*y+forward[1]*k,across[2]*x+up[2]*y+forward[2]*k)
   }
-  function invert(point:Vector3,guess:number,target:TubePose){
+  function invert(point:Vector3,guess:number,target:TubePose,previousArc=target.x){
     const world=make(point.x+origin[0],point.y+origin[1],point.z+origin[2])
     let station=guess,section=profile.section(station)
     let v=make(world[0]-section.center[0],world[1]-section.center[1],world[2]-section.center[2])
@@ -52,8 +52,11 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     }
     if(Math.abs(dot(section.tangent,v))>1e-5)throw new RangeError('Left the supported tube flight frame.')
     const down=dot(section.down,v),right=dot(section.right,v)
-    target.x=wrapArc(cylinderRadius*Math.atan2(right,down))
-    target.y=section.radius-Math.hypot(down,right)
+    const radial=Math.hypot(down,right)
+    // At the exact axis the bearing is undefined. Keep the previous
+    // chart reference for that one point, without changing its radius.
+    target.x=radial===0?previousArc:wrapArc(cylinderRadius*Math.atan2(right,down))
+    target.y=section.radius-radial
     target.z=station
     return target
   }
@@ -66,7 +69,7 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     pace:cylinderPace,travelScale,
     move(p,x,y,z){invert(localOffset(p,x,y,z),p.z+z,p)},
     offset(p,v){
-      invert(localOffset(p,v.x,v.y,v.z),p.z+v.z,adjusted)
+      invert(localOffset(p,v.x,v.y,v.z),p.z+v.z,adjusted,p.x)
       v.set(adjusted.x,adjusted.y,adjusted.z)
     }
   }

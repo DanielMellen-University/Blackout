@@ -26,7 +26,6 @@ export function chooseTubeDeparture(profile:TubeProfile,terrain:TerrainQuery,hom
       dir.copy(route)
       if(flight.frameAt)dir.applyQuaternion(flight.frameAt(point,basis).invert())
       flight.move(point,dir.x*step,dir.y*step,dir.z*step)
-      point.y=Math.min(point.y,profile.radiusAt(point.z)-8500)
       minimum=Math.min(minimum,terrain.agl(point.x,point.y,point.z))
       if(minimum<-800)return minimum
     }
@@ -36,7 +35,7 @@ export function chooseTubeDeparture(profile:TubeProfile,terrain:TerrainQuery,hom
   let best=usual,min=clearance(usual)
   if(min>=margin)return usual
   // Try another heading and another valley at the same station first.
-  // Raising the start is a last resort, limited by the physical ceiling.
+  // Raising the start is a last resort, within a conservative start envelope.
   for(const rise of [0,4200,8500]){
     for(const delta of offset){
       const arc=wrapArc(baseArc+delta)

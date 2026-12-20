@@ -239,7 +239,7 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
       for(let i=0;i<pairs.length;i+=2)output[i/2]=ground(pairs[i]!,pairs[i+1]!).height
     },
     clearsHull(u,h,z,reach){
-      if(z-reach<min||z+reach>max||h>=profile.radiusAt(z)-8000||reach<0)return false
+      if(z-reach<min||z+reach>max||reach<0)return false
       const world=tubePoint(profile.section(z),u/cylinderRadius,h)
       probe.set(world[0]-origin[0],world[1]-origin[1],world[2]-origin[2])
       const padded=reach+.08

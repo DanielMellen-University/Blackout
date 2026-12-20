@@ -12,11 +12,11 @@ import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } fr
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
-const selection=selectRebuildWorld(params.get('terrain'),oldCapture)
+const selection=selectRebuildWorld(params.get('terrain'),import.meta.env.DEV,oldCapture)
 const variableTube=selection==='variable-cylinder'
 const isCylinder=variableTube||selection==='constant-cylinder'
 // Keep existing shared preview links usable without a special build mode.
-const previewLink=variableTube&&params.get('preview')==='variable-cylinder'
+const previewLink=import.meta.env.DEV&&variableTube&&params.get('preview')==='variable-cylinder'
 const place=previewLink?'Variable cylinder preview':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
@@ -260,7 +260,9 @@ if(isCylinder){
     resize()
   })
 }
-const objective='A/D turn left and right. W/S pitch. Q/E roll. Use Q/E to level your wings manually.'
+const objective=variableTube&&!import.meta.env.DEV
+  ? 'No gravity or flight assist. You can fly through the centre. When you release boost or brake, the jet keeps its speed.'
+  : 'A/D turn left and right. W/S pitch. Q/E roll.'
 if(previewLink){
   const exit=document.createElement('button')
   exit.type='button';exit.id='exit-tube-preview';exit.textContent='Exit cylinder preview'
@@ -714,7 +716,7 @@ function frame(now:number){
   cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z,jetKey)
   clock.value=p.time
   showSpeed(speedReading())
-  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruiseSpeed+1?'Coast':'Cruise')
+  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':(habitatFlight?Math.abs(p.speed-cruiseSpeed)>1:p.speed>cruiseSpeed+1)?'Coast':'Cruise')
   showStatus(p.burning?'Nitro':habitatFlight&&p.reserve<boostSeconds?'Recharging':'Nitro ready')
   if(habitatFlight){
     const charge=Math.ceil(p.reserve*100/boostSeconds)

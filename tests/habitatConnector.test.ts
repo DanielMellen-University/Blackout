@@ -2,7 +2,7 @@ import { expect,it } from 'vitest'
 import { Quaternion,Vector3 } from 'three'
 import { advance,start } from '../rebuild/race'
 import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
-import { createHabitatMotion,axisReserve } from '../rebuild/habitatMotion'
+import { createHabitatMotion } from '../rebuild/habitatMotion'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
 import { createTubeWindow } from '../rebuild/cylinderTubeTiles'
@@ -63,7 +63,7 @@ it.each(['axis','forward','reverse'])('keeps world attitude and direction fixed 
   const jet=start(15000),dir=mode==='reverse'?-1:1
   jet.z=mode==='axis'?688000:knot.station-dir*(2*knot.leg+1500)
   jet.x=2000
-  jet.y=profile.radiusAt(jet.z)-(mode==='axis'?axisReserve+1400:knot.throat-4000)
+  jet.y=profile.radiusAt(jet.z)-(mode==='axis'?9900:knot.throat-4000)
   jet.direction.set(mode==='axis'?.45:.03,0,dir).normalize()
   jet.attitude.setFromUnitVectors(forward,jet.direction).multiply(new Quaternion().setFromAxisAngle(forward,.4))
   jet.hullPose.copy(jet.attitude)
