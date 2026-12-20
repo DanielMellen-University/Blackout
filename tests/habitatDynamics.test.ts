@@ -1,15 +1,17 @@
 import { expect,it } from 'vitest'
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { cylinderRadius } from '../rebuild/cylinderCoordinates'
+import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createHabitatMotion } from '../rebuild/habitatMotion'
 
 const profile=createHabitatProfile(73)
-const motion=createHabitatMotion(profile,()=>{})
+const local=createTubeFlight(profile,[0,0,0])
+const motion=createHabitatMotion(profile,local)
 // This test rig translates in a straight, unbounded air column.
-const space={...motion,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
+const space={...motion,frameAt:undefined,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
   p.x+=x;p.y+=y;p.z+=z
 }}
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
@@ -81,7 +83,8 @@ it('conserves path length at both joins of a sharp S bend in either direction',(
     const before=position(p)
     motion.move(p,0,0,dir*240)
     expect(position(p).distanceTo(before)).toBeCloseTo(240,2)
-    motion.move(p,0,0,-dir*240)
+    const motionBack=before.clone().sub(position(p)).applyQuaternion(local.orientation(p,new Quaternion()).invert())
+    motion.move(p,motionBack.x,motionBack.y,motionBack.z)
     expect(p.z).toBeCloseTo(z,5)
   }
 })

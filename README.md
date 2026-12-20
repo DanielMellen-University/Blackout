@@ -20,7 +20,7 @@ Choose **Launch flight** or press Enter. Try [world 517](https://danielmellen-un
 | Esc / R | Pause or resume / restart |
 | M | Toggle sound |
 
-The jet holds its attitude after your inputs settle. Use the opposite control to level out. Gravity and automatic steering are off, including in the grid tunnels. Near the axis the game limits inward travel to keep the flight coordinates stable.
+The jet holds its heading and attitude in space after your inputs settle. It does not turn with the cylinder. Steer through bends by hand, including in the grid tunnels. Near the axis a small position limit prevents unstable flight coordinates without turning the jet.
 
 Cruise is 10,000 m/s on the dial. Nitro reaches 15,000 m/s and lasts five seconds. A full recharge takes 20 seconds. Map travel runs at 24 times indicated speed, so you cover 240 km per second at cruise and 360 km per second at maximum boost. AGL shows metres above the land or water directly below you.
 

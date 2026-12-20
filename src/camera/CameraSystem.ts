@@ -35,6 +35,8 @@ const _bearingInverse = new Quaternion()
 const _cameraRollInverse = new Quaternion()
 const _cameraLocalUp = new Vector3()
 const _Y_UP = new Vector3(0, 1, 0)
+const _viewUp = new Vector3()
+const _viewHeading = new Quaternion()
 
 /** External / chase-style modes only. Cockpit is `CockpitMode`. */
 type ChaseMode = Exclude<CameraMode, 'cockpit'>
@@ -140,6 +142,9 @@ export class CameraSystem {
   // Cosmetic turn lean is independent of intentional Q/E roll.
   steeringLean = 0
   private readonly chasePose = new Quaternion()
+  // The orbit rig keeps its launch reference instead of trying to stay
+  // upright against the cylinder's ever-changing local radial axis.
+  private readonly flightReference = new Quaternion()
   private readonly chaseNose = new Vector3()
   private readonly nose = new Vector3()
   private readonly chaseRotation = new Quaternion()
@@ -219,6 +224,22 @@ export class CameraSystem {
 
   get modeLabel(): string {
     return CAMERA_MODE_LABELS[this.mode]
+  }
+
+  resetFlightReference(): void {
+    this.flightReference.identity()
+    this.stableHeading = 0
+  }
+
+  /** Express cached camera vectors in the next local reference frame. */
+  transportFlightReference(delta: Quaternion): void {
+    this.flightReference.premultiply(delta).normalize()
+    this.chaseNose.applyQuaternion(delta)
+    this.camera.position.applyQuaternion(delta)
+    this.camera.quaternion.premultiply(delta)
+    this.camera.up.applyQuaternion(delta)
+    this.lookSmoothed.applyQuaternion(delta)
+    this.lastAircraftPosition.applyQuaternion(delta)
   }
 
   /** Honor the browser's reduced-motion preference for camera-only effects. */
@@ -326,7 +347,7 @@ export class CameraSystem {
       if (leavingCockpit) this.cockpit.exit(this.camera)
       this.applyModeDefaults(mode)
       if (mode === 'orbit' && aircraft && finiteQuaternion(aircraft.displayOrientation)) {
-        this.orbitHeading = headingFromOrientation(aircraft.displayOrientation, this.stableHeading)
+        this.orbitHeading = this.aircraftHeading(aircraft)
       }
     }
 
@@ -540,7 +561,10 @@ export class CameraSystem {
    * Aircraft heading around world Y from body +Z forward.
    */
   private aircraftHeading(aircraft: CameraSubject): number {
-    this.stableHeading = headingFromOrientation(aircraft.displayOrientation, this.stableHeading)
+    const orientation = this.mode === 'orbit'
+      ? _viewHeading.copy(this.flightReference).invert().multiply(aircraft.displayOrientation)
+      : aircraft.displayOrientation
+    this.stableHeading = headingFromOrientation(orientation, this.stableHeading)
     return this.stableHeading
   }
 
@@ -603,6 +627,7 @@ export class CameraSystem {
     _pivot.y += 1.2
 
     this.camera.up.copy(_Y_UP)
+    if (this.mode === 'orbit') this.camera.up.applyQuaternion(this.flightReference)
     this.sphericalOffset(_offsetWorld, this.yaw, this.pitch, framing.distance)
     const heading = cfg.yawOnly ? this.aircraftHeading(aircraft) : 0
     if (cfg.yawOnly) {
@@ -639,6 +664,7 @@ export class CameraSystem {
       // pivot by the heading change, so the follow lerp below still eases
       // zoom and speed framing but never trails a turn.
       let orbitTarget = this.aircraftHeading(aircraft)
+      _viewUp.copy(this.camera.up)
       if (!snap && dt > 0) {
         // At the top of a loop the projected heading reverses in one
         // frame. Traverse that discontinuity without cutting to the nose.
@@ -646,16 +672,16 @@ export class CameraSystem {
         const turn = this.smoothTurns ? MathUtils.clamp(delta, -3 * dt, 3 * dt) : delta
         orbitTarget = this.orbitHeading + turn
         if (turn !== 0) {
-          _orbitTurn.subVectors(this.camera.position, _pivot).applyAxisAngle(_Y_UP, turn)
+          _orbitTurn.subVectors(this.camera.position, _pivot).applyAxisAngle(_viewUp, turn)
           this.camera.position.copy(_pivot).add(_orbitTurn)
           if (this.lookReady) {
-            _orbitTurn.subVectors(this.lookSmoothed, _pivot).applyAxisAngle(_Y_UP, turn)
+            _orbitTurn.subVectors(this.lookSmoothed, _pivot).applyAxisAngle(_viewUp, turn)
             this.lookSmoothed.copy(_pivot).add(_orbitTurn)
           }
         }
       }
       this.orbitHeading = orbitTarget
-      _offsetWorld.applyAxisAngle(_Y_UP, this.orbitHeading)
+      _offsetWorld.applyAxisAngle(_Y_UP, this.orbitHeading).applyQuaternion(this.flightReference)
     }
     // Orbit: leave offset in world spherical space around the pivot
 
@@ -690,7 +716,7 @@ export class CameraSystem {
       _look.z = MathUtils.lerp(_look.z, flightConfig.boostChaseLookOffsetZ, this.boostFraming)
       _look.applyQuaternion(rigid ? orientation : _headingQuat)
     } else {
-      _look.copy(cfg.lookOffset)
+      _look.copy(cfg.lookOffset).applyQuaternion(this.flightReference)
     }
     _look.add(aircraft.displayPosition)
 
@@ -698,7 +724,8 @@ export class CameraSystem {
       // Slightly more lead at high speed so framing stays ahead of the jet
       _velLead.copy(aircraft.velocity).multiplyScalar(cfg.lookLead * (1 + juice * 0.4))
       // Prefer horizontal lead so banking does not yank the look target skyward
-      _velLead.y *= 0.35
+      _viewUp.copy(_Y_UP).applyQuaternion(this.flightReference)
+      _velLead.addScaledVector(_viewUp, -.65 * _velLead.dot(_viewUp))
       _velLead.clampLength(0, framing.lookLeadLimit)
       _look.add(_velLead)
     }

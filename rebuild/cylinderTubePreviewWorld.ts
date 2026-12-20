@@ -34,7 +34,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
     const motion=createTubeFlight(profile,origin)
-    const movement='byId' in profile?createHabitatMotion(profile,motion.flight.offset):motion.flight
+    const movement='byId' in profile?createHabitatMotion(profile,motion):motion.flight
     return {profile,field,home,prefetch,stream,movement,launchY:NaN,launchArc:field.launchArc,launchYaw:.115,
       warmup:null as TubeWarmup|null}
   }
@@ -100,6 +100,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   }
   const flight:FlightSpace={model:regional?'habitat':undefined,pace:regional?undefined:cylinderPace,travelScale:regional?habitatScale:8,
     inGrid:z=>active.movement.inGrid?.(z)??false,
+    frameAt:regional?(p,q)=>active.movement.frameAt!(p,q):undefined,
     move(p,a,b,c){
       if(regional)return active.movement.move(p,a,b,c)
       // Reserve the same 8.5 km around the axis as the survey. No

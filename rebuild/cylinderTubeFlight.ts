@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Matrix4, Vector3, type Quaternion } from 'three'
 import { cylinderPace,cylinderRadius,cylinderTraversalScale,wrapArc } from './cylinderCoordinates'
 import { tubePoint,type TubeVector } from './cylinderTubeProfile'
 import type { TubeProfile } from './cylinderTubeSurface'
@@ -23,6 +23,12 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
   function localFrame(u:number,z:number){
     if(z!==lastZ||u!==lastX){lastZ=z;lastX=u;frame=tubeRadialFrame(profile,u,z)}
     return frame
+  }
+  const basis=new Matrix4(),right=new Vector3(),up=new Vector3(),forward=new Vector3()
+  function orientation(p:TubePose,target:Quaternion){
+    const frame=localFrame(p.x,p.z)
+    return target.setFromRotationMatrix(basis.makeBasis(right.fromArray(frame.across),up.fromArray(frame.up),
+      forward.fromArray(frame.forward)))
   }
   function project(p:TubePose,target:Vector3){
     const f=localFrame(p.x,p.z),q=tubePoint(f.section,p.x/cylinderRadius,p.y)
@@ -64,5 +70,5 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
       v.set(adjusted.x,adjusted.y,adjusted.z)
     }
   }
-  return {flight,project,heading,invert}
+  return {flight,project,heading,invert,orientation}
 }

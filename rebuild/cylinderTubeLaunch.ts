@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three'
 import { wrapArc } from './cylinderCoordinates'
 import type { TubeProfile } from './cylinderTubeSurface'
 import type { TerrainQuery } from './terrainQuery'
@@ -12,16 +13,19 @@ const headings=[standardYaw,-.19,.29,-.34,.44]
 /** Choose a clear first leg across the same joined terrain the player sees. */
 export function chooseTubeDeparture(profile:TubeProfile,terrain:TerrainQuery,home:number,baseArc:number,flight:FlightSpace):Departure{
   const ceiling=profile.radiusAt(home)-9500
-  const point={x:0,y:0,z:0}
+  const point={x:0,y:0,z:0},route=new Vector3(),dir=new Vector3(),basis=new Quaternion()
   const make=(arc:number,yaw:number,extra=0):Departure=>({
     arc,yaw,height:Math.min(ceiling,Math.max(17500,terrain.surface(arc,home)+7000)+extra)
   })
   function clearance(p:Departure){
     point.x=p.arc;point.y=p.height;point.z=home
-    const dx=step*Math.sin(p.yaw),dz=step*Math.cos(p.yaw)
+    route.set(Math.sin(p.yaw),0,Math.cos(p.yaw))
+    if(flight.frameAt)route.applyQuaternion(flight.frameAt(point,basis))
     let minimum=terrain.agl(point.x,point.y,point.z)
     for(let i=0;i<samples;i++){
-      flight.move(point,dx,0,dz)
+      dir.copy(route)
+      if(flight.frameAt)dir.applyQuaternion(flight.frameAt(point,basis).invert())
+      flight.move(point,dir.x*step,dir.y*step,dir.z*step)
       point.y=Math.min(point.y,profile.radiusAt(point.z)-8500)
       minimum=Math.min(minimum,terrain.agl(point.x,point.y,point.z))
       if(minimum<-800)return minimum

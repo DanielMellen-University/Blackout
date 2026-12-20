@@ -284,6 +284,14 @@ function hudText(node:HTMLElement){
 }
 const habitatFlight=cylinder?.flight.model==='habitat'
 views.smoothTurns=habitatFlight
+const lastFlightFrame=new T.Quaternion(),nextFlightFrame=new T.Quaternion(),flightFrameDelta=new T.Quaternion()
+function transportFlightCamera(reset=false){
+  if(!habitatFlight||!cylinder?.flight.frameAt)return
+  cylinder.flight.frameAt(p,nextFlightFrame)
+  if(reset)views.resetFlightReference()
+  else views.transportFlightReference(flightFrameDelta.copy(nextFlightFrame).invert().multiply(lastFlightFrame))
+  lastFlightFrame.copy(nextFlightFrame)
+}
 const maxBoost=habitatFlight?habitatNitro:isCylinder?cylinderPace.nitroMax:nitroMax
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
@@ -300,6 +308,8 @@ if(tubeLoader&&params.get('previewStats')==='1'){
   Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
     station:p.z,arc:p.x,elevation:p.y,clearance:terrain.agl(p.x,p.y,p.z),speed:p.speed,
     worldSpeed:p.speed*(tubeLoader.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
+    worldAttitude:(tubeLoader.flight.frameAt?.(p,new T.Quaternion())??new T.Quaternion()).multiply(p.attitude).toArray(),
+    worldCamera:(tubeLoader.flight.frameAt?.(p,new T.Quaternion())??new T.Quaternion()).multiply(views.camera.quaternion).toArray(),
     impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
 }
 const reserve=el('reserve'),showReserve=hudText(reserve)
@@ -309,7 +319,8 @@ if(habitatFlight){
   reserve.removeAttribute('aria-label')
   el('goal').textContent+=' Hold Left Shift for up to five seconds of boost. Release to recharge.'
 }else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
-if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
+if(habitatFlight)el('goal').textContent+=' Fly each bend by hand. The centre has a small clearance limit.'
+else if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
 const graphicsRetry=el('graphics-retry'),hangarGraphics=el('hangar-graphics')
@@ -369,6 +380,7 @@ function fly(resume=false,fromLaunch=false){
     updateTerrain(p.x,p.z)
     jet.mesh.visible=true
     pose()
+    transportFlightCamera(true)
     views.setMode(views.mode,jet)
   }
   deck.hidden=true
@@ -676,6 +688,7 @@ function frame(now:number){
   pose()
   updateTerrain(p.x,p.z,dt)
   if(phase==='flying'){
+    transportFlightCamera()
     views.update(jet,dt)
     // The existing sound was tuned to the old speed range. Preserve
     // its cruise note and reserve the higher wind for actual boost.

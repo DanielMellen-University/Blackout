@@ -1,100 +1,103 @@
 import { expect,it } from 'vitest'
-import { Vector3 } from 'three'
+import { Quaternion,Vector3 } from 'three'
 import { advance,start } from '../rebuild/race'
-import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
+import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { createHabitatMotion,axisReserve } from '../rebuild/habitatMotion'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createTubeLandscape } from '../rebuild/cylinderTubeLandscape'
 import { createTubeWindow } from '../rebuild/cylinderTubeTiles'
+import { cylinderRadius,wrapArc } from '../rebuild/cylinderCoordinates'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
 const forward=new Vector3(0,0,1)
 
-function approach(seed:number,dir:number,speed:number){
-  const profile=createHabitatProfile(seed)
-  const knot=profile.byId(1).a
-  const end=knot.station+dir*2*knot.leg
-  const jet=start(speed)
-  jet.z=knot.station-dir*(2*knot.leg+32000)
-  jet.y=profile.radiusAt(jet.z)-knot.throat+5300
-  jet.direction.set(.024,0,dir).normalize()
-  jet.attitude.setFromUnitVectors(forward,jet.direction)
-  jet.hullPose.copy(jet.attitude)
-  const local=createTubeFlight(profile,profile.section(jet.z).center)
-  const flight=createHabitatMotion(profile,local.flight.offset)
-  return {profile,knot,jet,end,flight}
-}
-
 it.each<[number,number,number]>([[34,1,10000],[34,-1,15000],[616,1,15000],[616,-1,10000]])(
-  'keeps manual control on an angled entry through the rendered mesh on seed %i, direction %i, speed %i',
+  'allows explicit manual corrections through the rendered connector on seed %i, direction %i, speed %i',
   (seed,dir,speed)=>{
-    const {profile,jet,end,flight,knot}=approach(seed,dir,speed)
-    const field=createTubeLandscape(seed,profile)
-    const scene=createTubeWindow(profile,field,jet.z,{},3,'follow')
-    const keys=new Set<string>()
-    if(speed>10000){keys.add('ShiftLeft');jet.reserve=5}
-    let clearance=Infinity,inner=Infinity,inside=false,largest=0
-    const previous=jet.attitude.clone()
-    for(let i=0;i<600&&dir*(jet.z-end)<33000&&jet.state==='flying';i++){
-      const before=jet.z
-      previous.copy(jet.attitude)
-      advance(jet,keys,.04,scene.terrain,flight)
-      scene.maintain(jet.z,(jet.z-before)/.04)
-      clearance=Math.min(clearance,scene.terrain.agl(jet.x,jet.y,jet.z))
-      inner=Math.min(inner,profile.radiusAt(jet.z)-jet.y)
-      largest=Math.max(largest,previous.angleTo(jet.attitude))
-      if(Math.abs(jet.z-knot.station)<knot.leg){
-        inside=true
-        expect(jet.inGrid).toBe(true)
-        expect(Math.abs(jet.direction.x)).toBeGreaterThan(.023)
+    const profile=createHabitatProfile(seed),knot=profile.byId(1).a
+    const end=knot.station+dir*(2*knot.leg+78000),z=knot.station-dir*(2*knot.leg+78000)
+    const space=createTubeFlight(profile,[0,0,0]),flight=createHabitatMotion(profile,space)
+    const field=createTubeLandscape(seed,profile),{terrain,maintain}=createTubeWindow(profile,field,z,{},2,'follow')
+    const jet=start(speed),q=new Quaternion(),target=new Vector3(),origin=new Vector3()
+    const radial=(station:number)=>Math.min(19200,profile.radiusAt(station)*.4)
+    const aim=(station:number)=>target.fromArray(tubePoint(profile.section(station),-profile.twistAt(station),
+      profile.radiusAt(station)-radial(station)))
+    jet.z=z;jet.y=profile.radiusAt(z)-radial(z);jet.x=wrapArc(-profile.twistAt(z)*cylinderRadius)
+    jet.direction.copy(aim(z+dir*45000).sub(space.project(jet,origin))
+      .applyQuaternion(space.orientation(jet,q).invert())).normalize()
+    jet.attitude.setFromUnitVectors(forward,jet.direction);jet.hullPose.copy(jet.attitude)
+    let clearance=Infinity,inside=false,corrections=0
+    for(let i=0;i<650&&jet.state==='flying'&&dir*(end-jet.z)>0;i++){
+      const aimInBody=aim(jet.z+dir*42000).sub(space.project(jet,origin))
+        .applyQuaternion(space.orientation(jet,q).invert()).applyQuaternion(q.copy(jet.attitude).invert()).normalize()
+      // Test-only pilot. Every correction goes through the public keys in
+      // advance(), using the same easing and turn limits as a player's input.
+      const keys=new Set<string>()
+      for(const [error,positive,negative] of [
+        [aimInBody.x-.18*jet.command.y,'KeyA','KeyD'],
+        [aimInBody.y-.18*jet.command.x,'KeyW','KeyS']
+      ] as const){
+        if(error>.028)keys.add(positive)
+        else if(error<-.028)keys.add(negative)
       }
+      if(keys.size>0)corrections++
+      if(speed>10000)keys.add('ShiftLeft')
+      const previous=jet.z
+      advance(jet,keys,.02,terrain,flight)
+      maintain(jet.z,(jet.z-previous)/.02)
+      clearance=Math.min(clearance,terrain.agl(jet.x,jet.y,jet.z))
+      if(jet.inGrid)inside=true
     }
     expect(inside).toBe(true)
+    expect(corrections).toBeGreaterThan(5)
     expect(jet.state).toBe('flying')
-    expect(clearance).toBeGreaterThan(2500)
-    expect(inner).toBeGreaterThan(axisReserve+500)
-    expect(largest).toBeLessThan(.075)
-    expect(jet.z*dir).toBeGreaterThan(end*dir)
+    expect(clearance).toBeGreaterThan(8500)
+    expect(dir*(end-jet.z)).toBeLessThanOrEqual(0)
     expect(jet.inGrid).toBe(false)
-    expect(Math.abs(jet.pitch)).toBeLessThan(.04)
-    const heading=jet.attitude.clone()
-    advance(jet,new Set(['KeyD']),.28,air,flight)
-    expect(jet.attitude.angleTo(heading)).toBeGreaterThan(.06)
   })
 
-it('allows simultaneous roll, pitch, yaw and power across the exit',()=>{
-  const {profile,flight,jet,end}=approach(34,1,10000)
-  jet.z=end-17000
-  jet.y=profile.radiusAt(jet.z)-11600
+it.each(['axis','forward','reverse'])('keeps world attitude and direction fixed through a hands-off %s pass',mode=>{
+  const profile=createHabitatProfile(73),knot=profile.byId(1).a
+  const space=createTubeFlight(profile,[0,0,0]),flight=createHabitatMotion(profile,space)
+  const jet=start(15000),dir=mode==='reverse'?-1:1
+  jet.z=mode==='axis'?688000:knot.station-dir*(2*knot.leg+1500)
+  jet.x=2000
+  jet.y=profile.radiusAt(jet.z)-(mode==='axis'?axisReserve+1400:knot.throat-4000)
+  jet.direction.set(mode==='axis'?.45:.03,0,dir).normalize()
+  jet.attitude.setFromUnitVectors(forward,jet.direction).multiply(new Quaternion().setFromAxisAngle(forward,.4))
+  jet.hullPose.copy(jet.attitude)
+  const initial=space.project(jet,new Vector3())
+  const oldFrame=space.orientation(jet,new Quaternion())
+  const worldAttitude=oldFrame.clone().multiply(jet.attitude)
+  const worldDirection=jet.direction.clone().applyQuaternion(oldFrame)
+  let passedGrid=false
+  for(let i=0;i<40;i++){
+    advance(jet,new Set(['ShiftLeft']),.02,air,flight)
+    const frame=space.orientation(jet,new Quaternion())
+    expect(frame.clone().multiply(jet.attitude).angleTo(worldAttitude)).toBeLessThan(1e-6)
+    expect(jet.direction.clone().applyQuaternion(frame).angleTo(worldDirection)).toBeLessThan(1e-6)
+    if(jet.inGrid)passedGrid=true
+  }
+  if(mode!=='axis')expect(passedGrid).toBe(true)
+  // No centripetal acceleration, so this is a world-space chord, not
+  // an orbit around the axis or a heading locked to the connector.
+  const end=space.project(jet,new Vector3())
+  expect(end.distanceTo(initial.addScaledVector(worldDirection,288000))).toBeLessThan(.005)
+})
+
+it('takes combined pitch, roll, yaw, boost and brake in the connector',()=>{
+  const profile=createHabitatProfile(34),knot=profile.byId(1).a
+  const flight=createHabitatMotion(profile,createTubeFlight(profile,[0,0,0]))
+  const jet=start(10000);jet.z=knot.station-70000;jet.y=profile.radiusAt(jet.z)-26000
   const keys=new Set(['KeyA','KeyE','KeyW','ShiftLeft'])
   advance(jet,keys,.32,air,flight)
   expect(jet.speed).toBeGreaterThan(10300)
   expect(jet.command.length()).toBeGreaterThan(1)
   expect(jet.bank).not.toBe(0)
   expect(jet.steer).toBeGreaterThan(.5)
-  expect(jet.pitch).toBeGreaterThan(.02)
   keys.delete('ShiftLeft');keys.add('Space')
   advance(jet,keys,.36,air,flight)
   expect(jet.speed).toBeLessThan(4200)
   expect(jet.steer).toBe(1)
-  expect(jet.z).toBeGreaterThan(end)
-})
-
-it('keeps a level course through a long banked coast without a leveling timer or heading kick',()=>{
-  const {profile,jet,knot,flight,end}=approach(616,1,10000)
-  jet.z=knot.station-2*knot.leg
-  jet.y=knot.throat-axisReserve-600
-  jet.direction.copy(forward)
-  jet.attitude.setFromAxisAngle(forward,.24)
-  jet.levelDelay=.01
-  const radius=knot.throat-jet.y
-  const attitude=jet.attitude.clone()
-  while(jet.z<end+32000){
-    advance(jet,new Set(),.04,air,flight)
-    expect(profile.radiusAt(jet.z)-jet.y).toBeCloseTo(radius,5)
-    expect(jet.attitude.angleTo(attitude)).toBeLessThan(.000001)
-  }
-  expect(jet.z).toBeGreaterThan(end)
-  expect(jet.direction.y).toBe(0)
 })
