@@ -202,12 +202,12 @@ it('predicts both directions while keeping the contact tile and resident count s
 })
 
 it('culls only beyond a neck and keeps rays through the opening in both directions',()=>{
-  const p=createHabitatProfile(73),center=p.section(0).center
+  const p=createHabitatProfile(73),at=p.section(0),r=at.radius
   const bounds=(x:number,z:number)=>new Box3(new Vector3(x-100,-100,z-100),new Vector3(x+100,100,z+100))
   for(const sign of [-1,1]){
-    const visible=neckVisibility(p,sign*300000,center,new Vector3(90000,0,sign*300000))
-    expect(visible(bounds(-90000,-sign*300000))).toBe(true)
-    expect(visible(bounds(130000,-sign*300000))).toBe(false)
-    expect(visible(bounds(130000,sign*10000))).toBe(true)
+    const visible=neckVisibility(p,sign*300000,at.center,new Vector3(1.3*r,0,sign*300000))
+    expect(visible(bounds(-1.3*r,-sign*300000))).toBe(true)
+    expect(visible(bounds(4*r,-sign*300000))).toBe(false)
+    expect(visible(bounds(4*r,sign*10000))).toBe(true)
   }
 })

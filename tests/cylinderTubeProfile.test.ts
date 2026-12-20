@@ -1,6 +1,7 @@
 import { expect,it } from 'vitest'
 import { createHabitatProfile,createTubeProfile,tubeStationSpan,tubeMinimumDiameter,tubeMeanDiameter,tubeMaximumDiameter,
   tubeMaximumCurvature,tubePoint,type TubeVector } from '../rebuild/cylinderTubeProfile'
+import {baselineZoneWidth,maximumRadiusSlope,zoneSizeBands,zonesPerBlock} from '../rebuild/habitat/zoneLayout'
 const diff=(a:TubeVector,b:TubeVector):TubeVector=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 const dot=(a:TubeVector,b:TubeVector)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 
@@ -70,46 +71,42 @@ it('rotates the actual terrain chart without modifying its diameter or centrelin
   expect(shift).toBeGreaterThan(15000)
 })
 
-it('joins the large habitats through unit-speed reversing bends in the narrow necks',()=>{
-  for(const seed of [0,616,43819,0xffffffff]){
-    const p=createHabitatProfile(seed)
-    for(const id of [-2,-1,0,1,2]){
-      const bay=p.byId(id),z=bay.start,{leg,angle}=bay.a
-      expect(p.chamber(z)).toEqual(bay)
-      expect(p.chamber(z-.1).id).toBe(id-1)
-      expect(2*p.radiusAt(z)).toBeGreaterThanOrEqual(30000)
-      expect(2*p.radiusAt(z)).toBeLessThanOrEqual(120000)
-      expect(p.radiusAt((bay.lo+bay.hi)/2)).toBeCloseTo(bay.peak,5)
-      const entry=p.section(z-leg),exit=p.section(z+leg)
-      expect(dot(entry.tangent,exit.tangent)).toBeCloseTo(Math.cos(2*angle),10)
-      expect(bay.a.throat/bay.a.turnRadius).toBeLessThan(.33)
-      for(const d of [-2*leg,-leg,0,leg,2*leg,bay.lo+bay.entry-z,bay.hi-bay.exit-z,bay.length/3,bay.hi-z]){
-        const s=p.section(z+d),a=p.section(z+d-1),b=p.section(z+d+1)
-        expect(dot(diff(b.center,a.center),s.tangent)/2).toBeCloseTo(1,7)
-        expect((b.radius-a.radius)/2).toBeCloseTo(s.radiusSlope,4)
-        expect(dot(s.down,s.right)).toBeCloseTo(0,12)
-        expect(dot(s.tangent,s.right)).toBeCloseTo(0,12)
-        expect(dot(s.tangent,s.down)).toBeCloseTo(0,12)
-        // Smoothstep peaks at 1.5. Bound both the extra neck roll
-        // and the underlying twist over the two-metre probe.
-        const rate=.94/480000+.29/157000+.75*Math.abs(bay.a.roll)/leg
-        expect(Math.hypot(...diff(b.right,a.right))).toBeLessThan(2*Math.hypot(rate,1/bay.a.turnRadius)+1e-8)
+it('builds all six zone widths with gradual one-tier changes across block boundaries',()=>{
+  const seen=new Set<number>(),lengths=new Set<number>()
+  for(const seed of [0,34,73,616,43819,0xffffffff]){
+    const p=createHabitatProfile(seed),q=createHabitatProfile(seed)
+    for(let id=-60;id<=60;id++){
+      const bay=p.byId(id),next=p.byId(id+1),z=bay.start
+      expect(q.chamber(z)).toEqual(bay)
+      expect(q.chamber(z-.1).id).toBe(id-1)
+      expect(p.chamber(bay.end).id).toBe(id+1)
+      expect(bay.b).toEqual(next.a)
+      expect(Math.abs(next.tier-bay.tier)).toBeLessThanOrEqual(1)
+      expect(bay.length).toBeGreaterThan(6500000)
+      expect(bay.entry+bay.exit).toBeLessThan(bay.length-1500000)
+      seen.add(bay.tier);lengths.add(Math.round(bay.length/500000))
+      const {min,max}=zoneSizeBands[bay.tier]!
+      for(let i=0;i<=30;i++){
+        const station=z+bay.length*i/30,s=p.section(station)
+        expect(Math.abs(s.radiusSlope)).toBeLessThanOrEqual(maximumRadiusSlope+1e-8)
+        if(station>=z+bay.entry&&station<=bay.end-bay.exit){
+          expect(2*s.radius).toBeGreaterThanOrEqual(min*baselineZoneWidth)
+          expect(2*s.radius).toBeLessThanOrEqual(max*baselineZoneWidth)
+        }
       }
+      const a=p.section(z-1),b=p.section(z+1)
+      expect(a.radius).toBeCloseTo(b.radius,5)
+      expect(p.radiusAt(z)).toBeCloseTo(bay.a.radius,5)
+      expect(p.radiusAt(z)).toBeGreaterThanOrEqual(Math.min(p.byId(id-1).peak,bay.peak))
+      expect(dot(a.tangent,b.tangent)).toBeCloseTo(1,10)
+      expect(dot(a.right,b.right)).toBeCloseTo(1,10)
+    }
+    for(const id of [-320001*zonesPerBlock,320001*zonesPerBlock]){
+      const far=p.byId(id)
+      expect(q.chamber(far.start+800).id).toBe(id)
+      expect(p.section(far.start+800).center.every(Number.isFinite)).toBe(true)
     }
   }
-})
-
-it('varies bend spacing, sharpness and chamber sizes across an unbounded seeded axis',()=>{
-  const p=createHabitatProfile(73),q=createHabitatProfile(73)
-  const sizes=new Set<string>(),lengths=new Set<number>()
-  for(let i=-100;i<=100;i++){
-    const bay=p.byId(i),diameter=bay.peak*2
-    expect(bay).toEqual(q.chamber(bay.start+10))
-    expect(diameter).toBeLessThanOrEqual(1500000)
-    sizes.add(diameter>800000?'super':diameter>300000?'mega':'standard')
-    lengths.add(Math.floor(bay.length/100000))
-    expect(p.radiusAt(bay.hi)).toBeCloseTo(bay.b.throat,6)
-  }
-  expect(sizes.size).toBe(3)
-  expect(lengths.size).toBeGreaterThan(8)
+  expect(seen.size).toBe(6)
+  expect(lengths.size).toBeGreaterThan(18)
 })

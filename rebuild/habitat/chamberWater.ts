@@ -6,24 +6,25 @@ const {abs,min,max}=Math
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Profile=ReturnType<typeof createHabitatProfile>
 
-// Reserve a pilot meridian in the moving frame. Measure the actual
-// offset path, since a turn can shorten an inside crossing.
+// Reserve a repeatable, straight crossing with space on both shores.
 export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:number){
   function candidate(id:number){
     if(!id)return null
     const bay=profile.byId(id)
-    const a=bay.lo+bay.entry,b=bay.hi-bay.exit,mid=.5*(a+b)
-    if(b-a<572000||bay.peak<150000||hash(id,473,seed)/2**32>.16)return null
-    const half=min((b-a)/2-22000,243000+32000*hash(id,471,seed)/2**32)
+    // Find a genuinely straight reach. The nose stays inertial in this
+    // build and must not rely on a centreline-following frame to cross water.
+    const a=bay.lo+bay.entry,b=bay.hi-bay.exit
+    let last=a,best=-Infinity,mid=0
+    for(const turn of [...bay.curves,{start:b,length:0}]){
+      const end=min(b,turn.start),length=end-last
+      if(length>best){best=length;mid=(last+end)/2}
+      last=max(last,turn.start+turn.length)
+    }
+    if(best<824000||bay.peak<150000||hash(id,473,seed)/2**32>.127)return null
+    const half=min(best/2-148000,243000+32000*hash(id,471,seed)/2**32)
     const bearing=launchArc/cylinderRadius+profile.twistAt(home)
     const phase=hash(id,478,seed)/2**32*2*Math.PI
-    let metres=2*half
-    for(const {start,length,ex,ey,k} of bay.sweeps){
-      const angle=(z:number)=>2*Math.asin(Math.sqrt(k/2)*Math.sin(2*Math.PI*clamp((z-start)/length)))
-      const r=(bay.peak-17000)*(ex*Math.sin(bearing)-ey*Math.cos(bearing))
-      metres-=r*(angle(mid+half)-angle(mid-half))
-    }
-    if(metres<432000||metres>576000)return null
+    const metres=2*half
     return {id,mid,half,phase,bearing,metres,priority:hash(id,472,seed)}
   }
   const cache=new Map<number,ReturnType<typeof candidate>>()
@@ -39,7 +40,6 @@ export function oceanSurvey(profile:Profile,seed:number,launchArc:number,home:nu
     return site
   }
 }
-const clamp=(v:number)=>min(1,max(0,v))
 export type Ocean=NonNullable<ReturnType<ReturnType<typeof oceanSurvey>>>
 
 export function coastAngle(site:Ocean,u:number,twist:number){

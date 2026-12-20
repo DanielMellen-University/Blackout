@@ -47,7 +47,11 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
     for(let i=0;i<36;i++){
       const along=dot(section.tangent,v)
       if(Math.abs(along)<1e-7)break
-      station+=along;section=profile.section(station)
+      // solve T(z)·(point-C(z))=0. Regional station is world axial
+      // distance, so a steep bend can cover >2 m of path per chart metre.
+      const metric=section.stationScale??1
+      const change=section.tangentSlope?dot(section.tangentSlope,v):0
+      station+=along/Math.max(.25,metric-change);section=profile.section(station)
       v=make(world[0]-section.center[0],world[1]-section.center[1],world[2]-section.center[2])
     }
     if(Math.abs(dot(section.tangent,v))>1e-5)throw new RangeError('Left the supported tube flight frame.')
