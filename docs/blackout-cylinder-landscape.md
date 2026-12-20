@@ -14,7 +14,9 @@ Reload the same seed to repeat the map. Restart, R and Fly again generate fresh 
 
 ## Reading the terrain
 
-The departure valley gives new pilots a clear first leg. Beyond it, each zone picks a climate such as rain coast, river country or deep desert. Three large provinces within that climate blend into one another without a ring-shaped seam. Terrain size tracks the actual chamber width. Narrow wet sections favor islands and fjords; wider sections leave space for broad mountain ranges, low valleys, volcanic rims or sandstone plateaus.
+The departure valley gives new pilots a clear first leg. Look past the first bank for a side passage: depending on the climate it may follow meltwater, run beside a headland, or cut a lower line through rock. The main valley stays open if you prefer to fly on or climb to get your bearings. Both routes blend back into the surrounding terrain.
+
+Each zone picks a climate such as rain coast, river country or deep desert. Three large provinces within that climate blend into one another without a ring-shaped seam. Terrain size tracks the actual chamber width. Narrow wet sections favor islands and fjords; wider sections leave space for broad mountain ranges, low valleys, volcanic rims or sandstone plateaus.
 
 | What you see | Where to look |
 | --- | --- |
