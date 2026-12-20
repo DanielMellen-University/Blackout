@@ -634,12 +634,15 @@ function titleView(now:number){
   jet.animate(reduceMotion.matches?0:now*.001)
   return portrait
 }
+let lastHabitatStation=NaN
 function updateTerrain(x:number,z:number,dt=0){
   if(cylinder){
     const timer=cylinderStats?performance.now():0
     if(phase==='flying'){
       const worldSpeed=p.speed*(cylinder.flight.travelScale??1)
-      cylinder.move(x,p.y,z,p.time,p.direction.x*worldSpeed*cylinderRadius/(cylinderRadius-p.y),p.direction.z*worldSpeed)
+      const vz=habitatFlight&&dt>0&&Number.isFinite(lastHabitatStation)?(z-lastHabitatStation)/dt:p.direction.z*worldSpeed
+      cylinder.move(x,p.y,z,p.time,habitatFlight?undefined:p.direction.x*worldSpeed*cylinderRadius/(cylinderRadius-p.y),vz)
+      lastHabitatStation=z
     }
     else cylinder.move(x,p.y,z,p.time)
     cylinderStats?.record(timer)

@@ -1,4 +1,4 @@
-import { chamberSweeps,shortening,sweepFrame } from './habitat/chamberSweeps'
+import { createZoneLayout } from './habitat/zoneLayout'
 import { cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
 
@@ -15,10 +15,13 @@ const amplitude=nu/omega
 export const tubeMaximumCurvature=nu*omega
 
 export interface TubeSection {
-  /** Station is actual centreline distance, even in curved mode. */
+  /** Seam coordinate. Regional bends use a world-axial station. */
   station:number
   radius:number
   radiusSlope:number
+  /** Optional metric for the regional chart's closest-section solve. */
+  stationScale?:number
+  tangentSlope?:TubeVector
   center:TubeVector
   tangent:TubeVector
   down:TubeVector
@@ -69,92 +72,26 @@ export function tubePoint(section:TubeSection,angle:number,elevation:number):Tub
   return [center[0]+c*down[0]+s*right[0],center[1]+c*down[1]+s*right[1],center[2]+c*down[2]+s*right[2]]
 }
 
-// A knot is the centre of a seeded S-bend. Jitter stays below half
-// the nominal spacing, so lookup is constant time even on a new continent.
-export const habitatSpan=4_640_000
-const projectionLoss=26500
-const ease=(t:number)=>t*t*(3-2*t)
-
 export function createHabitatProfile(seed:number){
-  const phase=turn*hash(0,0x832a,seed)/2**32
-  const unit=(id:number,salt:number)=>hash(id,salt,seed)/2**32
-  function knot(id:number){
-    const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*2_100_000
-    const pinch=unit(id,22)
-    const throat=46000+13000*pinch
-    // Free inertial flight does not follow the tube's tangent. Use wider,
-    // longer bends that can be flown by hand even when entering at the
-    // nitro limit. Keep the same fixed axial loss and seeded stations.
-    const angle=.375+.045*unit(id,35)
-    const leg=projectionLoss/(4*(1-Math.sin(angle)/angle))
-    const turnRadius=leg/angle,bearing=turn*unit(id,24)
-    return {id,station,throat,angle,leg,turnRadius,run:turnRadius*Math.sin(angle),
-      ex:Math.cos(bearing),ey:Math.sin(bearing),roll:(unit(id,25)-.5)*3.6}
-  }
-  function region(id:number){
-    const a=knot(id),b=knot(id+1),length=b.station-a.station
-    const lo=a.station+2*a.leg,hi=b.station-2*b.leg
-    const size=unit(id,27)
-    // The departure bay has a broad level floor. Farther out the widest
-    // chambers occur only where both transitions have room to develop.
-    const peak=id===0?166000+unit(0,91)*50000:
-      size>.86&&hi-lo>2700000?400000+350000*unit(id,29):
-      size>.40?150000+250000*unit(id,29):60000+90000*unit(id,29)
-    const span=hi-lo
-    const entry=id===0?335000:span*(.22+.14*unit(id,30))
-    const exit=span*(.23+.14*unit(id,31))
-    const sweeps=chamberSweeps(id,seed,id===0?1120000:lo,hi,peak)
-    return {id,a,b,start:a.station,length,lo,hi,entry,exit,peak,sweeps}
-  }
-  const cache:Array<ReturnType<typeof region>|undefined>=new Array(8)
-  function byId(id:number){
-    const cached=cache[id&7]
-    if(cached?.id===id)return cached
-    return cache[id&7]=region(id)
-  }
-  function chamber(z:number){
-    const i=Math.floor(z/habitatSpan),bay=byId(i)
-    return z<bay.start?byId(i-1):z>=bay.b.station?byId(i+1):bay
-  }
-  function radiusAt(z:number,bay=chamber(z)){
-    if(z<bay.lo+bay.entry)return bay.a.throat+(bay.peak-bay.a.throat)*ease(Math.max(0,(z-bay.lo)/bay.entry))
-    if(z>bay.hi-bay.exit)return bay.b.throat+(bay.peak-bay.b.throat)*ease(Math.max(0,(bay.hi-z)/bay.exit))
-    return bay.peak
-  }
-  function twistAt(z:number,bay=chamber(z)){
-    const base=.94*Math.sin(z/480000+phase)+.29*Math.sin(z/157000-phase)
-    // An extra seeded rotation rises and falls smoothly in each neck.
-    const end=z<bay.lo?bay.a:z>bay.hi?bay.b:null
-    return end?base+end.roll*ease(1-Math.abs(z-end.station)/(2*end.leg)):base
-  }
+  const layout=createZoneLayout(seed)
+  const {chamber,byId,twistAt,width,bend,gridDistance,home}=layout
+  const radiusAt=(z:number,bay=chamber(z))=>width(z,bay).radius
   function section(z:number):TubeSection{
-    const bay=chamber(z),radius=radiusAt(z,bay)
+    const bay=chamber(z),{radius,radiusSlope}=width(z,bay)
     const twist=twistAt(z,bay),c=Math.cos(twist),s=Math.sin(twist)
-    if(z>=bay.lo&&z<=bay.hi){
-      const entering=z<bay.lo+bay.entry,span=entering?bay.entry:bay.exit
-      const t=Math.min(1,(entering?z-bay.lo:bay.hi-z)/span)
-      const gain=entering?bay.peak-bay.a.throat:bay.b.throat-bay.peak
-      const {ex,ey,along,offset,sinA,cosA}=sweepFrame(bay.sweeps,z)
-      const base=z-(bay.id+.5)*projectionLoss-shortening(bay.id,seed)
-      return frame(gain*6*t*(1-t)/span,ex,ey,offset,base-along,sinA,cosA)
+    const {ex,ey,offset,slope,curvatureAxis}=bend(z,bay)
+    const scale=Math.hypot(1,slope),cosA=1/scale,sinA=slope*cosA
+    const angleSlope=curvatureAxis*cosA*cosA
+    // Rotate around this bend's plane normal, not around +Z. The frame
+    // comes back to the common base at both ends, independently of shell twist.
+    function rotate(x:number,y:number):TubeVector{
+      const v=x*ex+y*ey
+      return [x+ex*(cosA-1)*v,y+ey*(cosA-1)*v,-sinA*v]
     }
-
-    const {id,station,leg,angle,turnRadius,run,ex,ey}=z<bay.lo?bay.a:bay.b
-    const d=z-station,dist=Math.abs(d),base=station-id*projectionLoss-shortening(id,seed)
-    const inner=dist<leg,a=(inner?dist:2*leg-dist)/turnRadius
-    const sinA=-Math.sign(d)*Math.sin(a),cosA=Math.cos(a)
-    const offset=turnRadius*(inner?1-2*Math.cos(angle)+cosA:1-cosA)
-    const along=Math.sign(d)*(inner?turnRadius*Math.sin(a):2*run-turnRadius*Math.sin(a))
-    return frame(0,ex,ey,offset,base+along,sinA,cosA)
-
-    function frame(radiusSlope:number,ex:number,ey:number,offset:number,axial:number,sinA:number,cosA:number):TubeSection{
-      function rotate(x:number,y:number):TubeVector{
-        const v=x*ex+y*ey
-        return [x+ex*(cosA-1)*v,y+ey*(cosA-1)*v,-sinA*v]
-      }
-      return {station:z,radius,radiusSlope,center:[ex*offset,cylinderRadius+ey*offset,axial],
-        tangent:[ex*sinA,ey*sinA,cosA],down:rotate(s,-c),right:rotate(c,s)}
-    }
+    return {station:z,radius,radiusSlope,stationScale:scale,
+      tangentSlope:[ex*cosA*angleSlope,ey*cosA*angleSlope,-sinA*angleSlope],
+      center:[ex*offset,cylinderRadius+ey*offset,z],
+      tangent:[ex*sinA,ey*sinA,cosA],down:rotate(s,-c),right:rotate(c,s)}
   }
-  return {chamber,radiusAt,twistAt,section,byId}
+  return {chamber,radiusAt,twistAt,section,byId,gridDistance,home}
 }

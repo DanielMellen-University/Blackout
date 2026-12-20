@@ -75,10 +75,10 @@ it('keeps combined controls close at different frame rates and never skips a thi
 })
 
 it('conserves path length at both joins of a sharp S bend in either direction',()=>{
-  const {a}=profile.byId(1)
+  const curve=Array.from({length:12},(_,i)=>profile.byId(i)).flatMap(b=>b.curves).find(c=>c.heading>.3)!
   const position=(p:{x:number,y:number,z:number})=>new Vector3(...tubePoint(profile.section(p.z),p.x/cylinderRadius,p.y))
-  for(const dir of [1,-1])for(const i of [-2,-1,1,2]){
-    const z=a.station+i*a.leg-dir*85
+  for(const dir of [1,-1])for(const i of [0,.3,.7,1]){
+    const z=curve.start+i*curve.length-dir*85
     const p={x:168000,y:4000,z}
     const before=position(p)
     motion.move(p,0,0,dir*240)

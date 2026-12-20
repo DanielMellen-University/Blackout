@@ -8,11 +8,13 @@ import type { TubeShore } from './cylinderTubeShore'
 import { landLighting } from './cylinderTubeLighting'
 import { packTubeOffscreen } from './cylinderTubeDrawPackets'
 
-type TubeSceneryOptions={seaTime?:T.Uniform<number>;reduced?:T.Uniform<boolean>;gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;distanceScale?:T.Uniform<number>;
+type TubeSceneryOptions={seaTime?:T.Uniform<number>;reduced?:T.Uniform<boolean>;gridWeight?:(z:number)=>number;translated?:boolean;grain?:T.Texture;shore?:TubeShore;offscreen?:boolean;regional?:boolean;distanceScale?:T.Uniform<number>;directHorizon?:T.Uniform<number>;
   landEdges?:readonly [Float32Array,Float32Array];waterEdges?:readonly [Float32Array,Float32Array]}
 export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions={}){
   const scene=new T.Scene(),grain=options.grain??cylinderGrain()
   const {shore}=options,data=shore??lattice
+  const chartStart=lattice.stations[0]!*cylinderStep-lattice.chart[1]!*1000
+  const observerStation=new T.Uniform(0)
   const packets=options.offscreen&&shore?packTubeOffscreen(lattice,shore):null
   const inward=new T.BufferAttribute(data.inward,3),bed=new T.BufferAttribute(data.bed,3),chart=new T.BufferAttribute(data.chart,2)
   // One normalized byte per vertex. Shore intersections can only occur
@@ -75,7 +77,8 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     const shader=new T.ShaderMaterial({
       side:T.DoubleSide,uniforms:{grain:{value:grain},
         seaTime:options.seaTime??{value:0},reduced:options.reduced??{value:false},
-        distanceScale:options.distanceScale??{value:1}},
+        distanceScale:options.distanceScale??{value:1},
+        directHorizon:options.directHorizon??{value:habitatHorizon},observerStation},
       defines:{...(sea?{WATER:1}:{}),...(shore?{JOINED_SHORE:1}:{})},
       vertexShader:`
         attribute vec3 bed,inward;
@@ -142,7 +145,8 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
     {mesh:land,rows:byRow(data.landFaces,shore?.landAt),wet:false},
     {mesh:water,rows:byRow(data.waterFaces,shore?.waterAt),wet:true}
   ]
-  function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum,throughNeck?:(box:T.Box3)=>boolean){
+  function select(camera:T.PerspectiveCamera,limited=true,sharedView?:T.Frustum,throughNeck?:(box:T.Box3)=>boolean,station=0){
+    observerStation.value=(station-chartStart)/1000
     let first=0,end=bounds.length
     if(limited){
       if(!sharedView){
@@ -153,7 +157,7 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
       const visible=(box:T.Box3)=>{
         if(!options.translated)return frustum.intersectsBox(box)
         placed.copy(box).translate(scene.position)
-        return placed.distanceToPoint(camera.position)<(options.regional?habitatHorizon:3_255_000)&&frustum.intersectsBox(placed)
+        return placed.distanceToPoint(camera.position)<(options.regional?(options.directHorizon?.value??habitatHorizon):3_255_000)&&frustum.intersectsBox(placed)
           &&(!throughNeck||throughNeck(placed))
       }
       while(first<end&&!visible(bounds[first]!))first++

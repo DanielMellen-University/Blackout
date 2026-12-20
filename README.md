@@ -2,9 +2,9 @@
 
 [Play Blackout in your browser](https://danielmellen-university.github.io/Blackout/)
 
-Fly a jet along the inside of an endless, twisting cylinder. Follow a river between ridges, thread an island gap or climb toward the axis to see the next bend. The white grid tunnels connect the natural chambers.
+Fly a jet along the inside of an endless, twisting cylinder. Follow a river between ridges, thread an island gap or climb toward the axis to see the next bend. Six sizes of natural chamber run from Tiny to Massive. Adjacent chambers can differ by one size, with room to steer as their walls widen or narrow. Straight sections alternate with sweeping, sometimes steep bends.
 
-Choose **Launch flight** or press Enter. Try [world 517](https://danielmellen-university.github.io/Blackout/?seed=517) for a sharp bend or [world 30](https://danielmellen-university.github.io/Blackout/?seed=30) for a fjord. Reload a link to repeat the route. Restart generates a new world.
+Choose **Launch flight** or press Enter. Try [world 13](https://danielmellen-university.github.io/Blackout/?seed=13) for a Tiny launch zone. The same seed reproduces the same zone sequence and landscape for this generation. Reload a link to repeat the route. Restart generates a new world.
 
 ## Flying
 

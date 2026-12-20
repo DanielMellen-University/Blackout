@@ -13,10 +13,7 @@ const gridEdge=32000
 export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfile>,
   space:ReturnType<typeof createTubeFlight>):FlightSpace{
   return {model:'habitat',travelScale:habitatScale,offset:space.flight.offset,frameAt:space.orientation,
-    inGrid(z){
-      const bay=profile.chamber(z)
-      return Math.min(z-bay.lo,bay.hi-z)<=gridEdge
-    },
+    inGrid:z=>profile.gridDistance(z)<=gridEdge,
     move(p,across,up,forward){
       space.flight.move(p,across,up,forward)
       p.y=Math.min(p.y,profile.radiusAt(p.z)-axisReserve)

@@ -1,8 +1,8 @@
 import { wallKey } from './cylinderTubeLighting'
 import { provinces } from './cylinderTubeLandscape'
 
-// At this distance the shell is completely lost in the same light as the
-// open axis. Use the identical cutoff for CPU culling and the final fade.
+// Keep the axial streaming budget fixed. Looking *across* a very wide
+// zone may reach much farther than looking down its streamed axis.
 export const habitatHorizon=1_560_000
 export const habitatSky=0xb3ccdb
 const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5)).join(',')+')'
@@ -34,7 +34,7 @@ export const habitatVertex=`
 export const habitatFragment=`
   varying float connector;
   uniform sampler2D grain;
-  uniform float distanceScale;
+  uniform float distanceScale,directHorizon,observerStation;
   varying vec3 point,rockNormal,upDraft,data;
   varying vec2 station;
   varying vec4 soil;
@@ -74,6 +74,9 @@ export const habitatFragment=`
     #endif
     vec3 view=cameraPosition-point;
     float dist=length(view);
+    float axial=abs(station.y-observerStation)*1000.;
+    float fade=max(smoothstep(1160000.,${habitatHorizon}.,axial),
+      smoothstep(.86*directHorizon,directHorizon,dist));
     view/=max(.01,dist);
     vec3 east=normalize(cross(up,along));
     vec3 sun=normalize(${wallKey[1]}*up+${wallKey[0]}*east+${wallKey[2]}*cross(east,up));
@@ -83,7 +86,7 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>.999){
       vec3 panel=gridDeck(uv);
-      gl_FragColor=vec4(mix(panel,vec3(1.),smoothstep(120000.,620000.,dist)),1.);
+      gl_FragColor=vec4(mix(mix(panel,vec3(1.),smoothstep(120000.,620000.,dist)),${rgb(habitatSky)},fade),1.);
       return;
     }
     #endif
@@ -206,6 +209,6 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif
-    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1240000.,990000.,distanceScale),${habitatHorizon}.,dist)),1.);
+    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},fade),1.);
   }
 `

@@ -38,15 +38,14 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const seaTime=new T.Uniform(0),reduced=new T.Uniform(false)
-  const start=tubeTileAt(home),distanceScale=new T.Uniform(1)
-  // Over nine tiles we cross at most one connector and parts of two
-  // adjoining sweeps. Their projected losses total <83 km. Each end
-  // can tip a wall or camera by up to 175 km along the axis.
+  const start=tubeTileAt(home),distanceScale=new T.Uniform(1),directHorizon=new T.Uniform(habitatHorizon)
+  // Keep the same streamed chart radius. Side-wall sightlines reach
+  // farther inside these same resident tiles, not an extra set of tiles.
   const radius=regional?Math.ceil((habitatHorizon+450000)/tubeTileSpan):tubeWindowRadius
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,
-        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,seaTime,reduced,gridWeight:field.gridWeight})
+        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,directHorizon,seaTime,reduced,gridWeight:field.gridWeight})
       visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
     },
     removed(t){
@@ -70,11 +69,17 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     // At the axis of a superchamber the nearest wall can be 750 km
     // away. Scale the depth cues while keeping the hard cutoff fixed.
-    if(regional)distanceScale.value=Math.min(1,224000/profile.radiusAt(station))
-    const visible=regional?neckVisibility(profile,station,previous.origin,camera.position):undefined
+    if(regional){
+      const radius=profile.radiusAt(station)
+      distanceScale.value=Math.min(1,224000/radius)
+      const farWall=2*Math.max(radius,profile.radiusAt(station-1100000),profile.radiusAt(station+1100000))
+      directHorizon.value=Math.hypot(habitatHorizon,farWall)
+    }
+    // A single world-Z aperture is not a reliable culler for a wide
+    // swept wall. The ordinary frustum and chart-distance fade remain.
     for(const {scenery,origin}of visuals.values()){
       scenery.scene.position.set(origin[0]-x,origin[1]-y,origin[2]-z)
-      scenery.select(camera,true,frustum,visible)
+      scenery.select(camera,true,frustum,undefined,station)
     }
   }
   function indexExtraBytes(){
