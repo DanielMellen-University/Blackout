@@ -195,6 +195,18 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     }
     return false
   }
+  // A streamed surface owns its immutable mesh and its own certificate.
+  // A smaller sphere strictly contained in air is also clear. Test the
+  // actual projected centre each time, including through bends.
+  const clearCenter=new Vector3()
+  let clearRadius=0
+  function clearSphere(u:number,h:number,z:number,radius:number){
+    possibleLeaf=false
+    if(any(root,radius,radius*radius))return false
+    if(!possibleLeaf)return true
+    const center=cast(u,z)
+    return center!==null&&h>center.height+.02
+  }
   const terrain:TerrainQuery={
     height(u,z){return cast(u,z,true)?.height??ground(u,z).height},
     surface:(u,z)=>ground(u,z).height,
@@ -209,14 +221,19 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
       const world=tubePoint(profile.section(z),u/cylinderRadius,h)
       probe.set(world[0]-origin[0],world[1]-origin[1],world[2]-origin[2])
       const padded=reach+.08
-      possibleLeaf=false
-      if(any(root,padded,padded*padded))return false
-      if(!possibleLeaf)return true
-      // If we refined the broad phase, establish that the sphere center
-      // is on the air side. Since the joined surface is continuous and
-      // no face intersects the padded sphere, the whole sweep is clear.
-      const center=cast(u,z)
-      return center!==null&&h>center.height+.02
+      if(shore&&padded<32){
+        const spare=clearRadius-padded
+        if(spare>0&&probe.distanceToSquared(clearCenter)<spare*spare)return true
+        // Amortize the two-metre samples, never crossing a tile rim.
+        // Failure of the larger test says nothing about the real hull.
+        const radius=128
+        if(z-radius>=min&&z+radius<=max&&clearSphere(u,h,z,radius)){
+          clearCenter.copy(probe)
+          clearRadius=radius
+          return true
+        }
+      }
+      return clearSphere(u,h,z,padded)
     }
   }
   return {cast,terrain}
