@@ -305,17 +305,17 @@ try{
   await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
   state=await firstFlightFrame()
-  assert(state.live&&state.speed===3000&&state.agl>100)
+  assert(state.live&&state.speed===10000&&state.agl>100)
   assert.equal(state.audio,0,'Default flight should not allocate audio')
   await page.evaluate(()=>window.cylinderSmoke.observe())
   for(let i=0;i<24;i++){
     state=await tick(45)
-    assert(state.live&&state.speed===3000&&state.drive==='Cruise')
+    assert(state.live&&state.speed===10000&&state.drive==='Cruise')
     assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
-  // At 3,000 m/s, 0.54 s of habitat boost adds about 715 m/s.
-  assert(state.live&&state.speed>3700&&state.speed<3730&&state.drive==='Boost',JSON.stringify(state))
+  // At 10,000 m/s, 0.54 s of habitat boost adds about 715 m/s.
+  assert(state.live&&state.speed>10700&&state.speed<10725&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail.endsWith('World 73'))
@@ -345,7 +345,7 @@ try{
   await page.keyboard.press('r')
   state=await firstFlightFrame()
   assert.equal(await seedDraws(),drawsBeforeRestart+1,'Rapid R before the first flight frame generated two worlds')
-  assert(state.live&&state.time==='0.00'&&state.speed===3000&&state.agl>100)
+  assert(state.live&&state.time==='0.00'&&state.speed===10000&&state.agl>100)
   if(jobsAtPause){
     assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),beforeRestart,'Expected the previous world to have both prediction slots')
     const newSeeds=await page.evaluate(index=>{

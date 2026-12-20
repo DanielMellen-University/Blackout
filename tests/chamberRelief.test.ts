@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {biome,landform,reliefRow} from '../rebuild/chamberRelief'
+import {biome,landform,reliefRow} from '../rebuild/habitat/chamberRelief'
 
 it('paces flats, foothills and long ranges over long stretches',()=>{
   const counts=[0,0,0]
@@ -28,4 +28,14 @@ it('biases natural chambers by width while keeping all climates reachable',()=>{
     expect(new Set(sample).size).toBe(9)
     expect(sample.filter(k=>(preferred as readonly number[]).includes(k)).length).toBeGreaterThan(1050)
   }
+})
+
+it('cuts gaps in the island chain, a river floor in grassland and a saddle in the crest',()=>{
+  const row={alpine:1,flats:0,shelf:.5,phase:0}
+  const sample=(zone:number,a:number,z:number)=>landform(row,a,z,200000,.2,0,0,.2,zone,zone===3?96000:200000)
+  expect(sample(3,0,0)).toBeLessThan(0)
+  expect(sample(3,.36,0)).toBeGreaterThan(10000)
+  expect(sample(4,0,0)).toBeLessThan(0)
+  expect(sample(4,.65,0)).toBeGreaterThan(5000)
+  expect(sample(2,0,-1.4*231000)).toBeLessThan(.5*sample(2,0,0))
 })

@@ -96,9 +96,9 @@ try{
       await page.keyboard.down('Shift')
       await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
       await page.keyboard.up('Shift')
-      await fly(791);await fly(7,'s');await fly(73);await fly(6,'w')
+      await fly(181);await fly(5,'s');await fly(34);await fly(5,'w')
       if(route==='cruise')await capture('estuary')
-      await fly(40)
+      await fly(12)
       const west=await capture(route+'-west')
       assert.equal(west.habitat,'ocean')
       if(route==='boost')await page.keyboard.down('Shift')
@@ -115,26 +115,26 @@ try{
         else assert.equal(state.habitat,'ocean')
       }
       if(route==='boost'){
-        assert(state.worldSpeed>215000)
+        assert(state.worldSpeed>270000)
         await page.keyboard.up('Shift')
       }
     }else if(route==='saddle'){
-      await fly(3,'w');await fly(4);await fly(6,'a');await fly(4)
+      await fly(3,'w');await fly(7);await fly(3,'s')
       await capture('saddle')
-      await fly(9,'d');await fly(3,'s');await fly(4);await fly(5,'a');await fly(15)
+      await fly(8)
       await capture('merge')
     }else await capture('launch')
     if(route===73){
-      await fly(13);await fly(5,'d');await capture('bank');await fly(4)
+      await fly(10);await fly(3,'d');await capture('bank');await fly(4)
       await capture('right')
-      await fly(10,'a');await fly(20)
+      await fly(3,'a');await fly(2)
       await capture('left')
     }
     if(seed===34){
       await page.keyboard.down('Shift')
       await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
       const fast=await capture('boost')
-      assert(fast.worldSpeed>220000)
+      assert(fast.worldSpeed===360000)
       assert.equal(await page.locator('#reserve').textContent(),'1%')
       assert.equal(await page.locator('.liquid').evaluate(node=>node.style.transform),'translateX(-99%)')
       await page.keyboard.up('Shift')
@@ -143,7 +143,7 @@ try{
       for(const [label,target]of [['neck',turn-leg],['turn',turn],['exit',turn+leg],['chamber',wide]]){
         let z=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
         while(z<target){
-          await fly(Math.max(1,Math.min(32,Math.floor((target-z)/6200))))
+          await fly(Math.max(1,Math.min(32,Math.floor((target-z)/36000))))
           const next=await page.evaluate(()=>window.blackoutTubePreview.snapshot().station)
           assert(next>z,'Stopped before '+label)
           z=next
@@ -157,7 +157,7 @@ try{
       await page.keyboard.down('Shift')
       await fly(5,'w');await fly(28);await fly(4,'s');await fly(25)
       await page.keyboard.up('Shift')
-      await fly(678)
+      await fly(166)
       const islands=await capture('islands')
       assert.equal(islands.habitat,'archipelago')
     }

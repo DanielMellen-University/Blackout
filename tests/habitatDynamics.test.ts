@@ -14,23 +14,22 @@ const space={...motion,move(p:{x:number,y:number,z:number},x:number,y:number,z:n
 }}
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
 function pilot(y=17500){
-  const jet=start(3000)
+  const jet=start(10000)
   jet.y=y;jet.z=688000
   const fly=(seconds:number,...keys:string[])=>advance(jet,new Set(keys),seconds,air,space)
   return {jet,fly}
 }
 
-it('travels 72 km in one second, boosts through the former ceiling and coasts while recharging',()=>{
+it('travels 240 km in one second, reaches the nitro cap and coasts while recharging',()=>{
   const {jet,fly}=pilot()
   fly(1)
-  expect(jet.z).toBeCloseTo(760000,-1)
-  expect(jet.y).toBeLessThan(17400)
-  expect(jet.y).toBeGreaterThan(17100)
+  expect(jet.z).toBeCloseTo(928000,-1)
+  expect(jet.y).toBe(17500)
   fly(2,'ShiftLeft')
-  expect(jet.speed).toBeGreaterThan(5500)
+  expect(jet.speed).toBeGreaterThan(12500)
   fly(3,'ShiftLeft')
   const peak=jet.speed
-  expect(peak).toBeGreaterThan(10000)
+  expect(peak).toBe(15000)
   expect(jet.reserve).toBe(0)
   fly(.25,'ShiftLeft')
   expect(jet.burning).toBe(false)
@@ -38,7 +37,7 @@ it('travels 72 km in one second, boosts through the former ceiling and coasts wh
   expect(jet.speed).toBeGreaterThan(7000)
   fly(19.75)
   expect(jet.reserve).toBeCloseTo(5,6)
-  expect(jet.speed).toBeCloseTo(3000,2)
+  expect(jet.speed).toBeCloseTo(10000,2)
 })
 
 it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>{
@@ -54,20 +53,6 @@ it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>
   const heading=jet.yaw
   fly(.3)
   expect(jet.yaw).toBeCloseTo(heading,7)
-})
-
-it('loses lift when banked, inverted or braking, with less pull near the axis',()=>{
-  const bank=pilot(),brake=pilot(),inverted=pilot(),high=pilot(145000)
-  bank.fly(1.65,'KeyA')
-  brake.fly(.9,'Space')
-  expect(bank.jet.y).toBeLessThan(17100)
-  expect(brake.jet.y).toBeLessThan(16600)
-  for(const p of [inverted,high]){
-    p.jet.attitude.setFromAxisAngle(new Vector3(0,0,1),Math.PI)
-    p.fly(.9)
-  }
-  expect(17500-inverted.jet.y).toBeGreaterThan(4*(145000-high.jet.y))
-  expect(inverted.jet.direction.y).toBeLessThan(-.1)
 })
 
 it('keeps combined controls close at different frame rates and never skips a thin ridge',()=>{
@@ -101,7 +86,7 @@ it('conserves path length at both joins of a sharp S bend in either direction',(
   }
 })
 
-it('coasts briefly on all three axes and settles before hands-off leveling',()=>{
+it('coasts briefly on all three axes and settles without correcting bank',()=>{
   for(const key of ['KeyA','KeyD','KeyW','KeyS','KeyQ','KeyE']){
     const {fly,jet}=pilot(95000)
     fly(.5,key)
@@ -113,34 +98,29 @@ it('coasts briefly on all three axes and settles before hands-off leveling',()=>
     fly(.25)
     const rested=jet.attitude.clone()
     expect(release.angleTo(rested)).toBeGreaterThan(first)
-    fly(.1)
+    fly(5)
     expect(rested.angleTo(jet.attitude)).toBeLessThan(.00001)
   }
 })
 
-it('fades toward the accessible core on straight and curved natural terrain',()=>{
-  const b=profile.byId(1)
-  for(const z of [688000,b.lo+b.entry,b.hi-b.exit]){
-    const span=profile.radiusAt(z)-8500
-    const g=(fraction:number)=>motion.gravity!(span*(1-fraction),z)
-    expect(g(0)).toBe(0)
-    expect(g(.01)).toBeLessThan(3)
-    expect(g(.5)).toBeGreaterThan(3000)
-    expect(g(.5)).toBeLessThan(g(.9))
-    expect(g(1)).toBeCloseTo(11000)
-    expect(motion.gravity!(span+200,z)).toBe(0)
-  }
+it('honors climb to the axis reserve and permits immediate descent without steering',()=>{
+  const z=688000
+  const point={x:0,y:profile.radiusAt(z)-9400,z}
+  motion.move(point,0,600,0)
+  expect(profile.radiusAt(z)-point.y).toBeCloseTo(8800)
+  motion.move(point,0,700,0)
+  expect(profile.radiusAt(z)-point.y).toBeCloseTo(8500)
+  motion.move(point,0,-600,0)
+  expect(profile.radiusAt(z)-point.y).toBeCloseTo(9100)
 })
 
-it('changes level trajectory without commanding pitch, bank or yaw',()=>{
-  const wall=pilot(),core=pilot(profile.radiusAt(688000)-10000)
-  for(const {jet,fly} of [wall,core]){
+it('holds altitude and attitude at any bank and throttle',()=>{
+  for(const y of [17500,145000])for(const key of ['','ShiftLeft','Space']){
+    const {jet,fly}=pilot(y)
+    jet.attitude.setFromAxisAngle(new Vector3(0,0,1),1.8)
     const attitude=jet.attitude.clone()
-    fly(1)
-    expect(jet.attitude.angleTo(attitude)).toBe(0)
-    expect(jet.hullPose.angleTo(attitude)).toBe(0)
-    expect(jet.speed).toBe(3000)
+    fly(5,key)
+    expect(jet.y).toBe(y)
+    expect(jet.attitude.angleTo(attitude)).toBeLessThan(.000001)
   }
-  expect(wall.jet.sink).toBeGreaterThan(250)
-  expect(core.jet.sink).toBeLessThan(1)
 })

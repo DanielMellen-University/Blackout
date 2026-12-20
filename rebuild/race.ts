@@ -39,7 +39,7 @@ export function start(launchSpeed=cruise) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
     inGrid:false,
-    command:new Vector3(), sink:0, reserve:boostSeconds, boostReleased:true,
+    command:new Vector3(), reserve:boostSeconds, boostReleased:true,
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
@@ -125,7 +125,6 @@ export interface FlightSpace {
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
   travelScale?:1|4|8|24
-  gravity?(height:number,station:number):number
   inGrid?(station:number):boolean
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
@@ -167,7 +166,7 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
   for(let i=0;i<count&&p.state==='flying';i++){
     const before=p.speed
     p.inGrid=space.inGrid?.(p.z)??false
-    stepHabitat(p,turn,pitch,roll,power,dt,space.gravity!(p.y,p.z))
+    stepHabitat(p,turn,pitch,roll,power,dt)
     const distance=.5*(before+p.speed)*dt*space.travelScale!
     const {x,y,z}=p
     const clear=terrain.clearsHull?.(x,y,z,hullReach+distance+.1)

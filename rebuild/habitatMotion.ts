@@ -1,6 +1,5 @@
-import { sweepTravel } from './chamberSweeps'
+import { sweepTravel } from './habitat/chamberSweeps'
 import { cylinderRadius,wrapArc } from './cylinderCoordinates'
-import { ramp } from './terrainNoise'
 import { habitatScale } from './habitatDynamics'
 import type { createHabitatProfile } from './cylinderTubeProfile'
 import type { FlightSpace } from './race'
@@ -20,22 +19,14 @@ export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfi
   offset:FlightSpace['offset']):FlightSpace{
   return {model:'habitat',travelScale:habitatScale,offset,
     // The grid is a location, never steering authority. Include the
-    // entire painted apron and recover the field gradually on either side.
+    // entire painted apron in the location reported to the game.
     inGrid:z=>beyondGrid(profile,z)<=0,
-    gravity(height,station){
-      const weight=ramp(0,165000,beyondGrid(profile,station))
-      if(!weight)return 0
-      const span=profile.radiusAt(station)-axisReserve
-      const radial=Math.min(1,Math.max(0,1-height/span))
-      return weight*11000*radial*radial*(2-radial)
-    },
     move(p,across,up,forward){
       const z=p.z,bay=profile.chamber(z)
       const radius=profile.radiusAt(z,bay)-p.y
-      if(up>0&&radius<14700){
-        const room=Math.max(0,(radius-axisReserve)/6200)
-        up*=room*room*(3-2*room)
-      }
+      // Clip only the component crossing the axis reserve. Leave the
+      // pilot's attitude, throttle and tangential motion untouched.
+      up=Math.min(up,radius-axisReserve)
       const midRadius=radius-.5*up
       const theta=p.x/cylinderRadius+profile.twistAt(z,bay)
       const angle=across/midRadius

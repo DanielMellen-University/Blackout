@@ -21,7 +21,7 @@ it('reserves rare, separated open-water routes through the twisting shell',()=>{
       const {mid,half,bearing,metres}=site
       expect(metres).toBeGreaterThanOrEqual(432000)
       expect(metres).toBeLessThanOrEqual(576000)
-      seconds+=metres/72000
+      seconds+=metres/240000
       const bay=p.byId(id)
       expect(mid-half).toBeGreaterThan(bay.lo+bay.entry)
       expect(mid+half).toBeLessThan(bay.hi-bay.exit)
@@ -35,7 +35,7 @@ it('reserves rare, separated open-water routes through the twisting shell',()=>{
       }
     }
   }
-  expect(seconds/count).toBeCloseTo(7,0)
+  expect(seconds/count).toBeCloseTo(2.15,1)
   expect(count).toBeGreaterThanOrEqual(666)
   expect(count).toBeLessThanOrEqual(1000)
 })
@@ -51,7 +51,7 @@ it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
   const flight=createHabitatMotion(profile,space.flight.offset)
   for(const boost of [false,true]){
     maintain(z,0)
-    const jet=start(3000)
+    const jet=start(boost?15000:10000)
     jet.x=wrapArc((bearing-profile.twistAt(z))*cylinderRadius)
     jet.z=z;jet.y=19000
     jet.attitude.set(0,dir<0?1:0,0,dir<0?0:1)
@@ -71,7 +71,7 @@ it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
       }
     }
     expect(dir*(jet.z-mid)).toBeGreaterThanOrEqual(half+70000)
-    if(boost)expect(crossing).toBeLessThan(5)
-    else expect(crossing).toBeGreaterThan(6)
+    if(boost)expect(crossing).toBeLessThan(1.65)
+    else expect(crossing).toBeGreaterThan(1.65)
   }
 })

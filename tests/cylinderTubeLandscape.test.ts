@@ -100,12 +100,13 @@ function flightAt(seed:number){
   const space=createTubeFlight(p,tubePoint(p.section(home),field.launchArc/cylinderRadius,22000))
   const flight=createHabitatMotion(p,space.flight.offset)
   const q=chooseTubeDeparture(p,terrain,home,field.launchArc,flight)
-  const jet=start(3000)
+  const jet=start(10000)
   jet.x=q.arc;jet.y=q.height;jet.z=home
   jet.attitude.set(0,Math.sin(q.yaw/2),0,Math.cos(q.yaw/2))
   jet.hullPose.copy(jet.attitude);jet.direction.set(Math.sin(q.yaw),0,Math.cos(q.yaw))
-  function fly(steps:number,key?:string){
+  function fly(steps:number,key?:string,boost=false){
     const keys=new Set(key?[key]:[])
+    if(boost)keys.add('ShiftLeft')
     for(let i=0;i<steps&&jet.state==='flying';i++){
       const z=jet.z
       advance(jet,keys,.08,terrain,flight)
@@ -120,40 +121,48 @@ it('leaves room to react at full boost before the first spur',()=>{
     const {jet,home,fly}=flightAt(seed)
     fly(16,'ShiftLeft')
     expect(jet.impact).toBeNull()
-    expect(jet.speed).toBeGreaterThan(4700)
-    expect(jet.z-home).toBeGreaterThan(117000)
+    expect(jet.speed).toBeGreaterThan(11500)
+    expect(jet.z-home).toBeGreaterThan(310000)
   }
 })
 
-it('demands steering while keeping both legs of the S pass flyable at cruise',()=>{
-  const straight=flightAt(73)
-  straight.fly(100)
-  expect(straight.jet.state).toBe('impact')
-  expect(straight.jet.time).toBeGreaterThan(2)
-  expect(straight.jet.time).toBeLessThan(2.5)
-  const {jet,home,fly,terrain}=flightAt(73)
-  fly(13);fly(5,'KeyD');fly(4);fly(10,'KeyA');fly(20);fly(5,'KeyD');fly(10)
-  expect(jet.state).toBe('flying')
-  expect(jet.z-home).toBeGreaterThan(340000)
-  expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
-})
+it.each([false,true])('allows a low turn or straight high pass on the basalt bend, boost %s',boost=>{
+  for(const line of ['high','low','late']){
+    const {jet,fly,terrain}=flightAt(517)
+    const go=(frames:number,key?:string)=>fly(frames,key,boost)
+    if(line==='high'){
+      go(3,'KeyW');go(25);go(3,'KeyS');go(boost?18:31)
+    }else{
+      go(2,'KeyW');go(14);go(2,'KeyS')
+      go((boost?15:22)+(line==='late'?1:0))
+      go(5,'KeyA');go(1);go(5,'KeyD');go(boost?6:12)
+    }
+    if(line==='late'){
+      expect(jet.state).toBe('impact')
+      expect(jet.z).toBeGreaterThan(1500000)
+    }else{
+      expect(jet.state).toBe('flying')
+      expect(jet.z).toBeGreaterThan(1860000)
+      expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(2500)
+    }
+  }
+},20000)
 
-it.each([73,20,34,4])('clears the raised branch and its merge with real pitch and yaw on seed %i',seed=>{
-  const {jet,home,fly,terrain}=flightAt(seed)
-  const outward=seed===4?'KeyD':'KeyA',inward=seed===4?'KeyA':'KeyD'
-  fly(3,'KeyW');fly(4);fly(6,outward);fly(4);fly(9,inward)
-  expect(jet.y).toBeGreaterThan(26000)
-  expect(terrain.agl(jet.x,jet.y,jet.z)).toBeGreaterThan(1000)
-  fly(3,'KeyS');fly(4);fly(5,outward);fly(15)
-  expect(jet.state).toBe('flying')
-  expect(jet.z-home).toBeGreaterThan(270000)
-})
-
-it('blocks the same line at level cruise below the saddle',()=>{
-  const {jet,fly}=flightAt(73)
-  fly(7);fly(6,'KeyA');fly(4);fly(9,'KeyD')
-  expect(jet.state).toBe('impact')
-  expect(jet.time).toBeGreaterThan(1.4)
+// Start already at the cap to model a pilot arriving from a previous
+// stretch. A normal Launch has only reached ~13.5 km/s at the turn.
+it.each(['high','low','late'])('checks a full-speed basalt approach on the %s line',line=>{
+  const {jet,fly}=flightAt(517)
+  jet.speed=15000
+  const go=(frames:number,key?:string)=>fly(frames,key,true)
+  if(line==='high'){
+    go(3,'KeyW');go(14);go(3,'KeyS');go(22)
+  }else{
+    go(2,'KeyW');go(8);go(2,'KeyS');go(line==='late'?14:13)
+    go(4,'KeyA');go(1);go(4,'KeyD');go(8)
+  }
+  expect(jet.speed).toBe(15000)
+  expect(jet.state).toBe(line==='late'?'impact':'flying')
+  expect(jet.z).toBeGreaterThan(line==='late'?1500000:1860000)
 })
 
 it('keeps the contact mesh closed and the flight frame invertible through the tightest bends',()=>{

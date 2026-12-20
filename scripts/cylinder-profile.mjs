@@ -102,7 +102,7 @@ try{
     })
     assert.deepEqual(errors,[])
     assert.equal(run.rows.length,frameLimit)
-    assert(run.rows.every(r=>r.agl>30&&r.speed===3000&&r.draws>0),'Profile flight did not stay clear')
+    assert(run.rows.every(r=>r.agl>30&&r.speed===10000&&r.draws>0),'Profile flight did not stay clear')
     reports.push({mode:reduced?'reduced':'standard',...run})
     await page.close()
   }

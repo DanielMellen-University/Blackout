@@ -99,7 +99,6 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     return p
   }
   const flight:FlightSpace={model:regional?'habitat':undefined,pace:regional?undefined:cylinderPace,travelScale:regional?habitatScale:8,
-    gravity:(h,z)=>active.movement.gravity!(h,z),
     inGrid:z=>active.movement.inGrid?.(z)??false,
     move(p,a,b,c){
       if(regional)return active.movement.move(p,a,b,c)

@@ -1,6 +1,6 @@
-import { catchment,coastAngle,coastline,oceanSurvey } from './chamberWater'
+import { catchment,coastAngle,coastline,oceanSurvey } from './habitat/chamberWater'
 import type { createHabitatProfile } from './cylinderTubeProfile'
-import { biome,landform,reliefRow } from './chamberRelief'
+import { biome,landform,reliefRow } from './habitat/chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -144,10 +144,13 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const floorHeight=(shelf+3300*ramp(1800,edge,across)+1400*red*bench)*(1-.62*s.narrow)
     // Keep the departure gorge and its two tested routes local to the
     // launch. Elsewhere let the lower flank fall away into open ground.
-    const approach=departure
+    // Open the departure into the native biome instead of imposing the
+    // same steep cut on plains, salt pans, glaciers and flooded valleys.
+    const gorgeWeight=[.28,.14,.36,1,0,1,.8,0,.08][s.type]!
+    const approach=departure*gorgeWeight
       *(1-ramp(40000,94000,abs(deltaArc(u,s.launch)*s.scale)))
     const ground=landform(s.region,angle+s.twist,z,s.relief,mass,fold,cut,country,s.type,s.peak)
-    const width=max(edge,.055*s.peak)
+    const width=max(edge,[.15,.085,.11,.055,.18,.055,.068,.24,.105][s.type]!*s.peak)
     const passage=ramp(width,width+toeSpan+max(37000,.12*s.peak),across)
     const route=mix(min(ground,floorHeight),ground,passage)
     const bed=mix(route,mix(floorHeight,divide*s.relief,toe),approach)
@@ -159,7 +162,12 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     // Where the climbing branch rejoins, cut a short natural saddle.
     // Both banks continue into the slope, with no longitudinal deck.
     const rejoin=band(z-home,270000,92000)*band(deltaArc(u,s.launch)*s.scale,0,34000)
-    const passBed=mix(valley,min(valley,15800+2200*fold),rejoin)
+    const saddleBed=mix(valley,min(valley,15800+2200*fold),rejoin)
+    // At 240 km/s pilots need a long sightline out of the mouth.
+    // Taper the shoulders into the existing fork before the first sweep.
+    const lead=(1-ramp(425000,635000,abs(z-home)))
+      *(1-ramp(14500,56500,abs(deltaArc(u,s.launch)*s.scale)))
+    const passBed=mix(saddleBed,min(saddleBed,11000+1600*fold+1100*mass),lead)
     const height=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,passBed,mass,fold,cut):passBed
     // Smooth compression leaves an open axial core. Water is a continuous
     // radial datum shared by the drawn shoreline and the contact triangles.

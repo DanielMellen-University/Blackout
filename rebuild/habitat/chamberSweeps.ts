@@ -1,4 +1,4 @@
-import { hash } from './terrainNoise'
+import { hash } from '../terrainNoise'
 
 const tau=2*Math.PI
 type Sweep={start:number;length:number;ex:number;ey:number;loss:number;k:number}

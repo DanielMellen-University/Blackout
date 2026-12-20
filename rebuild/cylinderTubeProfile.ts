@@ -1,4 +1,4 @@
-import { chamberSweeps,shortening,sweepFrame } from './chamberSweeps'
+import { chamberSweeps,shortening,sweepFrame } from './habitat/chamberSweeps'
 import { cylinderRadius } from './cylinderCoordinates'
 import { hash } from './terrainNoise'
 
