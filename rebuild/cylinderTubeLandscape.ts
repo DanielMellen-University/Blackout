@@ -1,6 +1,6 @@
-import { catchment,coastAngle,coastline,oceanSurvey } from './chamberWater'
+import { catchment,coastAngle,coastline,oceanSurvey } from './habitat/chamberWater'
 import type { createHabitatProfile } from './cylinderTubeProfile'
-import { biome,landform,reliefRow } from './chamberRelief'
+import { biome,landform,reliefRow } from './habitat/chamberRelief'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'

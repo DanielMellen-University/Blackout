@@ -1,4 +1,4 @@
-import { sweepTravel } from './chamberSweeps'
+import { sweepTravel } from './habitat/chamberSweeps'
 import { cylinderRadius,wrapArc } from './cylinderCoordinates'
 import { habitatScale } from './habitatDynamics'
 import type { createHabitatProfile } from './cylinderTubeProfile'

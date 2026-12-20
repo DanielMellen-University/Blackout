@@ -1,6 +1,6 @@
-import {cylinderRadius,deltaArc} from './cylinderCoordinates'
-import type {createHabitatProfile} from './cylinderTubeProfile'
-import {hash,ramp} from './terrainNoise'
+import {cylinderRadius,deltaArc} from '../cylinderCoordinates'
+import type {createHabitatProfile} from '../cylinderTubeProfile'
+import {hash,ramp} from '../terrainNoise'
 
 const {abs,min,max}=Math
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t

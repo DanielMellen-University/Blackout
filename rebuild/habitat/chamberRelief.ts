@@ -1,4 +1,4 @@
-import {hash,ramp} from './terrainNoise'
+import {hash,ramp} from '../terrainNoise'
 
 const {abs,sin,cos,max,min}=Math
 const mix=(a:number,b:number,t:number)=>a+t*(b-a)

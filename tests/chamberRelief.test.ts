@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {biome,landform,reliefRow} from '../rebuild/chamberRelief'
+import {biome,landform,reliefRow} from '../rebuild/habitat/chamberRelief'
 
 it('paces flats, foothills and long ranges over long stretches',()=>{
   const counts=[0,0,0]
