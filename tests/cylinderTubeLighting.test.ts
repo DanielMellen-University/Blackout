@@ -137,3 +137,24 @@ it('shares light across the coast without changing contact buffers or legacy mat
     expect(digest()).toBe(before)
   }
 })
+
+it('interpolates the same gallery material over every generated shoreline vertex',()=>{
+  const profile=createHabitatProfile(34)
+  const lattice=buildTubeLattice(profile,{
+    renderSample(i,j,out,k){out[k]=220*Math.sin(i*.0019+j*.31);out[k+1]=.45;out[k+2]=0}
+  },[0,2,4,6,8],32,profile.section(0).center,0)
+  const shore=joinTubeShore(lattice,1/16)
+  const scenery=createTubeScenery(lattice,{shore,regional:true,gridWeight:z=>.2+.65*z/(8*cylinderStep)})
+  try{
+    const [land,water]=scenery.scene.children as [Mesh,Mesh]
+    const gallery=land.geometry.getAttribute('gridWeight')
+    expect(gallery.normalized).toBe(true)
+    expect(water.geometry.getAttribute('gridWeight')).toBe(gallery)
+    expect(shore.joins.length).toBeGreaterThan(5)
+    for(const [i,{a,b,t}]of shore.joins.entries()){
+      const expected=Math.round(gallery.array[a]!*(1-t)+gallery.array[b]!*t)
+      expect(gallery.array[shore.baseCount+i]).toBe(expected)
+      expect(expected).toBeGreaterThanOrEqual(51)
+    }
+  }finally{scenery.dispose()}
+})
