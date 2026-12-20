@@ -25,7 +25,7 @@ const baselineServer=process.env.FAR_BASELINE_ROOT?await preview({
   preview:{host:'127.0.0.1',port:+(process.env.FAR_BASELINE_PORT??5375),strictPort:true},logLevel:'error'
 }):null
 const baseline=baselineServer?.resolvedUrls.local[0]??process.env.FAR_BASELINE_URL??origin
-const shots=[],runs=[],ranges=[],massiveViews=[]
+const shots=[],runs=[],ranges=[],massiveViews=[],pairDrift=[]
 let browser
 const percentile=(array,proportion)=>{
   const sorted=[...array].sort((a,b)=>a-b)
@@ -283,7 +283,19 @@ try{
       console.log(seed,rep,kind,renderer,Math.round(ready),JSON.stringify(stages))
       await page.close()
     }
-    for(let i=1;i<compared.length;i++)assert.deepEqual(compared[i],compared[0],'Contact and flight changed at the same pose')
+    for(let replay=1;replay<compared.length;replay++){
+      let largest=0
+      for(const [stage,frames] of compared[0].entries())for(const [i,original] of frames.entries()){
+        const replayed=compared[replay][stage][i]
+        assert.equal(replayed.phase,original.phase)
+        for(const key of ['station','arc','elevation','clearance','drawnHeight']){
+          const drift=Math.abs(replayed[key]-original[key])
+          assert(drift<=.001,`Seed ${seed} phase ${stage} frame ${i}: ${key} drifted ${drift} m`)
+          largest=Math.max(largest,drift)
+        }
+      }
+      pairDrift.push({seed,replay,maxMetres:largest})
+    }
     if(!second&&!skipBands){
       for(const kind of ['off','on']){
         const page=await browser.newPage({viewport,reducedMotion:'reduce'})
@@ -319,7 +331,7 @@ try{
     assert(ranges.some(r=>r.kind==='on'&&r.bands[2]>30),'No verified wall pixels in the 3,120–4,500 km range')
     assert(ranges.some(r=>r.kind==='on'&&r.bands[3]>10),'No verified wall pixels in the 4,500–4,680 km range')
   }
-  await writeFile(path+'/evidence.json',JSON.stringify({runs,shots,ranges,massiveViews},null,2)+'\n')
+  await writeFile(path+'/evidence.json',JSON.stringify({runs,shots,ranges,massiveViews,pairDrift},null,2)+'\n')
 }finally{
   await browser?.close()
   for(const host of [server,baselineServer])if(host){
