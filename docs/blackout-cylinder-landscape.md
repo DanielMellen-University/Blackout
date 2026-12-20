@@ -8,7 +8,7 @@ Press Enter to launch. The first stretch gives you about two seconds at cruise t
 
 **High over the saddle** — On the same world, hold W for 0.24 seconds at launch. Coast for 0.56 seconds and hold S for 0.24 seconds to level out.
 
-**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 0.4 seconds. Coast upward for another 2.24 seconds, then tap S for 0.32 seconds. Release Shift at five seconds. Keep flying toward the 37 km bend and the next 1,466 km chamber.
+**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 0.4 seconds. Coast upward for another 2.24 seconds, then tap S for 0.32 seconds. Release Shift at five seconds. Landmarks and traversal times change when new terrain releases regenerate this seed.
 
 Reload the seed link to try the same run again. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
 
@@ -34,7 +34,7 @@ Impact basins interrupt the ground in wider chambers. Look for a central peak in
 
 ## How the world streams
 
-The shell wraps around the jet and streams in both axial directions. White connectors span 30–120 km across and appear 2,540–6,740 km apart. The bends can reverse direction by up to 88°. Natural chambers have their own sweeps, climbs and straights. The largest chambers reach nearly 1,500 km in diameter. The terrain rotates around that curved axis. Climbing takes you inward, with 8.5 km reserved around the axis.
+The shell wraps around the jet and streams in both axial directions. Six width bands define the natural zones: Tiny 240–360 km, Small 480–720 km, Medium 720–960 km, Large 960–1,440 km, Extra large 1,440–1,920 km, and Massive 1,920–2,880 km. A zone can narrow or widen gradually and can only meet the same or neighboring size band. Some zones are straight, some turn, and the sharpest curves approach a 70° change from the original heading. The terrain rotates around the axis; the aircraft does not, and you can steer through the centre.
 
 The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The five detailed tiles follow the aircraft, with a two-second lookahead and shared rims that work at either resolution. The default world starts with 19 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,560 km. The renderer skips geometry beyond that distance.
 

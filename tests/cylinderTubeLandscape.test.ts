@@ -13,9 +13,11 @@ import { createTerrainQuery } from '../rebuild/terrainQuery'
 it('keeps water and wrap exact while making only broad chambers tall enough for major alpine relief',()=>{
   const a=new Float32Array(3),b=new Float32Array(3),c=new Float32Array(3),habitats=new Set<string>()
   let highest=0,water=0
-  for(const seed of [41,616,43819,2450242805]){
+  for(const seed of [35,41,616,43819,2450242805]){
     const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile),replica=createTubeLandscape(seed,profile)
-    for(let j=-2048;j<12000000;j+=37777){
+    const rows=Array.from({length:18},(_,i)=>profile.byId(i-4)).flatMap(zone=>
+      Array.from({length:18},(_,i)=>Math.round((zone.start+zone.length*i/18)/cylinderStep)))
+    for(const j of rows){
       const radius=profile.radiusAt(j*cylinderStep)
       for(let i=0;i<cylinderColumns;i+=337){
         land.renderSample(i,j,a,0);replica.renderSample(i-cylinderColumns,j,b,0)
@@ -43,7 +45,7 @@ it('lines each bend with the same level dry deck across the zone boundary',()=>{
     const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile)
     for(const id of [-2,0,1,3]){
       const left=profile.byId(id-1),right=profile.byId(id)
-      for(const z of [left.hi,left.hi+right.a.leg,right.start,right.lo-right.a.leg,right.lo]){
+      for(const z of [left.hi,(left.hi+right.start)/2,right.start,(right.lo+right.start)/2,right.lo]){
         expect(land.gridWeight(z)).toBe(1)
         for(let i=0;i<32;i++){
           const sample=land.habitatAt(i*cylinderRadius*Math.PI/16,z)
@@ -171,11 +173,12 @@ it.each(['high','low','dive'])('checks a full-speed basalt approach on the %s li
 
 it('keeps the contact mesh closed and the flight frame invertible through the tightest bends',()=>{
   const p=createHabitatProfile(616),field=createTubeLandscape(616,p)
-  const w=createTubeWindow(p,field,0,{},4)
-  const space=createTubeFlight(p,p.section(0).center)
-  const local=new Vector3()
-  const {leg}=p.byId(0).a
-  for(const z of [-2*leg-1,-2*leg,-leg-1,-leg,-1,0,1,leg-1,leg,2*leg,2*leg+1]){
+  const curve=Array.from({length:28},(_,i)=>p.byId(i)).flatMap(b=>b.curves).sort((a,b)=>b.heading-a.heading)[0]!
+  const mid=curve.start+curve.length*.2764,local=new Vector3(),space=createTubeFlight(p,p.section(mid).center)
+  const stations=[-1,0,1,mid-1,mid,mid+1,curve.start,curve.start+curve.length]
+  for(const z of stations){
+    const w=createTubeWindow(p,field,z,{},2)
+
     for(let i=0;i<96;i++){
       const x=(i+.15)/96*cylinderColumns*cylinderStep
       const hit=w.cast(x,z)

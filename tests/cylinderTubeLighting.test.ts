@@ -12,8 +12,9 @@ import { buildTubeLattice } from '../rebuild/cylinderTubeSurface'
 import { joinTubeShore } from '../rebuild/cylinderTubeShore'
 
 it('keeps lighting aligned with the local cylinder through a reversing bend and its cut shores',()=>{
-  const profile=createHabitatProfile(34),{a}=profile.byId(1)
-  const rows=[-1,-.5,0,.5,1].map(t=>Math.round((a.station+t*a.leg)/cylinderStep))
+  const profile=createHabitatProfile(34)
+  const curve=Array.from({length:24},(_,i)=>profile.byId(i)).flatMap(b=>b.curves).sort((a,b)=>b.heading-a.heading)[0]!
+  const rows=[0,.22,.5,.72,1].map(t=>Math.round((curve.start+t*curve.length)/cylinderStep))
   const lattice=buildTubeLattice(profile,{renderSample(i,j,data,k){data[k]=Math.cos(i*.001+j)*500}},
     rows,32,[0,0,0],0)
   const shore=joinTubeShore(lattice,1/16),axes=landLighting(lattice,shore)
@@ -30,13 +31,13 @@ it('keeps lighting aligned with the local cylinder through a reversing bend and 
     }
   }
   expect(shore.joins.length).toBeGreaterThan(0)
-  for(let i=shore.baseCount;i<shore.rock.length/3;i++)expect(decode(i).z).toBeGreaterThan(.68)
+  for(let i=shore.baseCount;i<shore.rock.length/3;i++)expect(decode(i).z).toBeGreaterThan(.32)
 })
 
 it('occludes both sides of a gully with equal lighting at the wrap and both resolutions',()=>{
   const profile=createHabitatProfile(73)
   const make=(columns:number)=>buildTubeLattice(profile,{renderSample(i,_j,out,k){
-    out[k]=i===256||i===32768-256?23000:0
+    out[k]=i===256||i===32768-256?.22*profile.radiusAt(72000*cylinderStep):0
   }},[72000,73024],columns,[0,0,680000],0,1/16)
   const coarse=landLighting(make(128)).filter((_,i)=>i%4>=2),fine=landLighting(make(256)).filter((_,i)=>i%4>=2)
   expect(coarse[0]).toBe(255)

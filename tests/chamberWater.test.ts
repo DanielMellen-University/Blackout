@@ -44,7 +44,7 @@ it('reserves rare, separated open-water routes through the twisting shell',()=>{
 // Normal Launch, the preceding tunnel and the dive are covered by --ocean.
 it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
   const profile=createHabitatProfile(41),field=createTubeLandscape(41,profile)
-  const {mid,half,bearing}=field.ocean(1)!
+  const {mid,half,bearing}=Array.from({length:24},(_,i)=>field.ocean(i+1)).find(Boolean)!
   const z=mid-dir*half
   const {terrain,maintain}=createTubeWindow(profile,field,z,{},3,'follow')
   const space=createTubeFlight(profile,profile.section(z).center)
