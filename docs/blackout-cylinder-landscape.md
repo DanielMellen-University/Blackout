@@ -14,23 +14,16 @@ Reload the seed link to try the same run again. Restart, R and Fly again generat
 
 ## Reading the terrain
 
-The main gorge weaves around paired ridges. In wide chambers the valley splits and rejoins. Some branches rise over saddles, others drop into flooded channels. They fade out at narrow necks. Look up at the ridges on the far wall to see where the chamber turns. White panels with a black grid mark a connector. You control the bank and heading on both sides of the opening. Gravity stays off throughout.
+The departure valley gives new pilots a clear first leg. Beyond it, each zone picks a climate such as rain coast, river country or deep desert. Three large provinces within that climate blend into one another without a ring-shaped seam. Terrain size tracks the actual chamber width. Narrow wet sections favor islands and fjords; wider sections leave space for broad mountain ranges, low valleys, volcanic rims or sandstone plateaus.
 
-| Region | Terrain | Launch seed |
-| --- | --- | --- |
-| Glacier | U-shaped troughs and fractured ice divides | 64 |
-| Fjord | Intersecting flooded cuts and narrow headlands | 30 |
-| Highland | Folded ridges with sloping passes | 4 |
-| Karst | Clusters of limestone needles above wet valleys | 73 |
-| Prairie | Open rolling ground | 3 |
-| Basalt | Volcanic rims, radial channels and sunken bowls | 6 |
-| Canyon | Slot canyons through stepped sandstone benches | 1 |
-| Salt pan | Pale flats with raised margins | 88 |
-| Dunes | Asymmetric wind-shaped ridges | 18 |
+| What you see | Where to look |
+| --- | --- |
+| Wet coast | Follow flooded gaps between headlands; the highest apron is not necessarily the shortest route. |
+| Rolling country | Look for the river or the second saddle rather than hugging the same side of the cylinder. |
+| Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
+| Dry country | Long dunes, layered mesas and pale basins each have a different silhouette. |
 
-For a narrow archipelago, use the neck flight inputs on seed 9 and keep flying for about 18 seconds from launch. Seed 12 has a long ocean crossing beyond the first grid. The ocean replay includes cruise, boost and braking approaches.
-
-Impact basins interrupt the ground in wider chambers. Look for a central peak inside a circular rim.
+Rare long open-water sites still have clear passages. The white grid sections still mark connectors; you control the aircraft on each side of the opening.
 
 ## How the world streams
 
