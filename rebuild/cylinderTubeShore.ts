@@ -61,7 +61,7 @@ export function joinTubeShore(lattice:TubeLattice,quantum:number){
     bed[k]=bed[k+2]=mix(lattice.bed,3,2);bed[k+1]=mix(lattice.bed,3,1)
     for(let axis=0;axis<2;axis++)chart[(i+baseCount)*2+axis]=mix(lattice.chart,2,axis)
   }
-  return {rock,water:wet,bed,inward,chart,joins,baseCount,landAt,waterAt,
+  return {rock,water:wet,bed,inward,chart,joins,baseCount,landAt,waterAt,rounding:quantum*.5,
     landFaces:Uint32Array.from(land),waterFaces:Uint32Array.from(water)}
 }
 export type TubeShore=ReturnType<typeof joinTubeShore>

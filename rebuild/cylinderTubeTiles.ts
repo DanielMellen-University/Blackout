@@ -6,7 +6,13 @@ import { joinTubeShore } from './cylinderTubeShore'
 import type { TerrainQuery } from './terrainQuery'
 import type { TubeTilePrefetch } from './cylinderTubeTilePrefetch'
 
-const coarseStep=1024,coarseCells=24,coarseColumns=128,quantum=1/16
+const coarseStep=1024,coarseCells=24,coarseColumns=128
+// The local Float32 vertices in a Massive chamber can be over 2^20 m
+// from their tile origin. A 1/16 m world grid loses its last bit there;
+// adjacent integer origins can then round the same edge in opposite
+// directions. 1/8 m stays exact until 2^21 m, beyond the largest radius
+// plus the maximum movement of the centreline over half a tile.
+const quantum=1/8
 export const tubeTileSpan=coarseStep*coarseCells*cylinderStep
 // The legacy shader finishes blending into clear sky at 3.25 Mm.
 // Over 3.6 Mm of centreline remains in either direction, even on a shift.
