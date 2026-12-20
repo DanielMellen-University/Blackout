@@ -5,6 +5,7 @@ import { createCylinderTerrain } from './cylinderTerrain'
 import { createTubeLandscape } from './cylinderTubeLandscape'
 import { aircraftLight } from './cylinderTubeLighting'
 import { habitatSky } from './cylinderTubePaint'
+import { createFarBackdrop,habitatFarHorizon } from './cylinderTubeFarScenery'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
 import { createHabitatMotion } from './habitatMotion'
@@ -25,13 +26,14 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const params=new URLSearchParams(location.search),choice=import.meta.env.DEV?params.get('shape'):null
   const mode:TubeMode=choice==='radius'||choice==='bend'||choice==='fixed'?choice:'twist'
   const regional=!import.meta.env.DEV||mode==='twist'&&params.get('landscape')!=='previous'&&params.get('preview')!=='variable-cylinder'
-  const farLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
+  const farLens=new T.PerspectiveCamera(),shellLens=new T.PerspectiveCamera(),frame=createTubePreviewFrame(),savedColor=new T.Color()
+  const backdrop=regional&&params.get('distant')!=='off'?createFarBackdrop():null
   function prepare(worldSeed:number,deferred=false){
     const profile=regional?createHabitatProfile(worldSeed):createTubeProfile(worldSeed,mode),bay=profile.chamber(0)
     const field=regional?createTubeLandscape(worldSeed,profile):createCylinderTerrain(worldSeed)
     const home='home'in field?field.home:Math.ceil((bay.start+bay.length*.27)/tubeTileSpan)*tubeTileSpan-28000
     const prefetch=workers&&params.get('tileBuild')!=='sync'?createTubeTilePrefetch(worldSeed,mode,undefined,regional):null
-    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional)
+    const stream=createTubeStreamScenery(profile,field,home,true,true,prefetch,params.get('previewStats')==='1',deferred,regional,backdrop)
     const origin=tubePoint(profile.section(home),field.launchArc/cylinderRadius,22000)
     const motion=createTubeFlight(profile,origin)
     const movement='byId' in profile?createHabitatMotion(profile,motion):motion.flight
@@ -41,7 +43,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   type Prepared=ReturnType<typeof prepare>
   type Progress=(done:number,total:number)=>void
   let reduced=_lowDetail
-  let active:Prepared,pending:Prepared|null=null,alive=true,x=0,y=0,z=0,triangles=0
+  let active:Prepared,pending:Prepared|null=null,alive=true,x=0,y=0,z=0,triangles=0,nearDraws=0,farDraws=0,farTriangles=0
   const terrain:TerrainQuery={
     height:(u,v)=>active.stream.window.terrain.height(u,v),
     surface:(u,v)=>active.stream.window.terrain.surface(u,v),
@@ -82,7 +84,13 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const next=prepare(newSeed,true)
     pending=next
     try{
-      next.warmup=await next.stream.window.prepare(progress,()=>!alive||pending!==next)
+      const aborted=()=>!alive||pending!==next
+      const [warmup]=await Promise.all([
+        next.stream.window.prepare(progress,aborted),
+        next.stream.far?.prepare(next.home,aborted)
+      ])
+      if(aborted())throw new Error('Variable tube preparation canceled.')
+      next.warmup=warmup
       finish(next,newSeed)
     }catch(error){
       if(pending===next)free(next)
@@ -117,13 +125,22 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
     frame.backdrop(view,farLens)
     active.stream.reduced.value=reduced
-    active.stream.select(farLens)
+    const far=active.stream.far
+    if(far){
+      shellLens.copy(farLens,false);shellLens.near=100_000
+      shellLens.far=habitatFarHorizon+2000;shellLens.updateProjectionMatrix()
+    }
+    active.stream.select(farLens,far?shellLens:undefined)
     const auto=renderer.autoClear,alpha=renderer.getClearAlpha()
     renderer.getClearColor(savedColor)
     try{
       renderer.autoClear=false;renderer.setClearColor(regional?habitatSky:0xcbdced,1)
-      renderer.clear();renderer.render(active.stream.scene,farLens)
-      triangles=renderer.info.render.triangles
+      if(far&&backdrop){
+        const {draws,triangles}=backdrop.draw(renderer,far.scene,shellLens)
+        farDraws=draws;farTriangles=triangles
+      }else{renderer.clear();farDraws=0;farTriangles=0}
+      renderer.render(active.stream.scene,farLens)
+      nearDraws=renderer.info.render.calls;triangles=renderer.info.render.triangles
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto;renderer.setClearColor(savedColor,alpha)}
   }
@@ -142,13 +159,14 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const here='byId'in active.profile?active.profile.chamber(z):null
     return {seed,mode,regional,survey,zone:here?{id:here.id,tier:here.tier,nominalDiameter:2*here.peak,length:here.length}:null,warmup:active.warmup,home:active.home,diameter:2*active.profile.radiusAt(z),worldPosition:tubePoint(active.profile.section(z),x/cylinderRadius,y),drawnHeight:hit?.height,
       habitat:'habitatAt'in active.field?active.field.habitatAt(x,z).habitat:null,
-      sceneTriangles:triangles,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
+      sceneTriangles:triangles,nearDraws,far:active.stream.far?{...active.stream.far.stats(),draws:farDraws,triangles:farTriangles,buffer:backdrop?.size()}:null,window:active.stream.window.stats(),worker:active.prefetch?.stats()??null}
   }
   function dispose(){
     if(!alive)return
     alive=false
     if(pending){free(pending);pending=null}
     if(active)free(active)
+    backdrop?.dispose()
     setGroundHeightSampler(null)
   }
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})

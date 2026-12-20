@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cylinderGrain } from './cylinderPaint'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { habitatHorizon } from './cylinderTubePaint'
+import { createTubeFarScenery,type createFarBackdrop } from './cylinderTubeFarScenery'
 import { createTubeScenery } from './cylinderTubeScenery'
 import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
 import { createTubeWindow,tubeTileAt,tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
@@ -34,10 +35,11 @@ export function neckVisibility(profile:TubeProfile,z:number,origin:TubeVector,ey
 }
 
 export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,home:number,detailed=false,offscreen=false,
-  prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false,regional=false){
+  prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false,regional=false,backdrop:ReturnType<typeof createFarBackdrop>|null=null){
   const scene=new T.Scene(),grain=cylinderGrain(),frustum=new T.Frustum(),clip=new T.Matrix4()
   const visuals=new Map<number,{scenery:ReturnType<typeof createTubeScenery>;origin:readonly [number,number,number]}>()
   const seaTime=new T.Uniform(0),reduced=new T.Uniform(false)
+  const far=regional&&backdrop?createTubeFarScenery(profile,field):null
   const start=tubeTileAt(home),distanceScale=new T.Uniform(1)
   // Over nine tiles we cross at most one connector and parts of two
   // adjoining sweeps. Their projected losses total <83 km. Each end
@@ -46,7 +48,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,
-        offscreen:offscreen&&t.detailed,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,seaTime,reduced,gridWeight:field.gridWeight})
+        offscreen:offscreen&&t.detailed,farShell:far&&backdrop?{farBackdrop:backdrop.farBackdrop,farViewport:backdrop.farViewport}:undefined,landEdges:t.landEdges,waterEdges:t.waterEdges,regional,distanceScale,seaTime,reduced,gridWeight:field.gridWeight})
       visuals.set(t.id,{scenery,origin:t.origin});scene.add(scenery.scene)
     },
     removed(t){
@@ -63,7 +65,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
     if(owner!==previous){space=createTubeFlight(profile,owner.origin);previous=owner}
     return space
   }
-  const select=(camera:T.PerspectiveCamera)=>{
+  const select=(camera:T.PerspectiveCamera,farCamera?:T.PerspectiveCamera)=>{
     if(!previous)throw new Error('Streamed tube camera needs a render origin.')
     const [x,y,z]=previous.origin
     camera.updateMatrixWorld()
@@ -72,6 +74,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
     // away. Scale the depth cues while keeping the hard cutoff fixed.
     if(regional)distanceScale.value=Math.min(1,224000/profile.radiusAt(station))
     const visible=regional?neckVisibility(profile,station,previous.origin,camera.position):undefined
+    if(farCamera)far?.select(farCamera,station,previous.origin,visible)
     for(const {scenery,origin}of visuals.values()){
       scenery.scene.position.set(origin[0]-x,origin[1]-y,origin[2]-z)
       scenery.select(camera,true,frustum,visible)
@@ -84,7 +87,7 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   }
   function dispose(){
     for(const {scenery}of visuals.values())scenery.dispose()
-    visuals.clear();scene.clear();grain.dispose()
+    visuals.clear();scene.clear();grain.dispose();far?.dispose()
   }
-  return {seaTime,reduced,scene,select,rebase,window,indexExtraBytes,dispose}
+  return {seaTime,reduced,scene,far,select,rebase,window,indexExtraBytes,dispose}
 }
