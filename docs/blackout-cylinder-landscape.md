@@ -2,15 +2,15 @@
 
 Press Enter to launch. The first stretch gives you about two seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
 
-## Three routes
+## Three ways to fly
 
-**Low through the gorge** — Open `/?seed=73`. At cruise, wait 0.8 seconds, steer right with D for 0.24 seconds, coast for 0.32 seconds and hold A for 0.24 seconds.
+**Island gaps** — Open `/?seed=13`. Low passes take you between the landforms. Climb to see openings that a nearer headland hides.
 
-**High over the saddle** — On the same world, hold W for 0.24 seconds at launch. Coast for 0.56 seconds and hold S for 0.24 seconds to level out.
+**A wider view** — Open `/?seed=8` for a Massive zone. You can explore from the middle or follow the glacier into the later highland regions. As a bend approaches, climbing early makes it easier to read the shape of the next slope.
 
-**Through the neck** — Open `/?seed=34`. Hold Shift and climb with W for 0.4 seconds. Coast upward for another 2.24 seconds, then tap S for 0.32 seconds. Release Shift at five seconds. Landmarks and traversal times change when new terrain releases regenerate this seed.
+**Through a transfer gallery** — As you near the end of a zone, look for the darker wall supports and the natural terrain visible beyond. Keep the open core ahead while you pick a route higher or lower; the jet never follows the corridor for you.
 
-Reload the seed link to try the same run again. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
+Reload the same seed to repeat the map. Restart, R and Fly again generate fresh worlds. Old builds can produce different terrain from the same number.
 
 ## Reading the terrain
 
@@ -23,7 +23,7 @@ The departure valley gives new pilots a clear first leg. Beyond it, each zone pi
 | Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
 | Dry country | Long dunes, layered mesas and pale basins each have a different silhouette. |
 
-Rare long open-water sites still have clear passages. The white grid sections still mark connectors; you control the aircraft on each side of the opening.
+Rare long open-water sites still have clear passages. Transfer galleries join the natural zones: a ribbed viaduct, a banked crescent or twin bays. Their supports grow from the wall rather than hanging across the flight path. The transition keeps slopes and shoreline detail instead of flattening everything into a white grid. Look for muted slate and warm recesses, with the next zone visible beyond.
 
 ## How the world streams
 

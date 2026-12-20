@@ -3,6 +3,7 @@ import type { createHabitatProfile } from './cylinderTubeProfile'
 import { biome,landform,reliefRow } from './habitat/chamberRelief'
 import { climateAt,climateFor,climateProgress } from './habitat/zoneClimate'
 import { reliefScale,zoneLandform } from './habitat/zoneLandforms'
+import { galleryBed,galleryBoundary,galleryPlan,galleryVisibility } from './habitat/transferGallery'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -42,22 +43,16 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   const ocean='byId' in profile?oceanSurvey(profile as ReturnType<typeof createHabitatProfile>,seed,launchArc,home):()=>null
   const period=260000+90000*hash(0,20,seed)/2**32
 
-  // Constant-radius bends join two regions at their shared station.
-  // Extend the level deck past the last coarse mesh row on both sides.
-  function distanceFromBend(z:number){
-    const bay=profile.chamber(z)
-    if('lo' in bay && 'hi' in bay && typeof bay.lo==='number' && typeof bay.hi==='number')
-      return min(z-bay.lo,bay.hi-z)
-    return Infinity
+  const habitat='byId' in profile?profile as ReturnType<typeof createHabitatProfile>:null
+  function gridWeight(z:number){
+    return habitat?galleryVisibility(galleryBoundary(habitat.chamber(z),z),z):0
   }
-  function gridWeight(z:number){return 1-ramp(10000,32000,distanceFromBend(z))}
   function section(z:number){
     const radius=profile.radiusAt(z),d=z-home
     // Start in the wide mouth. The first blind spur comes after the
     // departure survey, then successive bends reverse every few seconds.
     const mouth=1-ramp(85000,170000,abs(d))
-    const bay=profile.chamber(z)
-    const natural='peak' in bay?bay as ReturnType<ReturnType<typeof createHabitatProfile>['chamber']>:null
+    const natural=habitat?.chamber(z)??null
     const peak=natural?.peak??radius
     // Only the established departure survey retains its local terrain.
     const styleWidth=natural?[105000,172000,240000,325000,385000,470000][natural.tier]!:peak
@@ -74,12 +69,20 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const swing=(.34+.32*sin(weather))*sin(d/367000+drift)+.27*cos(d/189000+wind)
     const bend=mix(gorge,swing,ramp(330000,650000,abs(d)))
     const arc=wrapArc((origin-twist+bend)*cylinderRadius)
-    const site='id' in bay&&typeof bay.id==='number'?ocean(bay.id):null
+    const site=natural?ocean(natural.id):null
     const lake=ramp(-.52,.72,sin(z/103000+wind)+.43*sin(z/45000+weather))
     const climateZone=natural?climateFor(seed,natural.id,natural.tier):null
     const progress=natural?climateProgress(natural,z):0
     const terrainScale=reliefScale(radius,natural?.tier??0)
-    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),natural:ramp(32000,105000,distanceFromBend(z)),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    const gate=natural?galleryBoundary(natural,z):null
+    let gallery=null
+    if(gate&&abs(z-gate.station)<gate.half*1.20){
+      const left=habitat!.byId(gate.id-1),right=habitat!.byId(gate.id)
+      gallery={plan:galleryPlan(seed,gate),t:ramp(-gate.half,gate.half,z-gate.station),
+        l:{climate:climateFor(seed,left.id,left.tier),progress:climateProgress(left,z),tier:left.tier,scale:reliefScale(radius,left.tier)},
+        r:{climate:climateFor(seed,right.id,right.tier),progress:climateProgress(right,z),tier:right.tier,scale:reliefScale(radius,right.tier)}}
+    }
+    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -171,10 +174,6 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
   }
   function renderSample(i:number,j:number,out:Float32Array,k:number){
     const u=wrapArc(i*cylinderStep),s=at(j),z=s.z
-    if(s.natural===0){
-      out[k]=1200;out[k+1]=.5;out[k+2]=0
-      return
-    }
     const mass=wrappedNoise(u,z,10,118000,seed+101)
     const fold=wrappedNoise(u+mass*7600,z,26,47800,seed+102)
     const cut=wrappedNoise(u+fold*2600,z,60,21700,seed+103)
@@ -187,26 +186,38 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
       *(1-ramp(195000,365000,across)):1
     let bed=0,material=0
     if(s.climateZone&&keepDeparture<1){
-      const c=climateAt(s.climateZone,s.progress,angle,mass)
-      const first=Math.floor(c),fraction=c-first
-      const phase=s.climateZone.phase
-      const a=zoneLandform(first,angle,z,s.radius,s.tier,phase,s.terrainScale,mass,fold,cut)
-      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,s.tier,phase,s.terrainScale,mass,fold,cut):a
-      bed=mix(a,b,fraction)
+      const g=s.gallery
+      const c1=g&&g.t<1?g.l:null,c2=g&&g.t>0?g.r:null
+      const primary=c1??c2,secondary=c1&&c2?c2:null
+      const climate=primary?.climate??s.climateZone
+      const c=climateAt(climate,primary?.progress??s.progress,angle,mass)
+      bed=nativeBed(c,climate.phase,primary?.tier??s.tier,primary?.scale??s.terrainScale)
       material=c/8
+      if(secondary){
+        const c=climateAt(secondary.climate,secondary.progress,angle,mass)
+        bed=mix(bed,nativeBed(c,secondary.climate.phase,secondary.tier,secondary.scale),g!.t)
+        material=mix(material,c/8,g!.t)
+      }
+    }
+    function nativeBed(c:number,phase:number,tier:number,scale:ReturnType<typeof reliefScale>){
+      const first=Math.floor(c),fraction=c-first
+      const a=zoneLandform(first,angle,z,s.radius,tier,phase,scale,mass,fold,cut)
+      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,tier,phase,scale,mass,fold,cut):a
+      return mix(a,b,fraction)
     }
     if(keepDeparture>0){
       const local=departureTerrain(s,u,z,mass,fold,cut,rain)
       bed=mix(bed,local.bed,keepDeparture)
       material=mix(material,local.climate,keepDeparture)
     }
-    const height=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,bed,mass,fold,cut):bed
+    const native=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,bed,mass,fold,cut):bed
+    const height=s.gallery?galleryBed(s.gallery.plan,z,angle,native,s.relief,s.radius):native
     // Leave a positive central flight envelope even at the largest
     // summits. The gradual knee also prevents clipped plateau tops.
     const limit=min(s.relief,s.radius*.705)
     const knee=.77*limit
     const rock=height<knee?max(-13500,height):knee+.23*limit*(1-Math.exp((knee-height)/(.23*limit)))
-    out[k]=s.natural===1?rock:mix(1200,rock,s.natural)
+    out[k]=rock
     out[k+1]=material
     out[k+2]=0
   }
@@ -215,10 +226,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     renderSample(Math.round(arc/cylinderStep),Math.round(z/cylinderStep),sample,0)
     const height=sample[0]!,aridity=sample[1]!,waterLevel=sample[2]!
     const province=provinces[Math.round(aridity*(provinces.length-1))]!
-    const {site,tier,climateZone,twist}=at(Math.round(z/cylinderStep))
+    const {site,tier,climateZone,twist,gallery}=at(Math.round(z/cylinderStep))
     const islands=tier<=1&&(province.name==='karst'||province.name==='fjord')
     const sea=site&&abs(z-site.mid)<site.half+58000&&abs(coastAngle(site,arc,twist))<1.12
-    return {habitat:gridWeight(z)>.5?'grid':sea&&height<waterLevel?'ocean':islands?'archipelago':height<waterLevel?'water':province.name,climate:climateZone?.name??null,height,aridity,waterLevel}
+    return {habitat:gallery&&gridWeight(z)>.5?gallery.plan.name:sea&&height<waterLevel?'ocean':islands?'archipelago':height<waterLevel?'water':province.name,climate:climateZone?.name??null,height,aridity,waterLevel}
   }
   return {ocean,renderSample,gridWeight,habitatAt,launchArc,home}
 }

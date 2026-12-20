@@ -15,14 +15,16 @@ export function createTubeScenery(lattice:TubeLattice,options:TubeSceneryOptions
   const {shore}=options,data=shore??lattice
   const packets=options.offscreen&&shore?packTubeOffscreen(lattice,shore):null
   const inward=new T.BufferAttribute(data.inward,3),bed=new T.BufferAttribute(data.bed,3),chart=new T.BufferAttribute(data.chart,2)
-  // One normalized byte per vertex. Shore intersections can only occur
-  // beyond the dry transition, so appended shore vertices stay at zero.
+  // One normalized byte per vertex, including cut shoreline vertices.
+  // Wet galleries still need the same material on both sides of a cut.
   const grid=options.regional?new T.BufferAttribute(new Uint8Array(bed.count),1,true):null
   if(grid&&options.gridWeight){
     for(const [j,row] of lattice.stations.entries()){
       const value=Math.round(255*options.gridWeight(row*cylinderStep))
       grid.array.fill(value,j*lattice.span,(j+1)*lattice.span)
     }
+    if(shore)for(const [i,{a,b,t}]of shore.joins.entries())
+      grid.array[shore.baseCount+i]=Math.round(grid.array[a]!*(1-t)+grid.array[b]!*t)
   }
   // A box covers the actual warped vertices of each complete axial strip.
   // No assumptions about tube direction, radius, camera, or what's land.

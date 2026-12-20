@@ -46,19 +46,21 @@ export const habitatFragment=`
     uniform bool reduced;
   #endif
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
-  float line(float q,float width){
-    float px=max(.00001,fwidth(q));
-    float d=abs(fract(q+.5)-.5);
-    return (1.-smoothstep(width-px*.5,width+px*.5,d))*(1.-smoothstep(.22,.6,px));
-  }
-  vec3 gridDeck(vec2 uv){
-    // Both periods divide the full circumference and the axial rebase.
-    vec2 cell=uv*vec2(32.,16.);
-    float joint=max(line(cell.x,.014),line(cell.y,.014));
-    float rail=line(cell.x*.25,.012);
-    float hoop=line(cell.y*.125,.012);
-    float white=.95+.05*cos(6.283185*cell.x*.25);
-    return vec3(white*(1.-max(joint,max(rail,hoop))));
+  vec3 galleryLight(vec2 uv,vec3 n,vec3 up,vec3 sun,float height){
+    // Recess markers and reflected light on the actual broad wall ribs.
+    // No grid, longitudinal strip, or added draw calls.
+    float facet=1.-clamp(dot(n,up),0.,1.);
+    float key=max(0.,dot(n,sun));
+    float crest=smoothstep(9400.,31000.,height);
+    // Whole angular and axial periods agree at the tile and chart seams.
+    float wear=fleck(vec2(25.*uv.x+7.*uv.y,13.*uv.x-19.*uv.y)+height*.000021);
+    float broad=.5+.5*cos(6.283185*(2.*uv.x+uv.y));
+    float broken=smoothstep(.15,.69,cos(6.283185*(5.*uv.x-2.*uv.y))+.33*wear);
+    float access=smoothstep(.83,.99,broad)*broken*crest*facet;
+    float trim=smoothstep(.28,.69,facet+.26*wear);
+    vec3 base=mix(vec3(.19,.27,.30),vec3(.36,.50,.54),.49*crest+.33*trim+.11*broad);
+    vec3 light=base*(.54+.58*key+.38*wear)+vec3(.14,.19,.25)*facet;
+    return mix(light,vec3(.72,.53,.28),access*.46);
   }
   void main(){
     vec3 up=normalize(upDraft);
@@ -82,8 +84,8 @@ export const habitatFragment=`
     vec2 uv=vec2(station.x,station.y/65.536);
     #ifndef WATER
     if(connector>.999){
-      vec3 panel=gridDeck(uv);
-      gl_FragColor=vec4(mix(panel,vec3(1.),smoothstep(120000.,620000.,dist)),1.);
+      vec3 panel=galleryLight(uv,n,up,sun,altitude);
+      gl_FragColor=vec4(mix(panel,${rgb(habitatSky)},smoothstep(1100000.,${habitatHorizon}.,dist)),1.);
       return;
     }
     #endif
@@ -204,7 +206,7 @@ export const habitatFragment=`
     vec3 haze=mix(scatter,${rgb(habitatSky)},smoothstep(290000.,860000.,path));
     color=mix(color,haze,air*(.43-.16*middle*acrossWall));
     #ifndef WATER
-    if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
+    if(connector>0.)color=mix(color,galleryLight(uv,n,up,sun,altitude),connector);
     #endif
     gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1240000.,990000.,distanceScale),${habitatHorizon}.,dist)),1.);
   }
