@@ -4,7 +4,7 @@ import { provinces } from './cylinderTubeLandscape'
 // At this distance the shell is completely lost in the same light as the
 // open axis. Use the identical cutoff for CPU culling and the final fade.
 export const habitatHorizon=1_560_000
-export const habitatSky=0xe4edf0
+export const habitatSky=0xb3ccdb
 const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5)).join(',')+')'
 
 // Interpolate the broad soil and mineral palette per vertex. Keep deposits,
@@ -90,7 +90,10 @@ export const habitatFragment=`
     // Match the axial period to broad features around the shell. Only
     // use integer turns so tile rebases and the angular wrap stay exact.
     float nearDetail=1.-smoothstep(54000.,380000.,dist);
-    float cloud=fleck(vec2(uv.x*29.+uv.y,uv.y-uv.x*19.)+altitude*.000006);
+    // Two oblique scales with integral periods meet across the wrap.
+    float province=fleck(vec2(7.*uv.x-uv.y,5.*uv.x+2.*uv.y)+altitude*.000003);
+    float cloud=.57*fleck(vec2(uv.x*29.+uv.y,uv.y-uv.x*19.)+
+      vec2(.38,-.27)*province+altitude*.000006)+.43*province;
     float vein=fleck(vec2(92.*uv.x-uv.y*3.,4.*uv.y+uv.x*57.)
       +vec2(.14,-.21)*cloud+altitude*vec2(.000012,-.000016))*(.38+.62*nearDetail);
     #ifdef WATER
@@ -199,7 +202,7 @@ export const habitatFragment=`
     float middle=smoothstep(32000.,195000.,path)*(1.-smoothstep(260000.,580000.,path));
     vec3 scatter=mix(vec3(.43,.66,.84),vec3(.66,.76,.82),acrossWall);
     vec3 haze=mix(scatter,${rgb(habitatSky)},smoothstep(290000.,860000.,path));
-    color=mix(color,haze,air*(.71-.22*middle*acrossWall));
+    color=mix(color,haze,air*(.43-.16*middle*acrossWall));
     #ifndef WATER
     if(connector>0.)color=mix(color,mix(gridDeck(uv),vec3(1.),smoothstep(120000.,620000.,dist)),connector);
     #endif

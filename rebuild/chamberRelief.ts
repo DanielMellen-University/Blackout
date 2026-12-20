@@ -51,12 +51,27 @@ export function landform(row:ReturnType<typeof reliefRow>,angle:number,z:number,
     return 1100+2200*shelf+460*mass+170*fold+110*cut+
       ramp(.37,.87,bank+.43*mass)*(22000+11000*mass+detail)*scale
   }
-  if(zone===4)return mix(plain,rolling,.24+.52*shelfEdge)+3600*sin(3*angle+phase)
-  if(zone===8)return 7900+8800*mass+2700*fold+700*cut+17200*country+17000*terrace
+  if(zone===4){
+    // Meander inside a much broader alluvial floor. The outer bank
+    // rises first, leaving space to cut across the inside of each bend.
+    const river=sin(2*angle+phase+.52*sin(z/129000)+.19*mass)
+    const distance=abs(river)
+    const bankHeight=ramp(.17,.82,distance)*(.34+.56*shelfEdge)
+    return mix(plain,rolling,bankHeight)-9600*(1-ramp(.04,.19,distance))
+      +bankHeight*11000*(1+.48*river)
+  }
+  if(zone===8){
+    const wind=angle*7+z/61000+.63*mass+.28*fold
+    const dune=sin(wind)+.32*sin(2*wind+.27)
+    return 10600+3700*mass+1300*fold+400*cut+13500*country+8100*dune
+  }
   if(zone===3&&naturalNarrow){
     // A submerged saddle separates the islands even when the tide is low.
     const chain=sin(5*angle+phase+.69*mass)*.34+mass+.36*fold
-    const island=ramp(-.19,.52,chain)
+    // Stagger the breaks in adjacent island chains. Submerged channels
+    // carry all the way through the shoulder of an island.
+    const strait=abs(sin(3*angle-phase+z/96000+.25*fold))
+    const island=ramp(-.28,.45,chain)*ramp(.08,.43,strait)
     return -6900+island*(8600+min(52000,.50*relief)*island+detail)
   }
   const branch=abs(sin(2*angle+phase+.56*mass+.12*fold))
@@ -84,5 +99,9 @@ export function landform(row:ReturnType<typeof reliefRow>,angle:number,z:number,
     *(.46+.74*prominence)
   const basin=zone===0?mix(-2300+700*mass,low+detail,shelfEdge):low
   const ranges=max(giant*.92,alpine,zone===0?.54:.25*(1-flats))
-  return basin+ranges*(.40+.60*ramp(91000,142000,relief))*min(relief,395000)*shoulder*max(0,height)
+  // Cut transverse saddles through the crest, with a long sloping
+  // approach on each side. Keep the foothills continuous below them.
+  const notch=abs(sin(z/231000+phase*.53+angle+1.4))
+  const saddle=.23+.77*ramp(.04,.40,notch)
+  return basin+saddle*ranges*(.40+.60*ramp(91000,142000,relief))*min(relief,395000)*shoulder*max(0,height)
 }
