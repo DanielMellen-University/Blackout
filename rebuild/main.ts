@@ -4,8 +4,8 @@ import { flightSound } from './flightSound'
 import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
-import { advance, start, cruise, nitroMax, assistDelay } from './race.ts'
-import { boostSeconds } from './habitatDynamics'
+import { advance, start, cruise, nitroMax } from './race.ts'
+import { boostSeconds,habitatCruise,habitatNitro } from './habitatDynamics'
 import { selectRebuildWorld } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
@@ -20,7 +20,7 @@ const previewLink=variableTube&&params.get('preview')==='variable-cylinder'
 const place=previewLink?'Variable cylinder preview':'Random World'
 document.title='Blackout · '+place
 const lowQuality=isCylinder&&params.get('quality')==='low'
-const cruiseSpeed=isCylinder?cylinderPace.cruise:cruise
+const cruiseSpeed=variableTube?habitatCruise:isCylinder?cylinderPace.cruise:cruise
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
 const viewScaleKey='blackout.view-scale'
 let reducedPixels=lowQuality
@@ -260,7 +260,7 @@ if(isCylinder){
     resize()
   })
 }
-const objective='A/D turn left and right. W/S pitch. Q/E roll. Shallow banks ease level after '+assistDelay+' seconds.'
+const objective='A/D turn left and right. W/S pitch. Q/E roll. Use Q/E to level your wings manually.'
 if(previewLink){
   const exit=document.createElement('button')
   exit.type='button';exit.id='exit-tube-preview';exit.textContent='Exit cylinder preview'
@@ -284,7 +284,7 @@ function hudText(node:HTMLElement){
 }
 const habitatFlight=cylinder?.flight.model==='habitat'
 views.smoothTurns=habitatFlight
-const maxBoost=habitatFlight?11000:isCylinder?cylinderPace.nitroMax:nitroMax
+const maxBoost=habitatFlight?habitatNitro:isCylinder?cylinderPace.nitroMax:nitroMax
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
 if(isCylinder){

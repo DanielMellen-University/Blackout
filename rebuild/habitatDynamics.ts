@@ -2,7 +2,8 @@ import { Quaternion,Vector3 } from 'three'
 import type { start } from './race'
 
 export const habitatScale=24
-export const habitatCruise=3000
+export const habitatCruise=10000
+export const habitatNitro=15000
 export const boostSeconds=5
 export const levelAfter=3
 type Jet=ReturnType<typeof start>
@@ -27,7 +28,7 @@ const follow=(from:number,to:number,rate:number,dt:number)=>to+(from-to)*exp(-ra
 
 /** Integrate body angular velocity as a single local rotation. Wing lean
  * represents the lateral load. Manual roll rotates the control frame. */
-export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:number,dt:number,gravity:number){
+export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:number,dt:number){
   const inputs=j.command
   inputs.x=pressure(inputs.x,pitch,dt,.36)
   inputs.y=pressure(inputs.y,turn,dt,.36)
@@ -39,16 +40,6 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   j.pitchRate=1.32*authority*response(inputs.x)
   j.rollRate=1.65*response(inputs.z)
   j.steer=inputs.y
-  if(j.inGrid||turn||roll)j.levelDelay=levelAfter
-  else if(Number.isFinite(j.levelDelay)){
-    j.levelDelay-=dt
-    if(j.levelDelay<=0){
-      const {x,y,z,w}=j.attitude
-      const tilt=Math.atan2(2*(x*y+w*z),1-2*(x*x+z*z))
-      if(abs(j.pitch)>1.35||abs(tilt)>.96||abs(tilt)<.0001)j.levelDelay=Infinity
-      else j.rollRate-=tilt*2*min(1,-j.levelDelay/.35)
-    }
-  }
   j.bank+=j.rollRate*dt
   axis.set(-j.pitchRate,yawRate,j.rollRate)
   const rate=axis.length()
@@ -60,28 +51,14 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   j.lean=follow(j.lean,-.83*Math.tanh(yawRate*.56),roll?10:6,dt)
   j.hullPose.copy(j.attitude).multiply(rotation.setFromAxisAngle(nose,j.lean))
 
-  // Velocity turns toward the nose. A high-speed pull carries a little
-  // more momentum, but releasing a short tap settles within a few frames.
-  // Leave a small untrimmed load even at cruise. Bank tilts lift off the local
-  // vertical and braking reduces it with dynamic pressure. Retain sink
-  // velocity through the recovery instead of changing pitch for the pilot.
-  const q=j.hullPose
-  const lift=.915*(1-2*(q.x*q.x+q.z*q.z))*min(1,speedRatio**2)
-  const sinkDamping=1.3+max(0,lift)
-  // Coast with any inherited radial velocity. A connector must not
-  // arrest a descent, amplify it or substitute an automatic pitch input.
-  if(!j.inGrid)j.sink=follow(j.sink,gravity*(1-lift)/sinkDamping,sinkDamping,dt)
-  // Only climbing or diving under pilot power changes the speed trim.
-  const climb=target.y
-  target.y-=j.sink/(habitatScale*j.speed)
   j.direction.lerp(target.normalize(),1-exp(-dt*38/authority)).normalize()
   if(power<=0)j.boostReleased=true
   j.burning=power>0&&j.boostReleased&&j.reserve>0
-  const resistance=16*load+gravity*climb/habitatScale
+  const resistance=16*load
   if(j.burning){
     const burn=min(dt,j.reserve)
     j.reserve=max(0,j.reserve-burn)
-    j.speed+=(1150+155*speedRatio-resistance)*burn
+    j.speed=min(habitatNitro,j.speed+(1150+155*speedRatio-resistance)*burn)
     if(j.reserve<1e-9){j.reserve=0;j.boostReleased=false;j.burning=false}
   }else{
     j.reserve=min(boostSeconds,j.reserve+dt*boostSeconds/20)
