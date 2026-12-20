@@ -23,6 +23,8 @@ The departure valley gives new pilots a clear first leg. Beyond it, each zone pi
 | Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
 | Dry country | Long dunes, layered mesas and pale basins each have a different silhouette. |
 
+Some provinces have a larger landmark with two routes through it: a fjord around a long peninsula, a broad ridge with two saddles, or a mesa bowl with two channels. Look for the fork before descending. A higher approach lets you choose the more open side, and some zones deliberately keep long quiet stretches.
+
 Rare long open-water sites still have clear passages. Transfer galleries join the natural zones: a ribbed viaduct, a banked crescent or twin bays. Their supports grow from the wall rather than hanging across the flight path. The transition keeps slopes and shoreline detail instead of flattening everything into a white grid. Look for muted slate and warm recesses, with the next zone visible beyond.
 
 ## How the world streams

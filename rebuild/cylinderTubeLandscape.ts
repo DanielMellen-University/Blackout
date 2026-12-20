@@ -4,6 +4,7 @@ import { biome,landform,reliefRow } from './habitat/chamberRelief'
 import { climateAt,climateFor,climateProgress } from './habitat/zoneClimate'
 import { reliefScale,zoneLandform } from './habitat/zoneLandforms'
 import { galleryBed,galleryBoundary,galleryPlan,galleryVisibility } from './habitat/transferGallery'
+import { landmarkHeight,landmarkPlan } from './habitat/zoneLandmarks'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -82,7 +83,9 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
         l:{climate:climateFor(seed,left.id,left.tier),progress:climateProgress(left,z),tier:left.tier,scale:reliefScale(radius,left.tier)},
         r:{climate:climateFor(seed,right.id,right.tier),progress:climateProgress(right,z),tier:right.tier,scale:reliefScale(radius,right.tier)}}
     }
-    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    const feature=natural&&climateZone&&!gallery&&!site?landmarkPlan(seed,natural,climateZone):null
+    const landmark=feature&&abs(z-feature.middle)<feature.half?feature:null
+    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,landmark,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -210,7 +213,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
       bed=mix(bed,local.bed,keepDeparture)
       material=mix(material,local.climate,keepDeparture)
     }
-    const native=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,bed,mass,fold,cut):bed
+    const relief=s.landmark?mix(landmarkHeight(s.landmark,z,angle,s.radius,bed,fold),bed,keepDeparture):bed
+    const native=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,relief,mass,fold,cut):relief
     const height=s.gallery?galleryBed(s.gallery.plan,z,angle,native,s.relief,s.radius):native
     // Leave a positive central flight envelope even at the largest
     // summits. The gradual knee also prevents clipped plateau tops.
