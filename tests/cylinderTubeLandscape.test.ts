@@ -148,6 +148,23 @@ it.each([false,true])('allows a low turn or straight high pass on the basalt ben
   }
 },20000)
 
+// Start already at the cap to model a pilot arriving from a previous
+// stretch. A normal Launch has only reached ~13.5 km/s at the turn.
+it.each(['high','low','late'])('checks a full-speed basalt approach on the %s line',line=>{
+  const {jet,fly}=flightAt(517)
+  jet.speed=15000
+  const go=(frames:number,key?:string)=>fly(frames,key,true)
+  if(line==='high'){
+    go(3,'KeyW');go(14);go(3,'KeyS');go(22)
+  }else{
+    go(2,'KeyW');go(8);go(2,'KeyS');go(line==='late'?14:13)
+    go(4,'KeyA');go(1);go(4,'KeyD');go(8)
+  }
+  expect(jet.speed).toBe(15000)
+  expect(jet.state).toBe(line==='late'?'impact':'flying')
+  expect(jet.z).toBeGreaterThan(line==='late'?1500000:1860000)
+})
+
 it('keeps the contact mesh closed and the flight frame invertible through the tightest bends',()=>{
   const p=createHabitatProfile(616),field=createTubeLandscape(616,p)
   const w=createTubeWindow(p,field,0,{},2)
