@@ -70,6 +70,24 @@ describe('streamed tube worker packets',()=>{
     b.close()
     expect(m.stops).toBe(1)
   })
+  it('prepares either rim early and only adopts it at the rolling threshold',()=>{
+    for(const sign of [-1,1]){
+      const p=createTubeProfile(616,'twist'),f=createCylinderTerrain(616),m=mockPort()
+      const b=createTubeTilePrefetch(616,'twist',()=>m.port)
+      const w=createTubeWindow(p,f,.5*tubeTileSpan,{},3,'follow',b,true)
+      w.maintain(.5*tubeTileSpan,sign*240000)
+      const job=m.messages[1],id=4*sign
+      if(job?.type!=='build')throw new Error('Expected rim lookahead')
+      expect(job.spec.id).toBe(id)
+      m.deliver({type:'tile',token:job.token,data:buildTubeTileData(p,f,id),buildMs:12})
+      w.maintain((.5+sign*.07)*tubeTileSpan,sign*240000)
+      expect(w.tile(id)).toBeUndefined()
+      w.maintain((.5+sign*.14)*tubeTileSpan,sign*240000)
+      expect(w.stats().builds?.[0]).toMatchObject({id,source:'worker',needed:false})
+      expect(b.stats().dropped).toBe(0)
+      b.close()
+    }
+  })
   it('limits lookahead and can become permanently synchronous without changing tile identity',()=>{
     const m=mockPort(),b=createTubeTilePrefetch(73,'radius',()=>m.port)
     const spec=(id:number):TubeTileSpec=>({id,detailed:false,stitch:[false,false]})

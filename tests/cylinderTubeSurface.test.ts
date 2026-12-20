@@ -88,6 +88,7 @@ it('proves low flight clear of coarse boxes without losing nearby visible contac
     for(const arc of [-.02,.02,circumference*.219,circumference*.74]){
       const z=station+157,h=terrain.surface(arc,z)
       expect(terrain.clearsHull!(arc,h+150,z,25)).toBe(true)
+      expect(terrain.clearsHull!(arc,h+145,z+2,10)).toBe(true)
       expect(terrain.clearsHull!(arc,h+2,z,25)).toBe(false)
       expect(terrain.clearsHull!(arc,h-4,z,25)).toBe(false)
       expect(terrain.clearsHull!(arc,h+12000,lattice.stations[0]!*cylinderStep+.5,25)).toBe(false)

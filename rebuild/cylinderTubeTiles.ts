@@ -153,6 +153,12 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     const fraction=z/tubeTileSpan-owner
     if(fraction>.60&&(!rolling||velocity>0))add(owner+radius+1,false)
     else if(fraction<.40&&(!rolling||velocity<0))add(owner-radius-1,false)
+    else if(rolling&&prefetch&&fraction>=.40&&fraction<=.60&&velocity!==0){
+      // Prepare the outer tile before the next detail shift competes for
+      // the worker's single ready slot. Adoption still uses the same rim.
+      const ahead=owner+Math.sign(velocity)*(radius+1)
+      if(!tiles.has(ahead))prefetch.request(spec(ahead))
+    }
     return tiles.get(owner)!
   }
   // Meter-scale grace only for closed, shared borders. This is not a

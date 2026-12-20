@@ -69,7 +69,7 @@ export function restoreTubeLattice(data:TubeLatticeData):TubeLattice{
   return {...data,signed:signedBed(data.bed),faces:faceReader(data.span,data.rows,data.stitch)}
 }
 
-type Bounds={box:Box3;x0:number;x1:number;z0:number;z1:number;children?:readonly [Bounds,Bounds]}
+type Bounds={box:Box3;cells?:Box3[];x0:number;x1:number;z0:number;z1:number;children?:readonly [Bounds,Bounds]}
 const vertex=(dst:Vector3,a:Float32Array,i:number)=>dst.set(a[3*i]!,a[3*i+1]!,a[3*i+2]!)
 export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?:TubeShore){
   const {span,rock,water,origin,signed}=lattice
@@ -120,12 +120,31 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     for(let j=s.landAt[i]!;j<s.landAt[i+1]!;j+=3)test(s.landFaces[j]!,s.landFaces[j+1]!,s.landFaces[j+2]!,s.rock,false,true)
     for(let j=s.waterAt[i]!;j<s.waterAt[i+1]!;j+=3)test(s.waterFaces[j]!,s.waterFaces[j+1]!,s.waterFaces[j+2]!,s.water,true,true)
   }
+  // A leaf spans several kilometres. Build tighter boxes only where
+  // exact hull rays actually land. Keep original cell and triangle order.
+  function cellBoxes(n:Bounds){
+    if(n.cells)return n.cells
+    const cells:Box3[]=[]
+    const s=shore!
+    for(let j=n.z0;j<n.z1;j++)for(let i=n.x0;i<n.x1;i++){
+      const face=(j*lattice.columns+i)*2,box=new Box3()
+      for(let k=s.landAt[face]!;k<s.landAt[face+2]!;k++)
+        box.expandByPoint(vertex(scratch,s.rock,s.landFaces[k]!))
+      for(let k=s.waterAt[face]!;k<s.waterAt[face+2]!;k++)
+        box.expandByPoint(vertex(scratch,s.water,s.waterFaces[k]!))
+      cells.push(box.expandByScalar(.06))
+    }
+    return n.cells=cells
+  }
   function visit(n:Bounds,bare:boolean){
     if(!ray.intersectBox(n.box,boxHit))return
     if(!n.box.containsPoint(ray.origin)&&boxHit.distanceToSquared(ray.origin)>nearest)return
     if(n.children){visit(n.children[0],bare);visit(n.children[1],bare);return}
+    const cells=shore&&!bare?cellBoxes(n):null
+    let index=0
     for(let j=n.z0;j<n.z1;j++)for(let i=n.x0;i<n.x1;i++){
-      if(shore&&!bare){
+      if(cells){
+        if(!ray.intersectsBox(cells[index++]!))continue
         const n=(j*lattice.columns+i)*2
         joinedFace(n);joinedFace(n+1);continue
       }
@@ -177,8 +196,11 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     // neighboring slopes and even submerged bed, not a solid obstacle.
     // Only the exact submitted surface can veto this cheap sphere check.
     possibleLeaf=true
+    const cells=shore?cellBoxes(n):null
+    let index=0
     for(let j=n.z0;j<n.z1;j++)for(let i=n.x0;i<n.x1;i++){
       if(shore){
+        if(cells![index++]!.distanceToPoint(probe)>reach)continue
         const face=(j*lattice.columns+i)*2,end=face+2
         const land=shore.landFaces,wet=shore.waterFaces
         for(let k=shore.landAt[face]!;k<shore.landAt[end]!;k+=3)
@@ -195,6 +217,18 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
     }
     return false
   }
+  // A streamed surface owns its immutable mesh and its own certificate.
+  // A smaller sphere strictly contained in air is also clear. Test the
+  // actual projected centre each time, including through bends.
+  const clearCenter=new Vector3()
+  let clearRadius=0
+  function clearSphere(u:number,h:number,z:number,radius:number){
+    possibleLeaf=false
+    if(any(root,radius,radius*radius))return false
+    if(!possibleLeaf)return true
+    const center=cast(u,z)
+    return center!==null&&h>center.height+.02
+  }
   const terrain:TerrainQuery={
     height(u,z){return cast(u,z,true)?.height??ground(u,z).height},
     surface:(u,z)=>ground(u,z).height,
@@ -209,14 +243,19 @@ export function createTubeSurface(profile:TubeProfile,lattice:TubeLattice,shore?
       const world=tubePoint(profile.section(z),u/cylinderRadius,h)
       probe.set(world[0]-origin[0],world[1]-origin[1],world[2]-origin[2])
       const padded=reach+.08
-      possibleLeaf=false
-      if(any(root,padded,padded*padded))return false
-      if(!possibleLeaf)return true
-      // If we refined the broad phase, establish that the sphere center
-      // is on the air side. Since the joined surface is continuous and
-      // no face intersects the padded sphere, the whole sweep is clear.
-      const center=cast(u,z)
-      return center!==null&&h>center.height+.02
+      if(shore&&padded<32){
+        const spare=clearRadius-padded
+        if(spare>0&&probe.distanceToSquared(clearCenter)<spare*spare)return true
+        // Amortize the two-metre samples, never crossing a tile rim.
+        // Failure of the larger test says nothing about the real hull.
+        const radius=128
+        if(z-radius>=min&&z+radius<=max&&clearSphere(u,h,z,radius)){
+          clearCenter.copy(probe)
+          clearRadius=radius
+          return true
+        }
+      }
+      return clearSphere(u,h,z,padded)
     }
   }
   return {cast,terrain}
