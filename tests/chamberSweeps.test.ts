@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
-import {Vector3} from 'three'
+import {Quaternion,Vector3} from 'three'
 import {createHabitatProfile,tubePoint} from '../rebuild/cylinderTubeProfile'
+import {createTubeFlight} from '../rebuild/cylinderTubeFlight'
 import {createHabitatMotion} from '../rebuild/habitatMotion'
 import {cylinderRadius} from '../rebuild/cylinderCoordinates'
 
@@ -31,7 +32,7 @@ it('keeps the entire bed inside the bend radius and clear of the handoff',()=>{
 })
 
 it('conserves metres across curved chambers, including inside and outside lines in reverse',()=>{
-  const p=createHabitatProfile(34),motion=createHabitatMotion(p,()=>{})
+  const p=createHabitatProfile(34),local=createTubeFlight(p,[0,0,0]),motion=createHabitatMotion(p,local)
   const position=(q:{x:number;y:number;z:number})=>new Vector3(...tubePoint(p.section(q.z),q.x/cylinderRadius,q.y))
   for(let id=-6;id<=8;id++){
     const {sweeps,hi}=p.byId(id)
@@ -43,7 +44,8 @@ it('conserves metres across curved chambers, including inside and outside lines 
         const q={x,y:4000,z},point=position(q)
         motion.move(q,0,0,240)
         expect(position(q).distanceTo(point)).toBeCloseTo(240,3)
-        motion.move(q,0,0,-240)
+        const back=point.clone().sub(position(q)).applyQuaternion(local.orientation(q,new Quaternion()).invert())
+        motion.move(q,back.x,back.y,back.z)
         expect(q.z).toBeCloseTo(z,5)
       }
     }

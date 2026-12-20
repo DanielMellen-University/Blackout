@@ -48,7 +48,7 @@ it.each([-1,1])('keeps the pilot in control across the water toward %i',dir=>{
   const z=mid-dir*half
   const {terrain,maintain}=createTubeWindow(profile,field,z,{},3,'follow')
   const space=createTubeFlight(profile,profile.section(z).center)
-  const flight=createHabitatMotion(profile,space.flight.offset)
+  const flight=createHabitatMotion(profile,space)
   for(const boost of [false,true]){
     maintain(z,0)
     const jet=start(boost?15000:10000)

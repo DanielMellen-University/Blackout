@@ -120,12 +120,15 @@ const hull = [
 const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 // One allocation-free batch per sweep step, checked in the original hull order.
 export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
+type ChartPoint={x:number;y:number;z:number}
 export interface FlightSpace {
   model?:'habitat'
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
   travelScale?:1|4|8|24
   inGrid?(station:number):boolean
+  /** Rotation from the current local chart axes to inertial world axes. */
+  frameAt?(p:ChartPoint,out:Quaternion):Quaternion
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }
@@ -134,11 +137,15 @@ const sample = new Vector3()
 const xz = new Float64Array(2*hull.length)
 const bottoms = new Float64Array(hull.length)
 const surfaces = new Float64Array(hull.length)
-function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:FlightSpace){
+const fromFrame=new Quaternion(),toLocal=new Quaternion(),contactFrame=new Quaternion()
+function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:FlightSpace,
+  frameFrom?:Quaternion, startHull?:Quaternion){
   if(terrain.clearsHull?.(p.x,p.y,p.z,hullReach))return
+  const pose=frameFrom&&startHull&&space?.frameAt
+    ?space.frameAt(p,contactFrame).invert().multiply(frameFrom).multiply(startHull):p.hullPose
   for (let i=0; i<hull.length; i++) {
     const {offset,radius}=hull[i]!
-    sample.copy(offset).applyQuaternion(p.hullPose)
+    sample.copy(offset).applyQuaternion(pose)
     if(space)space.offset(p,sample)
     else {sample.x+=p.x;sample.y+=p.y;sample.z+=p.z}
     xz[2*i]=sample.x
@@ -169,15 +176,29 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
     stepHabitat(p,turn,pitch,roll,power,dt)
     const distance=.5*(before+p.speed)*dt*space.travelScale!
     const {x,y,z}=p
+    const frameFrom=space.frameAt?.(p,fromFrame)
     const clear=terrain.clearsHull?.(x,y,z,hullReach+distance+.1)
     const n=clear?1:Math.ceil(distance/2)
     for(let k=1;k<=n;k++){
       const length=distance*k/n
       p.x=x;p.y=y;p.z=z
       space.move(p,p.direction.x*length,p.direction.y*length,p.direction.z*length)
-      if(!clear)contact(p,terrain,space)
-      if(p.impact){p.time+=dt*k/n;return}
+      if(!clear)contact(p,terrain,space,frameFrom,p.hullPose)
+      if(p.impact){p.time+=dt*k/n;break}
     }
+    if(frameFrom&&space.frameAt){
+      // Keeping the same *local* clockwork quaternion rotates the
+      // aircraft with the shell. Carry all physical axes into the new
+      // local frame instead; their world-space values are unchanged.
+      space.frameAt(p,toLocal).invert().multiply(frameFrom)
+      p.attitude.premultiply(toLocal).normalize()
+      p.hullPose.premultiply(toLocal).normalize()
+      p.direction.applyQuaternion(toLocal).normalize()
+      aim.copy(nose).applyQuaternion(p.attitude)
+      p.pitch=Math.asin(min(1,max(-1,aim.y)))
+      if(Math.abs(aim.y)<.99999999)p.yaw=Math.atan2(aim.x,aim.z)
+    }
+    if(p.impact)return
     p.time+=dt
   }
 }

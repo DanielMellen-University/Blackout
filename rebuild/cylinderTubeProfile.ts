@@ -81,12 +81,11 @@ export function createHabitatProfile(seed:number){
   function knot(id:number){
     const station=id===0?0:id*habitatSpan+(unit(id,21)-.5)*2_100_000
     const pinch=unit(id,22)
-    const throat=pinch<.62?15000+15000*pinch/.62:30000+30000*(pinch-.62)/.38
-    // Vary sharpness inversely with the inner radius. Every bend loses
-    // exactly the same axial distance, avoiding any integrated drift.
-    // A gentler, longer connector still consumes the same projection.
-    const long=id!==0&&unit(id,26)<.28
-    const angle=long?.42+.07*unit(id,35):.77-.27*pinch
+    const throat=46000+13000*pinch
+    // Free inertial flight does not follow the tube's tangent. Use wider,
+    // longer bends that can be flown by hand even when entering at the
+    // nitro limit. Keep the same fixed axial loss and seeded stations.
+    const angle=.375+.045*unit(id,35)
     const leg=projectionLoss/(4*(1-Math.sin(angle)/angle))
     const turnRadius=leg/angle,bearing=turn*unit(id,24)
     return {id,station,throat,angle,leg,turnRadius,run:turnRadius*Math.sin(angle),
