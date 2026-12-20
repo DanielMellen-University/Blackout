@@ -9,6 +9,7 @@ import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { buildTubeTileData,createTubeWindow } from '../rebuild/cylinderTubeTiles'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
+import { galleryNames,galleryPlan } from '../rebuild/habitat/transferGallery'
 
 it('keeps water and wrap exact while making only broad chambers tall enough for major alpine relief',()=>{
   const a=new Float32Array(3),b=new Float32Array(3),c=new Float32Array(3),habitats=new Set<string>()
@@ -36,28 +37,49 @@ it('keeps water and wrap exact while making only broad chambers tall enough for 
     }
   }
   expect(water).toBeGreaterThan(100)
-  expect(habitats).toEqual(new Set(['grid','water','ocean','archipelago','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes']))
+  expect(habitats).toEqual(new Set(['water','ocean','archipelago','glacier','fjord','highland','karst','prairie','basalt','canyon','salt-pan','dunes',...galleryNames]))
   expect(highest).toBeGreaterThan(88_000)
 })
 
-it('lines each bend with the same level dry deck across the zone boundary',()=>{
+it('joins both zones with deterministic, sculpted and open transfer galleries',()=>{
+  const kinds=new Set<string>(),before=new Float32Array(3),after=new Float32Array(3),edge=new Float32Array(3)
   for(const seed of [616,73,43819]){
     const profile=createHabitatProfile(seed),land=createTubeLandscape(seed,profile)
     for(const id of [-2,0,1,3]){
-      const left=profile.byId(id-1),right=profile.byId(id)
-      for(const z of [left.hi,(left.hi+right.start)/2,right.start,(right.lo+right.start)/2,right.lo]){
-        expect(land.gridWeight(z)).toBe(1)
-        for(let i=0;i<32;i++){
-          const sample=land.habitatAt(i*cylinderRadius*Math.PI/16,z)
-          expect(sample.habitat).toBe('grid')
-          expect(sample.height).toBe(1200)
-          expect(sample.waterLevel).toBeLessThan(sample.height)
-        }
+      const gate=profile.byId(id).a
+      expect(gate).toEqual(profile.byId(id-1).b)
+      const gallery=galleryPlan(seed,gate)
+      kinds.add(gallery.name)
+      expect(land.gridWeight(gate.station)).toBe(1)
+      expect(land.gridWeight(gate.station-gate.half*1.21)).toBe(0)
+      expect(land.gridWeight(gate.station+gate.half*1.21)).toBe(0)
+      const rows=[-.65,-.30,0,.30,.65].map(d=>Math.round((gate.station+d*gate.half)/cylinderStep))
+      let low=Infinity,high=-Infinity
+      for(const row of rows)for(let i=0;i<cylinderColumns;i+=577){
+        const z=row*cylinderStep
+        land.renderSample(i,row,before,0)
+        land.renderSample(i-cylinderColumns,row,after,0)
+        expect(before).toEqual(after)
+        expect(before[0]!).toBeLessThan(.61*profile.radiusAt(z))
+        expect(land.habitatAt(i*cylinderStep,z).habitat).toBe(gallery.name)
+        low=Math.min(low,before[0]!);high=Math.max(high,before[0]!)
       }
-      expect(land.gridWeight(right.lo+21000)).toBeCloseTo(.5)
-      expect(land.gridWeight(right.lo+105000)).toBe(0)
+      expect(high-low).toBeGreaterThan(6500)
+      const seam=Math.floor(gate.station/cylinderStep)
+      for(let i=0;i<cylinderColumns;i+=577){
+        // Compare the seam to neighboring slopes rather than assuming
+        // the local wall is flat. A vertical seam would dwarf both.
+        land.renderSample(i,seam-1,before,0);land.renderSample(i,seam+1,after,0)
+        land.renderSample(i,seam-3,edge,0)
+        const left=Math.abs(edge[0]!-before[0]!)
+        land.renderSample(i,seam+3,edge,0)
+        const right=Math.abs(edge[0]!-after[0]!)
+        expect(Math.abs(before[0]!-after[0]!)).toBeLessThan(Math.max(left,right)+4)
+        expect(Math.abs(before[1]!-after[1]!)).toBeLessThan(.002)
+      }
     }
   }
+  expect(kinds).toEqual(new Set(galleryNames))
 })
 
 it('gives separately built fine and coarse tiles exactly the same shared regional seam',()=>{
