@@ -5,6 +5,7 @@ import { climateAt,climateFor,climateProgress } from './habitat/zoneClimate'
 import { reliefScale,zoneLandform } from './habitat/zoneLandforms'
 import { galleryBed,galleryBoundary,galleryPlan,galleryVisibility } from './habitat/transferGallery'
 import { landmarkHeight,landmarkPlan } from './habitat/zoneLandmarks'
+import { departureLandform,departureMaterial,departureRoute,routeRow } from './habitat/departureRoutes'
 import { circumference,cylinderRadius,cylinderStep,deltaArc,wrapArc } from './cylinderCoordinates'
 import { impactHeight,impactRow,provinceHeight,terrace } from './cylinderTubeGeology'
 import { passRow,shapePass } from './cylinderTubePasses'
@@ -85,7 +86,9 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     }
     const feature=natural&&climateZone&&!gallery&&!site?landmarkPlan(seed,natural,climateZone):null
     const landmark=feature&&abs(z-feature.middle)<feature.half?feature:null
-    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,landmark,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    const departurePlan=natural?.id===0&&climateZone&&d>=-355000&&d<1900000?departureRoute(seed,climateZone.family,peak):null
+    const departure=departurePlan?routeRow(departurePlan,d):null
+    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,landmark,departure,departurePlan,departureDistance:d,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -213,7 +216,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
       bed=mix(bed,local.bed,keepDeparture)
       material=mix(material,local.climate,keepDeparture)
     }
-    const relief=s.landmark?mix(landmarkHeight(s.landmark,z,angle,s.radius,bed,fold),bed,keepDeparture):bed
+    const land=s.landmark?mix(landmarkHeight(s.landmark,z,angle,s.radius,bed,fold),bed,keepDeparture):bed
+    const cross=deltaArc(u,s.launch)*s.scale
+    const relief=s.departure?departureLandform(s.departure,cross,land,mass,fold,cut):land
+    if(s.departurePlan)material=departureMaterial(s.departurePlan,s.departureDistance,s.departure,cross,material,mass)
     const native=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,relief,mass,fold,cut):relief
     const height=s.gallery?galleryBed(s.gallery.plan,z,angle,native,s.relief,s.radius):native
     // Leave a positive central flight envelope even at the largest
