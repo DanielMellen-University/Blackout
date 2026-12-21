@@ -28,7 +28,8 @@ export const provinces=[
   {name:'fjord',soil:0x387e70,stone:0x324b63,snow:24800},
   {name:'highland',soil:0x819e43,stone:0x535961,snow:38500},
   {name:'karst',soil:0x349964,stone:0x637973,snow:55000},
-  {name:'prairie',soil:0xb1b64f,stone:0x857359,snow:58000},
+  // The lower grass treads stay distinct from the crest on wide shelves.
+  {name:'prairie',soil:0xb1b64f,stone:0x857359,snow:112000},
   // Wide basalt rims now rise hundreds of kilometres; keep their
   // recognizable dark shoulders below the snow on the highest crowns.
   {name:'basalt',soil:0x67566a,stone:0x39364a,snow:168000},
@@ -85,7 +86,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     // the travel cap. Higher native landforms arrive after the gallery.
     const hold=gate?max(1_460_000,gate.half*1.40):0
     const sculpt=gate?ramp(hold,hold+850000,abs(z-gate.station)):1
-    const volcanicSculpt=sculpt*ramp(1_850_000,2_620_000,abs(d))
+    const plateauSculpt=sculpt*ramp(1_850_000,2_620_000,abs(d))
     let gallery=null
     if(gate&&abs(z-gate.station)<gate.half*1.20){
       const left=habitat!.byId(gate.id-1),right=habitat!.byId(gate.id)
@@ -109,7 +110,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
       *(site?ramp(site.half+390000,site.half+750000,abs(z-site.mid)):1)
     const departurePlan=natural?.id===0&&climateZone&&d>=-355000&&d<1900000?departureRoute(seed,climateZone.family,peak):null
     const departure=departurePlan?routeRow(departurePlan,d):null
-    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,sculpt,volcanicSculpt,tier:natural?.tier??0,gallery,landmark,pass,passWeight,departure,departurePlan,departureDistance:d,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,sculpt,plateauSculpt,tier:natural?.tier??0,gallery,landmark,pass,passWeight,departure,departurePlan,departureDistance:d,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -228,8 +229,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     }
     function nativeBed(c:number,phase:number,tier:number,scale:ReturnType<typeof reliefScale>){
       const first=Math.floor(c),fraction=c-first
-      const a=zoneLandform(first,angle,z,s.radius,tier,phase,scale,mass,fold,cut,first===5?s.volcanicSculpt:s.sculpt)
-      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,tier,phase,scale,mass,fold,cut,first===4?s.volcanicSculpt:s.sculpt):a
+      const a=zoneLandform(first,angle,z,s.radius,tier,phase,scale,mass,fold,cut,first===4||first===5?s.plateauSculpt:s.sculpt)
+      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,tier,phase,scale,mass,fold,cut,first===3||first===4?s.plateauSculpt:s.sculpt):a
       return mix(a,b,fraction)
     }
     if(keepDeparture>0){
