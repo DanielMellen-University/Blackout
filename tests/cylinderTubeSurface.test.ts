@@ -7,6 +7,7 @@ import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createTubeScenery } from '../rebuild/cylinderTubeScenery'
 import { joinTubeShore } from '../rebuild/cylinderTubeShore'
 import { advance,start } from '../rebuild/race'
+import { airframeWorldLength,worldMetres } from '../rebuild/scale'
 
 function fixture(flooded=false){
   const profile=createTubeProfile(616,'twist'),station=1_375_000,col=64
@@ -35,6 +36,10 @@ it('raycasts the same submitted positions, wet triangle rule and wrap as the bro
       for(let k=0;k<3;k++)math.addScaledVector(vertex(data,hit.triangle[k]!),hit.bary[k]!)
       expect(point.distanceTo(math)).toBeLessThan(1e-6)
       expect(cast.terrain.agl(u,hit.height+810,z)).toBeCloseTo(810,9)
+      for(const [lengths,metres] of [[1,16],[1.5,24],[2,32]] as const){
+        const p={x:u,y:hit.height+lengths*airframeWorldLength,z}
+        expect(Math.round(worldMetres(cast.terrain.agl(p.x,p.y,p.z)))).toBe(metres)
+      }
       expect(cast.cast(u+circumference,z)!.height).toBeCloseTo(hit.height,7)
       expect(cast.terrain.clearsHull!(u,hit.height+.75,z,3)).toBe(false)
     }

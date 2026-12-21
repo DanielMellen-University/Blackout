@@ -6,6 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax } from './race.ts'
 import { boostSeconds,habitatCruise,habitatNitro } from './habitatDynamics'
+import { flightMetresPerSecond,worldMetres } from './scale'
 import { selectRebuildWorld } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
@@ -297,14 +298,16 @@ function transportFlightCamera(reset=false){
 const maxBoost=habitatFlight?habitatNitro:isCylinder?cylinderPace.nitroMax:nitroMax
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
-if(isCylinder){
-  const ticks=dial.querySelectorAll('.ticks span')
-  ticks[1]!.textContent=String(maxBoost/2)
-  ticks[2]!.textContent=String(maxBoost)
-}
+const travelScale=cylinder?.flight.travelScale??1
+const metricSpeed=(speed:number)=>Math.round(flightMetresPerSecond(speed,travelScale))
+const dialMax=isCylinder?maxBoost:cruise
+const ticks=dial.querySelectorAll('.ticks span')
+ticks[1]!.textContent=String(metricSpeed(dialMax/2))
+ticks[2]!.textContent=String(metricSpeed(dialMax))
+dial.toggleAttribute('data-wide-speed',metricSpeed(dialMax)>=100000)
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
-const speedReading=()=>Math.round(p.speed)
-const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(Math.max(0,clearance))
+const speedReading=()=>metricSpeed(p.speed)
+const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(worldMetres(Math.max(0,clearance)))
 if(tubeLoader&&params.get('previewStats')==='1'){
   const read=tubeLoader.snapshot
   Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
@@ -320,7 +323,7 @@ let shownCharge=-1
 if(habitatFlight){
   reserve.removeAttribute('aria-label')
   el('goal').textContent+=' Hold Left Shift for up to five seconds of boost. Release to recharge.'
-}else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
+}else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+metricSpeed(maxBoost)+' m/s. Release to coast.'
 if(habitatFlight)el('goal').textContent+=' Fly each bend by hand.'
 else if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
@@ -729,7 +732,7 @@ function frame(now:number){
       tank.style.transform='translateX('+(charge-100)+'%)'
     }
   }
-  const thrust=Math.min(1,p.speed/(cylinder?maxBoost:cruise))
+  const thrust=Math.min(1,p.speed/dialMax)
   if(thrust!==shownThrust){
     shownThrust=thrust
     dial.style.setProperty('--thrust',String(thrust))

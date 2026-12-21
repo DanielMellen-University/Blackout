@@ -11,6 +11,7 @@ import { tubeTileSpan } from './cylinderTubeTiles'
 import { createTubeTilePrefetch } from './cylinderTubeTilePrefetch'
 import { createRacer } from './racer'
 import { advance,start } from './race'
+import { flightMetresPerSecond,worldMetres } from './scale'
 
 const el=<ElementType extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as ElementType
 const streamed=document.body.hasAttribute('data-streamed')
@@ -50,8 +51,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.25))
 const camera=new T.PerspectiveCamera(64,1,.12,5000),farCamera=new T.PerspectiveCamera()
 const pos=new T.Vector3(),aim=new T.Vector3(),up=new T.Vector3(),right=new T.Vector3(),forward=new T.Vector3(),look=new T.Vector3()
 const axes=new T.Matrix4(),cameraPose={x:0,y:0,z:0}
-const meters=(n:number)=>Math.round(n).toLocaleString('en-CA')+' m'
-const kms=(n:number)=>(n*.001).toFixed(1)+' km'
+const meters=(n:number)=>Math.round(worldMetres(n)).toLocaleString('en-CA')+' m'
+const kms=(n:number)=>(worldMetres(n)*.001).toFixed(1)+' km'
 const keys=new Set<string>(),controls=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','Space'])
 const launch=el<HTMLButtonElement>('launch'),reset=el<HTMLButtonElement>('reset')
 let p=pilot(),state:'ready'|'flying'|'paused'|'impact'|'limit'|'error'='ready',dirty=true,last=0,status='Ready · isolated flight preview'
@@ -69,7 +70,7 @@ function pilot(){
 function stamp(){
   el('world').textContent='World '+seed+' · '+shape+' geometry · '+cylinderTraversalScale+'× travel · '
     +(detailed?'detailed survey':streamed?'streamed survey':'finite test corridor')
-  el('speed').textContent=Math.round(p.speed).toLocaleString('en-CA')+' m/s'
+  el('speed').textContent=Math.round(flightMetresPerSecond(p.speed,physics.flight.travelScale)).toLocaleString('en-CA')+' m/s'
   el('agl').textContent=meters(Math.max(0,terrain.agl(p.x,p.y,p.z)))
   el('diameter').textContent=kms(profile.radiusAt(p.z)*2)
   el('travel').textContent=kms(p.z-home)

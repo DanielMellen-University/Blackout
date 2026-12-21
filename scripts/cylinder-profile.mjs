@@ -5,6 +5,8 @@ import {join} from 'node:path'
 import {build,preview} from 'vite'
 import {chromium} from 'playwright-core'
 
+const calibrated=(nominal)=>Math.round(nominal*24*16/15.7)
+
 const args=process.argv.slice(2)
 assert(args.length<=1&&args.every(arg=>arg==='--hardware'),'Usage: npm run cylinder:profile [-- --hardware]')
 const hardware=args.includes('--hardware')
@@ -102,7 +104,7 @@ try{
     })
     assert.deepEqual(errors,[])
     assert.equal(run.rows.length,frameLimit)
-    assert(run.rows.every(r=>r.agl>30&&r.speed===10000&&r.draws>0),'Profile flight did not stay clear')
+    assert(run.rows.every(r=>r.agl>30&&r.speed===calibrated(10000)&&r.draws>0),'Profile flight did not stay clear')
     reports.push({mode:reduced?'reduced':'standard',...run})
     await page.close()
   }
