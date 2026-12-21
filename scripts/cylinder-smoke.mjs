@@ -378,12 +378,7 @@ try{
     return guide.open&&guide.scrollTop===0&&document.activeElement===title&&
       a.height>0&&a.top>=b.top&&a.bottom<=b.top+guide.clientHeight
   }),'Keyboard focus must start on the visible guide title, not on an offscreen Back button')
-  const rows=page.locator('dialog[open] .columns [tabindex]')
-  assert.equal(await rows.count(),11)
-  for(const row of await rows.all()){
-    await page.keyboard.press('Tab')
-    assert(await row.evaluate(node=>node.matches(':focus-visible')&&getComputedStyle(node).outlineStyle==='solid'))
-  }
+  assert.equal(await page.locator('dialog[open] .columns [tabindex]').count(),0)
   await page.keyboard.press('Tab')
   assert(await page.locator('#back').evaluate(button=>document.activeElement===button))
   assert.equal(await page.locator('dialog[open] p, #flight-sound, #view-scale').count(),0)

@@ -38,9 +38,6 @@ button{justify-content:center;font:700 .93em system-ui;padding:.92em .55em;min-h
 button:where(:not(:disabled)):hover{background-color:#233955;border-color:var(--sky)}
 button:disabled{opacity:.52;cursor:default}
 #manual:focus{outline:none}
-button:focus-visible,.columns [tabindex]:focus-visible{outline:3px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 2px var(--night)}
-.columns [tabindex]:focus-visible{background:#243952;border-radius:5px}
-.columns [tabindex]:focus-visible kbd{color:var(--night);background:var(--sun)}
 .primary{width:100%;justify-content:space-between;background:var(--sun);color:var(--night);font-size:1.08em;font-weight:800;border:none;padding:.89em 1.12em}
 .primary:where(:not(:disabled)):hover{background:#ffd091}
 .primary kbd{border-color:#080f2050;background:#fff2}
@@ -60,7 +57,7 @@ dialog::backdrop{background:#040915d9}
 #manual{margin:.42em 0 .68em}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:1.6em}
 .columns>div>b{margin-bottom:.55em}
-.columns>div>div{display:grid;grid-template-columns:max(102px,6em) 1fr;align-items:center;gap:.9em;min-height:3em;padding:.42em .25em;border-bottom:1px solid var(--line);font-size:.93em;scroll-margin-block:1em}
+.columns>div>div{display:grid;grid-template-columns:max(102px,6em) 1fr;align-items:center;gap:.9em;min-height:3em;padding:.42em .25em;border-bottom:1px solid var(--line);font-size:.93em}
 .columns span{display:flex;gap:.35em}
 #back{margin:1em 0 0 auto;width:11em}
 footer{position:fixed;left:2.5vw;right:2.5vw;bottom:3vh;display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:none}
