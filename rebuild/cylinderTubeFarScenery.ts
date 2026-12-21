@@ -78,14 +78,21 @@ export function buildFarTile(profile:TubeProfile,field:TubeSampler,id:number){
       .addScaledVector(right.fromArray(section.right),-sin)
     if(normal.dot(up)<0)normal.negate()
     const slope=1-normal.dot(up)
-    const h=data[v]!,wet=data[v+2]!-h,p=max(0,min(lastProvince,lastProvince*data[v+1]!))
+    // The coarse mesh retains real terrain and collision-independent vertex
+    // positions, but subpixel coast/snow cover is an area average, not a
+    // point sample broadcast as a giant, bright triangle across the wall.
+    const height=(at:number)=>data[at]!
+    const h=(4*height(v)+2*(height(index(i-1))+height(index(i+1))+height(v-3*farColumns)+height(v+3*farColumns))
+      +height(index(i-1)-3*farColumns)+height(index(i+1)-3*farColumns)
+      +height(index(i-1)+3*farColumns)+height(index(i+1)+3*farColumns))/16
+    const wet=data[v+2]!-h,p=max(0,min(lastProvince,lastProvince*data[v+1]!))
     const k=Math.floor(p),next=palette[min(k+1,lastProvince)]!,prior=palette[k]!,t=p-k
     const stone=smooth(.03,.41,slope)
     const snow=smooth(.86,1.55,h/amount(prior.snow,next.snow,t))*(1-smooth(.16,.63,slope))
     sun.copy(up).multiplyScalar(key.y)
       .addScaledVector(right.fromArray(section.right).multiplyScalar(cos).addScaledVector(left.fromArray(section.down),-sin),key.x)
       .addScaledVector(right.fromArray(section.tangent),key.z)
-    const light=.56+.47*max(0,normal.dot(sun))
+    const light=.67+.35*max(0,normal.dot(sun))
     // Subpixel banks on the distant shell should grade into the near coast.
     const shoreBand=2000+section.radius*.009
     const water=smooth(-shoreBand,shoreBand,wet),deep=smooth(600,8500,wet)
