@@ -109,7 +109,7 @@ async function checkEarlyGraphicsLoss(browser){
     await boot.evaluate(()=>window.cylinderStartupGraphics.restore())
     await boot.waitForFunction(()=>document.getElementById('loading').hidden,null,{polling:25,timeout:18000})
     assert(!(await boot.locator('#play').isDisabled()))
-    assert((await boot.locator('#detail').textContent()).startsWith('World 73 selected'))
+    assert.equal(await boot.locator('#detail').textContent(),'World 73 selected')
     await boot.getByRole('button',{name:'Launch flight'}).click()
     await boot.waitForFunction(()=>!document.getElementById('hud').hidden,null,{polling:25,timeout:15000})
     assert.deepEqual(errors,[])
@@ -233,6 +233,9 @@ try{
   }
   assert(state?.ready&&state.visible)
   assert.deepEqual(legacy,[],'Default Cylinder must not load the old worlds')
+  assert.equal(state.detail,'')
+  assert(await page.locator('#detail').isHidden())
+  assert(await page.getByRole('button',{name:'How to play'}).isVisible())
   assert(await deckRecovery.isHidden())
   if(await loseGraphics()){
     await deckRecovery.waitFor()
