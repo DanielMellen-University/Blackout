@@ -8,7 +8,8 @@ const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 const bell=(x:number,inner:number,outer:number)=>1-ramp(inner,outer,abs(x))
 export const regionalPassKinds=['departure apron','open basin','island weave','ridge pass','shelf crest','bay approach','outside shoulder'] as const
 export type RegionalPassKind=typeof regionalPassKinds[number]
-export type RegionalPass={start:number;end:number;z0:number;span:number;heading:number;aperture:number;hand:number;kind:RegionalPassKind;cue:number;shape:number;relief:number}
+export type Catchment='estuary'|'river bend'
+export type RegionalPass={start:number;end:number;z0:number;span:number;heading:number;aperture:number;hand:number;kind:RegionalPassKind;cue:number;shape:number;relief:number;catchment?:Catchment}
 
 const choices:readonly (readonly RegionalPassKind[])[]=[
   ['open basin','bay approach','ridge pass','island weave'],
@@ -22,9 +23,9 @@ export function planRegionalPasses(seed:number,zone:HabitatZone,family:ZoneClima
   const edgeA=zone.lo+490000,edgeB=zone.hi-540000
   const unit=(i:number,salt:number)=>hash(zone.id,salt+103*i,seed)/2**32
   const passes:RegionalPass[]=[]
-  function set(start:number,end:number,heading:number,aperture:number,hand:number,kind:RegionalPassKind,cue:number,shape:number,relief:number){
+  function set(start:number,end:number,heading:number,aperture:number,hand:number,kind:RegionalPassKind,cue:number,shape:number,relief:number,catchment?:Catchment){
     const z0=(start+end)/2
-    passes.push({start,end,z0,span:z0-start,heading,aperture,hand,kind,cue,shape,relief})
+    passes.push({start,end,z0,span:z0-start,heading,aperture,hand,kind,cue,shape,relief,...catchment&&{catchment}})
   }
   if(zone.id===0){
     // The low line after the launch fork used to end in an unrelated ridge.
@@ -53,6 +54,7 @@ export function planRegionalPasses(seed:number,zone:HabitatZone,family:ZoneClima
     const pace=unit(0,1015)
     const clan=choices[family]!,offset=floor(unit(0,1028)*clan.length)
     let previous:RegionalPassKind|null=null
+    let hasCatchment=false
     for(let i=0;i<cells;i++){
       const roll=unit(i,1018)
       if(roll<.14+.23*pace)continue
@@ -69,8 +71,16 @@ export function planRegionalPasses(seed:number,zone:HabitatZone,family:ZoneClima
       const bias=.61*sin(zone.id*.67+unit(0,1016)*tau)
       const swing=(2*unit(i,1020)-1)*(.62+.63*pace)
       const bearing=launchBearing+bias+(i%3===1?swing*.28:swing)
+      // One coherent piece of wet country makes a stronger change of
+      // pace than scattered puddles. Leave the next low stretch quiet.
+      let catchment:Catchment|undefined
+      if(!hasCatchment&&zone.tier>=2&&end-start>1780000){
+        if(family===1&&kind==='island weave')catchment='estuary'
+        if(family===2&&(kind==='open basin'||kind==='bay approach'))catchment='river bend'
+      }
       set(start,end,bearing,.99+.50*unit(i,1021),unit(i,1022)<.5?-1:1,kind,
-        mid-half*.35,unit(i,1025),.58+.42*unit(i,1027))
+        mid-half*.35,unit(i,1025),.58+.42*unit(i,1027),catchment)
+      hasCatchment||=catchment!==undefined
       previous=kind
     }
   }
@@ -84,7 +94,7 @@ export function regionalPassAt(passes:readonly RegionalPass[],z:number){
 /** Shape selected terrain patches, not routes prescribed to the jet.
  * Real shared ground tapers at the edges and retains dry or wet contact. */
 export function regionalPassBed(p:RegionalPass,z:number,angle:number,radius:number,
-  ground:number,mass:number,fold:number){
+  ground:number,mass:number,fold:number,sculpt=1){
   const t=(z-p.z0)/p.span
   if(abs(t)>=1)return ground
   const diff=angle-p.heading
@@ -162,5 +172,31 @@ export function regionalPassBed(p:RegionalPass,z:number,angle:number,radius:numb
         +scale*.72*spine*slope*(1-inside)*(.72+.28*mass)
     }
   }
-  return mix(ground,relief,envelope)
+  const original=mix(ground,relief,envelope)
+  if(!p.catchment||sculpt<=0)return original
+  return wetCatchmentBed(p.catchment,p.shape,t,x,radius,original,mass,fold,sculpt)
+}
+
+/** Carve connected wet ground; no decal, fake water, flight corridor,
+ * or new obstruction. The seaward flank is wide and the opposite bank
+ * still carries the original ridge. */
+function wetCatchmentBed(form:Catchment,shape:number,t:number,cross:number,radius:number,
+  original:number,mass:number,fold:number,sculpt:number){
+  const estuary=form==='estuary'
+  const mouth=ramp(-.72,.56,t)
+  const channel=estuary?-.23+.33*sin(2.2*t+.49*shape):
+    -.13+.36*sin(2.72*t+.57)+.10*sin(5.1*t-1.5*shape)
+  const offset=cross-channel
+  const longPoint=bell(t-.03,.11,.60)*ramp(.10,.54,offset+.035*mass)
+  const backwater=bell(t+.31,.08,.64)*(1-ramp(-.37,-.09,offset))
+  // One intact headland projects from the upper shore. The low shore
+  // broadens into a bay instead of the same channel profile at every row.
+  const inner=(estuary?.27+.30*mouth:.18+.19*bell(t-.16,.10,.88))
+    +.12*backwater-.13*longPoint
+  const bank=ramp(inner*.64,inner+.24,abs(offset)+.045*fold)
+  const floor=-9600+1320*fold+950*mass+(estuary?3300*(1-mouth):1750*bell(t+.41,.04,.53))
+  const bluff=9600+min(128000,radius*.154)*(.46+.54*longPoint)+3900*fold
+  const target=mix(floor,bluff,bank)
+  const fades=(1-ramp(.57,.99,abs(t)))*(1-ramp(.70,.98,abs(cross)))
+  return mix(original,min(original,target),fades*sculpt)
 }

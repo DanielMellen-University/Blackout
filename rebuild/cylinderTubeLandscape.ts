@@ -236,7 +236,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     }
     const land=s.landmark?mix(landmarkHeight(s.landmark,z,angle,s.radius,bed,fold),bed,keepDeparture):bed
     const cross=deltaArc(u,s.launch)*s.scale
-    const regionalRelief=s.pass&&s.passWeight>0?mix(land,regionalPassBed(s.pass,z,angle,s.radius,land,mass,fold),s.passWeight):land
+    const regionalRelief=s.pass&&s.passWeight>0?mix(land,regionalPassBed(s.pass,z,angle,s.radius,land,mass,fold,s.sculpt),s.passWeight):land
     const relief=s.departure?departureLandform(s.departure,cross,regionalRelief,mass,fold,cut):regionalRelief
     if(s.departurePlan)material=departureMaterial(s.departurePlan,s.departureDistance,s.departure,cross,material,mass)
     const native=s.site?coastline(s.site,coastAngle(s.site,u,s.twist),z,relief,mass,fold,cut):relief
