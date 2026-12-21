@@ -58,7 +58,9 @@ export const habitatFragment=`
     #ifdef FAR_SHELL
       if(dist>${habitatFarBlendStart}.){
         float blend=smoothstep(${habitatFarBlendStart}.,${habitatFarBlendEnd}.,dist);
-        return vec4(mix(nearColor,proxyColor(),blend),1.);
+        // The proxy already carries distance haze. Fading the near surface
+        // to sky first creates a pale false horizon at the handoff.
+        return vec4(mix(color,proxyColor(),blend),1.);
       }
     #endif
     return vec4(nearColor,1.);
@@ -225,7 +227,7 @@ export const habitatFragment=`
     float middle=smoothstep(32000.,195000.,path)*(1.-smoothstep(260000.,580000.,path));
     vec3 scatter=mix(vec3(.43,.66,.84),vec3(.66,.76,.82),acrossWall);
     vec3 haze=mix(scatter,${rgb(habitatSky)},smoothstep(290000.,860000.,path));
-    color=mix(color,haze,air*(.43-.16*middle*acrossWall));
+    color=mix(color,haze,air*(.27-.09*middle*acrossWall));
     #ifndef WATER
     if(connector>0.)color=mix(color,galleryLight(uv,n,up,sun,altitude),connector);
     #endif

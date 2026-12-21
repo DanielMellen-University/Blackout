@@ -117,8 +117,8 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
         float range=sqrt(range2);
         // Preserve far-wall contrast into the last band, then match clear
         // color at the exact distance limit instead of exposing a hard edge.
-        float air=.39+.39*smoothstep(920000.,4040000.,range)
-          +.22*smoothstep(4480000.,${habitatFarHorizon}.,range);
+        float air=.26+.22*smoothstep(920000.,4040000.,range)
+          +.52*smoothstep(4480000.,${habitatFarHorizon}.,range);
         gl_FragColor=vec4(mix(tint,vec3(${sky}),air),1.);
       }`})
   const cap=2*farWindowRadius+1,vertices=(farRows+1)*farColumns,packetCount=cap*sectorCount
