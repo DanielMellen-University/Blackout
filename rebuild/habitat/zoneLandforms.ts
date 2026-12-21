@@ -1,7 +1,8 @@
 import { ramp } from '../terrainNoise'
 import { terrace } from '../cylinderTubeGeology'
 
-const {abs,cos,max,min,sin,sqrt}=Math
+const {abs,atan2,cos,floor,max,min,sin,sqrt}=Math
+const turn=2*Math.PI
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 const wave=(angle:number,phase:number,amplitude:number)=>sin(angle+amplitude*sin(phase))
 const cleft=(field:number,low:number,high:number)=>1-ramp(low,high,abs(field))
@@ -140,13 +141,48 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
         -8700*max(gully,.79*fork)+detail*.32
     }
     case 5:{
-      // Wide broken calderas with one or two low breaches in the rim.
       const bowl=cos(2*angle+winds)+.81*cos(z/714000-winds)+.34*mass
       const ring=ramp(.16,.68,bowl)*(1-ramp(.91,1.44,bowl))
       const cone=ramp(.54,1.68,bowl)*(1-.64*ring)
       const lava=1-.80*max(gully,.76*fork)
-      return (7500+8300*roll+6100*bank)*v+
+      const foundation=(7500+8300*roll+6100*bank)*v+
         (ring*.84+cone*.37)*lava*min(420000,radius*.39)+detail
+      if(small||sculpt===0)return foundation
+      // The longitudinal stage tapers before its neighbour begins.
+      // A giant rim has a high side, a broad lower apron and one
+      // eroded break, not pairs of identical fangs around the shell.
+      const cycle=z/(2490000+660000*sin(phase)**2)+phase/turn
+      const stage=floor(cycle),t=2*(cycle-stage)-1
+      const variant=.5+.5*sin(stage*2.399963+phase*1.7)
+      const bias=angle+winds+.74*sin(stage*1.579+phase)+.43*t
+      const flank=atan2(sin(bias),cos(bias))/(.76+.42*variant)
+      const x=flank+.12*sin(5*t+phase)+.065*mass
+      const axial=t*(1.11+.19*variant)+.20*x
+      const d=sqrt(x*x+axial*axial)
+      const spread=(1-ramp(.55,.97,abs(t)))*(1-ramp(.68,1.51,abs(flank)))
+      if(spread===0)return foundation
+      const seam=.16+.20*sin(stage*2.14+phase)
+      const opening=cleft(x-seam-.28*axial,.055,.40)*(1-ramp(-.15,.21,axial))
+      const lowerApron=ramp(-.83,.56,-x-.16*axial+.13*fold)
+      const toe=(6200+9100*roll+5300*bank+4200*lowerApron)*v+detail*.45
+      const mountain=min(565000,radius*(.37+.13*variant))
+      let volcanic:number
+      if(variant>.34){
+        const edge=d+.14*x+.07*fold+.10*sin(5*axial-1.3*x)
+        const rim=ramp(.29,.57,edge)*(1-ramp(.71,1.23,edge))
+        const inner=1-ramp(.25,.49,edge)
+        const raisedWall=rim*(.62+.38*ramp(-.59,.71,x+.22*fold))*(1-.91*opening)
+        const rubble=ramp(-.44,.58,fold+.17*mass)*(1-inner)*.10
+        volcanic=toe+mountain*(raisedWall*(1-.35*lowerApron)+rubble)*(1-.52*opening)
+      }else{
+        // An old broad shield and its cooling skirts give a different
+        // silhouette after the caldera rather than a second rim.
+        const dome=(1-ramp(.20,1.36,d+.16*x))**1.38
+        const steps=terrace(.42+.55*dome+.06*fold,4)
+        const gash=cleft(x+.25*sin(3.7*axial+.53),.025,.26)*(1-ramp(.36,.83,abs(axial)))
+        volcanic=toe+mountain*(.67*dome*steps+.14*lowerApron*dome)*(1-.74*gash)*(1-.71*opening)
+      }
+      return nativeSculpt(foundation,volcanic,radius,sculpt*spread)
     }
     case 6:{
       // A wide tilted tableland breaks off into a wandering dry wash.
