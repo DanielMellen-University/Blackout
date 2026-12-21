@@ -41,7 +41,7 @@ it.each([habitatCruise,habitatNitro])('matches one actual habitat second at cont
   const motion=createHabitatMotion(profile,space),p=start(speed)
   p.z=profile.home;p.x=13_000;p.y=37_000
   const before=space.project(p,new Vector3())
-  advance(p,idle,1,air,motion)
+  advance(p,speed===habitatNitro?new Set(['ShiftLeft']):idle,1,air,motion)
   const after=space.project(p,new Vector3())
   expect(p.time).toBeCloseTo(1,9)
   expect(p.speed).toBe(speed)
@@ -62,7 +62,7 @@ it('sums a turning path in the terrain frame instead of taking its chord',()=>{
   p.z=profile.home;p.y=180000
   const before=space.project(p,new Vector3())
   const path=advance(p,new Set(['KeyA']),1,air,motion)
-  expect(path).toBeCloseTo(240000,4)
+  expect(apparentMetres(path)).toBeCloseTo(160,4)
   expect(space.project(p,new Vector3()).distanceTo(before)).toBeLessThan(path*.97)
 })
 
@@ -78,12 +78,12 @@ it('measures boost travel through the frame, including each contact sweep only o
   expect(advance(p,idle,0,air,motion)).toBe(0)
 })
 
-it('reads two real jet lengths in one second as 32 m/s even with travel scaling',()=>{
+it('covers two apparent jet lengths in 0.2 s at steady cruise',()=>{
   const profile=createHabitatProfile(1),space=createTubeFlight(profile,[0,0,0])
-  const motion=createHabitatMotion(profile,space),p=start(2*airframeWorldLength/motion.travelScale!)
+  const motion=createHabitatMotion(profile,space),p=start(habitatCruise)
   p.z=profile.home;p.y=180000
-  const path=advance(p,idle,1,air,motion)
-  expect(worldMetres(path)/p.time).toBeCloseTo(32,5)
+  const path=advance(p,idle,.2,air,motion)
+  expect(apparentMetres(path)).toBeCloseTo(32,5)
 })
 
 it('uses the recorded chase-view scale for both habitat instruments',()=>{

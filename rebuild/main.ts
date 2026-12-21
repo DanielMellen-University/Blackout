@@ -5,7 +5,7 @@ import * as T from 'three'
 import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax } from './race.ts'
-import { boostSeconds,habitatCruise,habitatNitro } from './habitatDynamics'
+import { habitatCruise,habitatNitro } from './habitatDynamics'
 import { apparentAltitude,apparentMetres,worldMetres } from './scale'
 import { selectRebuildWorld } from './worldSelection'
 
@@ -278,7 +278,7 @@ function transportFlightCamera(reset=false){
 }
 const maxBoost=habitatFlight?habitatNitro:isCylinder?cylinderPace.nitroMax:nitroMax
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
-const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
+const showDrive=hudText(el('drive'))
 const travelScale=cylinder?.flight.travelScale??1
 const displayMetres=habitatFlight?apparentMetres:worldMetres
 const metricSpeed=(speed:number)=>Math.round(displayMetres(speed*travelScale))
@@ -300,11 +300,6 @@ if(tubeLoader&&params.get('previewStats')==='1'){
     worldCamera:(tubeLoader.flight.frameAt?.(p,new T.Quaternion())??new T.Quaternion()).multiply(views.camera.quaternion).toArray(),
     impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
 }
-const reserve=el('reserve'),showReserve=hudText(reserve)
-const tank=dial.querySelector<HTMLElement>('.liquid')!
-let shownCharge=-1
-if(habitatFlight)reserve.removeAttribute('aria-label')
-
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
 const graphicsRetry=el('graphics-retry'),hangarGraphics=el('hangar-graphics')
 graphicsRetry.onclick=()=>location.reload()
@@ -703,16 +698,8 @@ function frame(now:number){
   cylinder?.shadeJet(phase==='flying'||phase==='pause'?clearance:Infinity,p.direction.x,p.direction.z,jetKey)
   clock.value=p.time
   showSpeed(speedReading())
-  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':(habitatFlight?Math.abs(p.speed-cruiseSpeed)>1:p.speed>cruiseSpeed+1)?'Coast':'Cruise')
-  showStatus(p.burning?'Nitro':habitatFlight&&p.reserve<boostSeconds?'Recharging':'Nitro ready')
-  if(habitatFlight){
-    const charge=Math.ceil(p.reserve*100/boostSeconds)
-    if(charge!==shownCharge){
-      shownCharge=charge
-      showReserve(charge+'%')
-      tank.style.transform='translateX('+(charge-100)+'%)'
-    }
-  }
+  showDrive(p.burning?'Boost':keys.has('Space')?'Brake':p.speed>cruiseSpeed+1?'Coast':
+    habitatFlight&&p.speed<cruiseSpeed-1?'Accel':'Cruise')
   const thrust=Math.min(1,p.speed/dialMax)
   if(thrust!==shownThrust){
     shownThrust=thrust

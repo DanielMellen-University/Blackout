@@ -10,7 +10,7 @@ import { createFarBackdrop } from './cylinderTubeFarScenery'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
 import { createHabitatMotion } from './habitatMotion'
-import { habitatCruise,habitatScale } from './habitatDynamics'
+import { habitatLaunch,habitatScale } from './habitatDynamics'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { createTubePreviewFrame } from './cylinderTubePreviewFrame'
 import { createTubeStreamScenery } from './cylinderTubeStreamScenery'
@@ -101,7 +101,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
   const prime=(progress:Progress)=>stage(seed,progress)
   const prepareRestart=(requested:number|undefined,progress:Progress)=>stage(nextSeed(requested),progress)
   function launch(){
-    const p=start(regional?habitatCruise:cylinderPace.cruise)
+    const p=start(regional?habitatLaunch:cylinderPace.cruise)
     p.x=active.launchArc;p.y=active.launchY;p.z=active.home
     p.attitude.setFromAxisAngle(up,active.launchYaw)
     p.hullPose.copy(p.attitude);p.direction.set(0,0,1).applyQuaternion(p.attitude)

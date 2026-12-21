@@ -198,11 +198,11 @@ try{
       const el=id=>document.getElementById(id),hud=el('hud'),canvas=document.querySelector('canvas')
       return {ready:el('loading').hidden,visible:!document.hidden,queued:q.size,draws:frames.size,
         live:!hud.hidden,speed:+el('velocity').textContent,agl:+el('agl').textContent,
-        drive:el('drive').textContent,status:el('status').textContent,time:hud.dataset.flightSeconds,
+        drive:el('drive').textContent,time:hud.dataset.flightSeconds,
         title:el('title').textContent,detail:el('detail').textContent,
         hangar:el('hangar').open,captured:smoke.hangarPointer!==null&&el('turntable').hasPointerCapture(smoke.hangarPointer),
         canvas:[canvas.width,canvas.height],audio:smoke.audioContexts,projectionAspect,
-        rewritten:(observer?.takeRecords()??[]).filter(r=>['velocity','drive','status'].includes(r.target.id)).length}
+        rewritten:(observer?.takeRecords()??[]).filter(r=>['velocity','drive'].includes(r.target.id)).length}
     }
   })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
@@ -315,12 +315,12 @@ try{
   await page.evaluate(()=>window.cylinderSmoke.observe())
   for(let i=0;i<24;i++){
     state=await tick(45)
-    assert(state.live&&state.speed===calibrated(10000)&&state.drive==='Cruise')
-    assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
+    assert(state.live&&state.speed>=35&&state.speed<=50&&state.drive==='Accel')
+    assert(state.rewritten<=1,'Only the changing speed should be rewritten')
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
-  // After 0.54 game seconds of boost, the last 45 ms average is ~10678 nominal units/s.
-  assert(state.live&&state.speed===calibrated(10678)&&state.drive==='Boost',JSON.stringify(state))
+  assert(state.live&&state.speed>=68&&state.speed<=71&&state.drive==='Boost',JSON.stringify(state))
+  assert.equal(await page.locator('#reserve,.tank,.fuel').count(),0)
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail==='Seed 73')
@@ -365,7 +365,7 @@ try{
   // must account for the full elapsed interval without changing travel.
   state=await tick(160)
   assert.equal(state.time,'0.08')
-  assert.equal(state.speed,calibrated(5000))
+  assert.equal(state.speed,18)
   await page.keyboard.press('Escape');state=await tick()
   assert(state.detail==='Seed 616')
   const beforeGuide=state
@@ -484,7 +484,7 @@ try{
   await page.close()
   await checkEarlyGraphicsLoss(browser)
   await checkSavedHangarFocus(browser)
-  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed URL, no copy-world action, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, keyboard guide, saved Hangar focus, screen detail and rapid deck handoffs.')
+  console.log('Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed URL, no copy-world action, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, controls-only guide, saved Hangar focus, full detail and rapid deck handoffs.')
 }finally{
   await browser?.close()
   await server.close()

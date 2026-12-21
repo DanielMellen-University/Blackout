@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest'
 import { Quaternion,Vector3 } from 'three'
+import { habitatNitro,habitatScale } from '../rebuild/habitatDynamics'
 import { advance,start } from '../rebuild/race'
 import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { createHabitatMotion } from '../rebuild/habitatMotion'
@@ -62,7 +63,7 @@ it.each(['axis','forward','reverse'])('keeps world attitude and direction fixed 
   const profile=createHabitatProfile(73)
   const curve=Array.from({length:35},(_,i)=>profile.byId(i)).flatMap(b=>b.curves).sort((a,b)=>b.heading-a.heading)[0]!
   const space=createTubeFlight(profile,[0,0,0]),flight=createHabitatMotion(profile,space)
-  const jet=start(15000),dir=mode==='reverse'?-1:1
+  const jet=start(habitatNitro),dir=mode==='reverse'?-1:1
   jet.z=mode==='axis'?profile.home:curve.start+curve.length*(dir>0?.21:.71)
   jet.x=2000
   jet.y=profile.radiusAt(jet.z)-(mode==='axis'?9900:profile.radiusAt(jet.z)*.42)
@@ -84,7 +85,7 @@ it.each(['axis','forward','reverse'])('keeps world attitude and direction fixed 
   // No centripetal acceleration, so this is a world-space chord, not
   // an orbit around the axis or a heading locked to the connector.
   const end=space.project(jet,new Vector3())
-  expect(end.distanceTo(initial.addScaledVector(worldDirection,288000))).toBeLessThan(.005)
+  expect(end.distanceTo(initial.addScaledVector(worldDirection,habitatNitro*habitatScale*.8))).toBeLessThan(.005)
 })
 
 it('takes combined pitch, roll, yaw, boost and brake in the connector',()=>{
@@ -97,8 +98,10 @@ it('takes combined pitch, roll, yaw, boost and brake in the connector',()=>{
   expect(jet.command.length()).toBeGreaterThan(1)
   expect(jet.bank).not.toBe(0)
   expect(jet.steer).toBeGreaterThan(.5)
+  const boosted=jet.speed
   keys.delete('ShiftLeft');keys.add('Space')
   advance(jet,keys,.36,air,flight)
-  expect(jet.speed).toBeLessThan(4200)
+  expect(jet.speed).toBeLessThan(boosted)
+  expect(jet.speed).toBeGreaterThan(.8*boosted)
   expect(jet.steer).toBe(1)
 })

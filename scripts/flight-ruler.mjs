@@ -132,7 +132,7 @@ try{
     assert(Math.abs(row.metres-n*16)<.01&&row.hud===Number((row.gap*displayScale).toPrecision(2)))
     assert(Math.abs(row.projectionRatio-1)<1e-6&&row.terrainScale.every(s=>Math.abs(s-1)<1e-6))
   }
-  for(const [name,key] of [['cruise',''],['turn','KeyA'],['boost','ShiftLeft']]){
+  for(const [name,key] of [['acceleration',''],['turn','KeyA'],['boost','ShiftLeft']]){
     const row=await page.evaluate(k=>audit.run(k),key)
     await save(name,row)
     assert(row.state==='flying'&&Math.abs(row.seconds-1)<1e-8&&row.worst<.51)

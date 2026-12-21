@@ -1,6 +1,6 @@
 # Flying the infinite habitat
 
-Press Enter to launch. The first stretch gives you about two seconds at cruise to read the terrain. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
+Press Enter to launch. The jet accelerates from launch. Brake early for tight bends and release boost before entering a narrow passage. AGL measures clearance above the land or water directly below the jet. The next ridge may be much higher.
 
 ## Three ways to fly
 

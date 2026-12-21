@@ -80,7 +80,7 @@ it.each([13,8,73])('admits a low fork and a high scout line from the real start 
     }
     let minimum=Infinity,sideAtExit=NaN,highest=jet.y,firstChoice=NaN
     for(let i=0;i<360&&jet.state==='flying'&&jet.z-home<1340000;i++){
-      const error=target(jet.z+146000).sub(f.project(jet,position))
+      const error=target(jet.z+Math.max(146000,jet.speed*24*.38)).sub(f.project(jet,position))
         .applyQuaternion(f.orientation(jet,q).invert()).applyQuaternion(q.copy(jet.attitude).invert()).normalize()
       const yaw=error.x-.25*jet.command.y,pitch=error.y-.25*jet.command.x
       const keys=new Set<string>()
@@ -88,7 +88,8 @@ it.each([13,8,73])('admits a low fork and a high scout line from the real start 
       if(yaw<-.033)keys.add('KeyD')
       if(pitch>.033)keys.add('KeyW')
       if(pitch<-.033)keys.add('KeyS')
-      if(boosted)keys.add('ShiftLeft')
+      // Accelerate out of the low fork after committing to its lane.
+      if(boosted&&(path==='high'||jet.z-home>route.reveal))keys.add('ShiftLeft')
       const old=jet.z
       advance(jet,keys,.022,terrain,motion)
       maintain(jet.z,(jet.z-old)/.022)

@@ -7,6 +7,7 @@ import { chooseTubeDeparture } from '../rebuild/cylinderTubeLaunch'
 import { createTubeLandscape,tubeRockAxisReserve } from '../rebuild/cylinderTubeLandscape'
 import { createHabitatProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
 import { buildTubeTileData,createTubeWindow } from '../rebuild/cylinderTubeTiles'
+import { habitatNitro } from '../rebuild/habitatDynamics'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 import { galleryNames,galleryPlan } from '../rebuild/habitat/transferGallery'
@@ -155,13 +156,13 @@ it.each([false,true])('allows a low turn or straight high pass on the basalt ben
     const {jet,fly,terrain}=flightAt(517)
     const go=(frames:number,key?:string)=>fly(frames,key,boost)
     if(line==='high'){
-      go(3,'KeyW');go(25);go(3,'KeyS');go(boost?18:31)
+      go(3,'KeyW');go(boost?14:25);go(3,'KeyS');go(boost?9:31)
     }else if(line==='dive'){
       go(17);go(9,'KeyS');go(22)
     }else{
       go(2,'KeyW');go(14);go(2,'KeyS')
-      go(boost?15:22)
-      go(5,'KeyA');go(1);go(5,'KeyD');go(boost?6:12)
+      go(boost?5:22)
+      go(5,'KeyA');go(1);go(5,'KeyD');go(boost?2:12)
     }
     if(line==='dive'){
       expect(jet.state).toBe('impact')
@@ -175,20 +176,19 @@ it.each([false,true])('allows a low turn or straight high pass on the basalt ben
 },20000)
 
 // Start already at the cap to model a pilot arriving from a previous
-// stretch. A normal Launch has only reached ~13.5 km/s at the turn.
+// stretch. Start the turn earlier at the new top speed.
 it.each(['high','low','dive'])('checks a full-speed basalt approach on the %s line',line=>{
   const {jet,fly}=flightAt(517)
-  jet.speed=15000
+  jet.speed=habitatNitro
   const go=(frames:number,key?:string)=>fly(frames,key,true)
   if(line==='high'){
-    go(3,'KeyW');go(14);go(3,'KeyS');go(22)
+    go(3,'KeyW');go(3);go(3,'KeyS')
   }else if(line==='dive'){
-    go(12);go(10,'KeyS');go(19)
+    go(2);go(7,'KeyS')
   }else{
-    go(2,'KeyW');go(8);go(2,'KeyS');go(13)
-    go(4,'KeyA');go(1);go(4,'KeyD');go(8)
+    go(2,'KeyW');go(2,'KeyS');go(2,'KeyA');go(2,'KeyD')
   }
-  expect(jet.speed).toBe(15000)
+  expect(jet.speed).toBe(habitatNitro)
   expect(jet.state,JSON.stringify({line,z:jet.z,x:jet.x,h:jet.y,imp:jet.impact})).toBe(line==='dive'?'impact':'flying')
   expect(jet.z).toBeGreaterThan(line==='dive'?950000:1860000)
 })

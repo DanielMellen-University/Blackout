@@ -1,13 +1,18 @@
 import { Quaternion,Vector3 } from 'three'
+import { airframeMetres,apparentMetres } from './scale'
 import type { start } from './race'
 
 export const habitatScale=24
-export const habitatCruise=10000
-export const habitatNitro=15000
-export const boostSeconds=5
+// Set the limits in the same game metres as the HUD. The integrator
+// applies habitatScale once to the mean of the two endpoint speeds.
+const unit=1/apparentMetres(habitatScale)
+export const habitatLaunch=10000
+export const habitatCruise=10*airframeMetres*unit
+export const habitatNitro=20*airframeMetres*unit
+export const habitatMinimum=airframeMetres*unit
 export const levelAfter=3
 type Jet=ReturnType<typeof start>
-const {abs,min,max,exp,sqrt,sign}=Math
+const {abs,min,max,sqrt,sign}=Math
 const axis=new Vector3(),nose=new Vector3(0,0,1),rotation=new Quaternion(),headingChange=new Quaternion(),target=new Vector3()
 
 // A key winds up command pressure. Braking through neutral is much faster
@@ -24,7 +29,26 @@ function pressure(value:number,key:number,dt:number,attack:number){
   return key*min(1,abs(value)+dt/attack)
 }
 const response=(x:number)=>x*(.38+.62*abs(x))
-const follow=(from:number,to:number,rate:number,dt:number)=>to+(from-to)*exp(-rate*dt)
+// Passive drag above cruise and deployed airbrakes both grow with
+// dynamic pressure. Brake deployment takes 0.4 s, retraction 0.2 s.
+function thrust(j:Jet,power:number,dt:number){
+  const braking=power<0
+  j.brake=braking?min(1,j.brake+dt/.4):max(0,j.brake-dt/.2)
+  j.burning=power>0
+  const ratio=j.speed/habitatCruise
+  const drag=ratio*ratio
+  if(braking){
+    j.speed=max(habitatMinimum,j.speed-j.brake*(18+14*drag)*unit*dt)
+    return
+  }
+  if(!j.burning&&j.speed>habitatCruise){
+    j.speed=max(habitatCruise,j.speed-(6+7*drag)*unit*dt)
+    return
+  }
+  const limit=j.burning?habitatNitro:habitatCruise
+  const acceleration=j.burning?40-5*drag:14-7*drag
+  j.speed=min(limit,j.speed+acceleration*(1-j.brake)*unit*dt)
+}
 
 /** Integrate body angular velocity as a single local rotation. Wing lean
  * is fixed to the commanded attitude, with no coordinated auto-bank. */
@@ -33,7 +57,7 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   inputs.x=pressure(inputs.x,pitch,dt,.36)
   inputs.y=pressure(inputs.y,turn,dt,.36)
   inputs.z=pressure(inputs.z,roll,dt,.38)
-  const speedRatio=j.speed/habitatCruise
+  const speedRatio=j.speed/habitatLaunch
   // Retain authority at speed, while the radius of a full turn grows.
   const authority=min(1.22,sqrt(.48+.52*speedRatio))
   const yawRate=1.52*authority*response(inputs.y)
@@ -54,17 +78,5 @@ export function stepHabitat(j:Jet,turn:number,pitch:number,roll:number,power:num
   if(abs(target.y)<.99999999)j.yaw=Math.atan2(target.x,target.z)
   j.hullPose.copy(j.attitude)
 
-  // Thrust and braking change speed only while commanded. Let the jet
-  // coast at its current speed when boost expires or either key is released.
-  if(power<=0)j.boostReleased=true
-  j.burning=power>0&&j.boostReleased&&j.reserve>0
-  if(j.burning){
-    const burn=min(dt,j.reserve)
-    j.reserve=max(0,j.reserve-burn)
-    j.speed=min(habitatNitro,j.speed+(1150+155*speedRatio)*burn)
-    if(j.reserve<1e-9){j.reserve=0;j.boostReleased=false;j.burning=false}
-  }else{
-    j.reserve=min(boostSeconds,j.reserve+dt*boostSeconds/20)
-    if(power<0)j.speed=follow(j.speed,890,3.2,dt)
-  }
+  thrust(j,power,dt)
 }

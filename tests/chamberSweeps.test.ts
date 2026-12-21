@@ -87,8 +87,6 @@ it.each([-1,1])('allows a near-70° open-air turn with keyboard input in directi
     .applyQuaternion(f.orientation(jet,q).invert())).normalize()
   jet.attitude.setFromUnitVectors(nose,jet.direction);jet.hullPose.copy(jet.attitude)
   let minimum=Infinity,activeInputs=0
-  // Keep the speed at the cap for the entire synthetic stress replay.
-  // Actual nitro duration is tested independently via the public Launch.
   for(let i=0;i<7000&&dir*(end-jet.z)>0&&jet.state==='flying';i++){
     const error=target(jet.z+dir*170000).sub(f.project(jet,position))
       .applyQuaternion(f.orientation(jet,q).invert()).applyQuaternion(q.copy(jet.attitude).invert()).normalize()
@@ -100,7 +98,6 @@ it.each([-1,1])('allows a near-70° open-air turn with keyboard input in directi
     if(pitch<-.026)keys.add('KeyS')
     if(keys.size>1)activeInputs++
     const before=jet.z
-    jet.reserve=5
     advance(jet,keys,.024,world.terrain,motion)
     world.maintain(jet.z,(jet.z-before)/.024)
     minimum=Math.min(minimum,world.terrain.agl(jet.x,jet.y,jet.z))

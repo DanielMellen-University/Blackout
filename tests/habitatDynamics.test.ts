@@ -1,5 +1,7 @@
 import { expect,it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
+import { habitatCruise,habitatMinimum,habitatNitro } from '../rebuild/habitatDynamics'
+import { apparentMetres } from '../rebuild/scale'
 import { advance,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
 import { createHabitatProfile,createTubeProfile,tubePoint } from '../rebuild/cylinderTubeProfile'
@@ -13,7 +15,7 @@ const profile=createHabitatProfile(73)
 const local=createTubeFlight(profile,[0,0,0])
 const motion=createHabitatMotion(profile,local)
 // This test rig translates in a straight, unbounded air column.
-const space={...motion,frameAt:undefined,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
+const space={...motion,project:undefined,frameAt:undefined,move(p:{x:number,y:number,z:number},x:number,y:number,z:number){
   p.x+=x;p.y+=y;p.z+=z
 }}
 const air={...createTerrainQuery(()=>0),clearsHull:()=>true}
@@ -24,29 +26,45 @@ function pilot(y=17500){
   return {jet,fly}
 }
 
-it('travels 240 km in one second and preserves speed until a thrust or brake command',()=>{
+it('accelerates to ten lengths per second and sustains twenty with unlimited nitro',()=>{
   const {jet,fly}=pilot()
   fly(1)
-  expect(jet.z).toBeCloseTo(928000,-1)
-  expect(jet.y).toBe(17500)
-  fly(2,'ShiftLeft')
-  expect(jet.speed).toBeGreaterThan(12500)
-  fly(3,'ShiftLeft')
-  const peak=jet.speed
-  expect(peak).toBe(15000)
-  expect(jet.reserve).toBe(0)
-  fly(.25,'ShiftLeft')
+  expect(jet.speed).toBeGreaterThan(10000)
+  expect(jet.speed).toBeLessThan(habitatCruise)
+  fly(15)
+  expect(jet.speed).toBe(habitatCruise)
+  expect(apparentMetres(fly(1))).toBeCloseTo(160,6)
+  fly(1,'ShiftLeft')
+  expect(jet.speed).toBeGreaterThan(habitatCruise)
+  expect(jet.speed).toBeLessThan(habitatNitro)
+  fly(30,'ShiftLeft')
+  expect(jet.burning).toBe(true)
+  expect(jet.speed).toBe(habitatNitro)
+  expect(apparentMetres(fly(1,'ShiftLeft'))).toBeCloseTo(320,6)
+  fly(.5)
   expect(jet.burning).toBe(false)
-  expect(jet.speed).toBe(peak)
-  fly(19.75)
-  expect(jet.reserve).toBeCloseTo(5,6)
-  expect(jet.speed).toBe(peak)
-  fly(.35,'Space')
-  expect(jet.speed).toBeLessThan(7500)
-  const slow=jet.speed
-  fly(2,'KeyQ','KeyD')
-  fly(1)
-  expect(jet.speed).toBe(slow)
+  expect(jet.speed).toBeLessThan(habitatNitro)
+  expect(jet.speed).toBeGreaterThan(habitatCruise)
+  fly(12)
+  expect(jet.speed).toBe(habitatCruise)
+})
+
+it('deploys brakes gradually, overrides boost and recovers on release',()=>{
+  const {jet,fly}=pilot()
+  jet.speed=habitatCruise
+  fly(.2,'Space','ShiftLeft')
+  expect(jet.burning).toBe(false)
+  expect(jet.brake).toBeCloseTo(.5)
+  expect(jet.speed).toBeGreaterThan(.98*habitatCruise)
+  expect(jet.speed).toBeLessThan(habitatCruise)
+  fly(3,'Space')
+  expect(jet.speed).toBeGreaterThan(habitatMinimum)
+  expect(jet.speed).toBeLessThan(.65*habitatCruise)
+  fly(6,'Space')
+  expect(jet.speed).toBe(habitatMinimum)
+  fly(.4)
+  expect(jet.brake).toBe(0)
+  expect(jet.speed).toBeGreaterThan(habitatMinimum)
 })
 
 it('keeps taps small, crosses neutral promptly, and arrests yaw on release',()=>{
@@ -131,7 +149,7 @@ it.each([34,616,73])('coasts through the axis in the rendered habitat without cl
   const p=createHabitatProfile(seed),z=688000,x=26220
   const space=createTubeFlight(p,p.section(z).center),motion=createHabitatMotion(p,space)
   const {terrain}=createTubeWindow(p,createTubeLandscape(seed,p),z,{},2,'follow')
-  const jet=start(10000);jet.x=x;jet.z=z;jet.y=p.radiusAt(z)-3600
+  const jet=start(habitatCruise);jet.x=x;jet.z=z;jet.y=p.radiusAt(z)-3600
   jet.direction.set(0,1,0)
   jet.attitude.setFromUnitVectors(new Vector3(0,0,1),jet.direction)
   jet.hullPose.copy(jet.attitude)
@@ -142,17 +160,17 @@ it.each([34,616,73])('coasts through the axis in the rendered habitat without cl
   expect(terrain.clearsHull!(jet.x,jet.y,jet.z,800)).toBe(true)
   // 3600 m to the axis and 3600 m after it. The mesh remains the
   // collision authority, including for a hull exactly on the axis.
-  advance(jet,new Set<string>(),.015,terrain,motion)
+  advance(jet,new Set<string>(),3600/(24*habitatCruise),terrain,motion)
   expect(p.radiusAt(jet.z)-jet.y).toBeLessThan(.0003)
   expect(terrain.clearsHull!(jet.x,jet.y,jet.z,800)).toBe(true)
-  advance(jet,new Set<string>(),.015,terrain,motion)
+  advance(jet,new Set<string>(),3600/(24*habitatCruise),terrain,motion)
   expect(jet.state).toBe('flying')
   expect(Math.abs(deltaArc(jet.x,x))).toBeCloseTo(Math.PI*cylinderRadius,4)
   const finalFrame=space.orientation(jet,new Quaternion())
   expect(finalFrame.clone().multiply(jet.attitude).angleTo(world)).toBeLessThan(.000001)
   expect(jet.direction.clone().applyQuaternion(finalFrame).angleTo(velocity)).toBeLessThan(.000001)
   expect(space.project(jet,new Vector3()).distanceTo(initial.addScaledVector(velocity,7200))).toBeLessThan(.0003)
-  expect(jet.speed).toBe(10000)
+  expect(jet.speed).toBe(habitatCruise)
 })
 
 it('holds altitude and attitude at any bank and throttle',()=>{

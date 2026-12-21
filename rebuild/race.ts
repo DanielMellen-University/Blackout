@@ -1,6 +1,6 @@
 import { lengthScale } from './scale'
 import { Quaternion, Vector3 } from 'three'
-import { boostSeconds,levelAfter,stepHabitat } from './habitatDynamics'
+import { levelAfter,stepHabitat } from './habitatDynamics'
 import type { TerrainQuery } from './terrainQuery'
 
 // World +Z is the launch heading. In the rear view +X is the pilot's left.
@@ -39,7 +39,7 @@ export function start(launchSpeed=cruise) {
   return { x: 0, y: 138, z: 0, yaw: 0, pitch: 0, bank: 0,
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
     inGrid:false,
-    command:new Vector3(), reserve:boostSeconds, boostReleased:true,
+    command:new Vector3(), brake:0,
     levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
@@ -179,9 +179,19 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
     const distance=.5*(before+p.speed)*dt*space.travelScale!
     const {x,y,z}=p
     const frameFrom=space.frameAt?.(p,fromFrame)
-    const clear=terrain.clearsHull?.(x,y,z,hullReach+distance+.1)
-    const n=clear?1:Math.ceil(distance/2)
-    for(let k=1;k<=n;k++){
+    // At full boost a step can span several thousand world units.
+    // A tile seam can invalidate a large clearance test in open air.
+    // Skip only proven clear portions, keeping the original two-unit
+    // contact samples and projecting every endpoint from the same pose.
+    const n=Math.max(1,Math.ceil(distance/2))
+    for(let k=0;k<n;){
+      let span=n-k
+      let clear=terrain.clearsHull?.(p.x,p.y,p.z,hullReach+distance*span/n+.1)
+      while(!clear&&span>16){
+        span=Math.floor(span/2)
+        clear=terrain.clearsHull?.(p.x,p.y,p.z,hullReach+distance*span/n+.1)
+      }
+      k+=clear?span:1
       const length=distance*k/n
       p.x=x;p.y=y;p.z=z
       space.move(p,p.direction.x*length,p.direction.y*length,p.direction.z*length)
@@ -219,7 +229,7 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   if(space?.model==='habitat'){
     flyHabitat(p,seconds,terrain,space,
-      axis('KeyA','KeyD'),axis('KeyW','KeyS'),axis('KeyE','KeyQ'),axis('ShiftLeft','Space'),record)
+      axis('KeyA','KeyD'),axis('KeyW','KeyS'),axis('KeyE','KeyQ'),keys.has('Space')?-1:Number(keys.has('ShiftLeft')),record)
     return distance
   }
   // Small steps keep terrain contact independent of display rate.

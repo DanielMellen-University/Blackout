@@ -104,7 +104,7 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
   box-shadow:0 0 24px #00beff55,inset 0 0 28px #0fa1ef30;
   border-color:#32d8ff88;border-left-color:var(--edge)
 }
-.read,.fuel,.ticks{display:flex;align-items:center}
+.read,.ticks{display:flex;align-items:center}
 .read{gap:.48em;align-items:baseline}
 .read strong{
   font:italic 900 3.1em/1 system-ui;letter-spacing:-.06em;font-variant-numeric:tabular-nums;
@@ -112,7 +112,7 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
   transition:color .23s,text-shadow .25s
 }
 #dial[data-wide-speed] .read strong{font-size:2.55em}
-.read b,.fuel b{color:var(--edge);transition:color .2s;letter-spacing:.09em;font-size:.85em}
+.read b{color:var(--edge);transition:color .2s;letter-spacing:.09em;font-size:.85em}
 .unit{text-transform:none}
 #drive{margin-left:auto;align-self:center}
 .tape{
@@ -129,30 +129,16 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
   animation:dash 2.5s ease-in-out infinite
 }
 .ticks{justify-content:space-between;color:#adbed4;font:600 .76em monospace}
-.fuel{gap:.4em;margin:.47em 0 .25em;color:var(--edge)}
-.fuel svg{width:1em;height:1.22em;filter:drop-shadow(0 0 3px currentColor)}
-#reserve{margin-left:auto;color:var(--light);font-size:1.35em;line-height:1}
-.tank{position:relative;overflow:hidden;height:1.26em;background:#172841;border-radius:3px;box-shadow:inset 0 0 0 1px #afdfff30}
-.liquid{
-  position:absolute;inset:0;overflow:hidden;
-  color:var(--light);background:linear-gradient(0deg,var(--base),var(--edge) 60%,transparent 100%);
-  transition:color .25s
-}
-.liquid svg{width:200%;height:100%;display:block;animation:flow 3.8s linear infinite}
-.burn .liquid svg{animation-duration:1.15s}
 .burn .tape div:after{animation-duration:.8s}
 .burn .read strong{animation:surge .32s ease-out;transform-origin:left bottom}
-.burn .fuel svg{animation:flare .6s ease-in-out infinite alternate}
-@keyframes flow{to{transform:translateX(-50%)}}
 @keyframes dash{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes surge{40%{transform:scale(1.06);color:white}}
-@keyframes flare{to{transform:scaleY(1.16);color:white}}
 @media(max-width:540px){
   #dial{width:46vw;padding:.5em .65em}
   .read strong{font-size:2.35em}
-  .read{gap:.25em}.fuel b{font-size:.75em}
+  .read{gap:.25em}
 }
-@media(max-height:520px){#dial{font-size:10px}.read strong{font-size:2.45em}.fuel{margin-top:.15em}}
+@media(max-height:520px){#dial{font-size:10px}.read strong{font-size:2.45em}}
 /* Keep windowed flight instruments clear of the aircraft on short screens. */
 @media(max-height:330px){
   footer{bottom:2.25vh}
@@ -160,8 +146,6 @@ strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
   .read{gap:.3em}.read strong{font-size:2.2em}
   .tape{height:.6em;margin:.34em 0 .18em}
   .ticks{font-size:.7em}
-  .fuel{margin:.18em 0 .14em}.fuel svg{height:1em}
-  .tank{height:.92em}
   footer .box{padding:.4em .55em}
 }
 @media(max-width:540px),(max-height:520px){#dial[data-wide-speed] .read strong{font-size:1.85em}}
