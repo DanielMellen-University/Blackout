@@ -2,6 +2,8 @@
 
 ## UI lock
 
+- Blackout is PC-only. Keep keyboard and mouse controls. Do not add mobile layouts or touch controls unless the user explicitly asks.
+
 - The player-facing UI is final. All agents must leave it unchanged unless the user explicitly requests a specific UI change. This includes menus, controls, HUD, copy, branding, layout, styling and behavior at every screen size. General requests for fixes, polish or gameplay changes do not lift this lock. Limit any authorized UI edit to the requested change.
 
 ## Paused systems - explicit user decision

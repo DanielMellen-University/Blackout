@@ -17,7 +17,7 @@ async function browserOptions(){
   return {channel:'chrome'}
 }
 async function checkSavedHangarFocus(browser){
-  const narrow=await browser.newPage({viewport:{width:480,height:270},reducedMotion:'reduce'})
+  const narrow=await browser.newPage({viewport:{width:854,height:480},reducedMotion:'reduce'})
   try{
     await narrow.addInitScript(()=>{
       localStorage.setItem('blackout.paint.v1',JSON.stringify({pattern:'Slipstream',scheme:'Midnight'}))
@@ -369,8 +369,8 @@ try{
   await page.keyboard.press('Escape');state=await tick()
   assert(state.detail==='Seed 616')
   const beforeGuide=state
-  await page.setViewportSize({width:480,height:270})
-  await page.waitForFunction(()=>document.querySelector('canvas').width===480,null,{polling:25})
+  await page.setViewportSize({width:854,height:480})
+  await page.waitForFunction(()=>document.querySelector('canvas').width===854,null,{polling:25})
   await page.keyboard.press('h')
   const guideTitle=page.locator('#manual')
   assert(await guideTitle.evaluate(title=>{
@@ -387,7 +387,7 @@ try{
   await page.keyboard.press('Tab')
   assert(await page.locator('#back').evaluate(button=>document.activeElement===button))
   assert.equal(await page.locator('dialog[open] p, #flight-sound, #view-scale').count(),0)
-  assert.deepEqual((await tick()).canvas,[480,270])
+  assert.deepEqual((await tick()).canvas,[854,480])
   await page.keyboard.press('Escape')
   state=await tick()
   assert(await guideTitle.evaluate(title=>!title.closest('dialog').open))
@@ -438,7 +438,7 @@ try{
     assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail==='616',
       'The impact report must show only the seed, including after graphics recovery')
     assert.equal(await copyWorldButton.count(),0,'Impact must not offer a copy-world action')
-    for(const [width,height,bufferWidth] of [[390,844,390],[1060,360,1060],[960,540,960]]){
+    for(const [width,height,bufferWidth] of [[1280,720,1280],[1060,360,1060],[960,540,960]]){
       await page.setViewportSize({width,height})
       await page.waitForFunction(expected=>document.querySelector('canvas').width===expected,bufferWidth,{polling:25,timeout:15000})
       const resizedImpact=await tick(0)

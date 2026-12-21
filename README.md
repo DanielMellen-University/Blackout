@@ -2,7 +2,7 @@
 
 [Play Blackout in your browser](https://danielmellen-university.github.io/Blackout/)
 
-Fly a jet along the inside of an endless, twisting cylinder. Follow a river between ridges, thread an island gap or climb toward the axis to see the next bend. Six sizes of natural chamber run from Tiny to Massive. Adjacent chambers can differ by one size, with room to steer as their walls widen or narrow. Straight sections alternate with sweeping, sometimes steep bends.
+Blackout is a PC game for keyboard and mouse. Fly a jet along the inside of an endless, twisting cylinder. Follow a river between ridges, thread an island gap or climb toward the axis to see the next bend. Six sizes of natural chamber run from Tiny to Massive. Adjacent chambers can differ by one size, with room to steer as their walls widen or narrow. Straight sections alternate with sweeping, sometimes steep bends.
 
 Each zone has several large regions of a shared climate. Island chains, river plains, dunes, mesas and mountain ranges change the actual shape of the flight route, not only its color. Big chambers support wider and taller ranges, with open saddles and space to fly over or around them.
 

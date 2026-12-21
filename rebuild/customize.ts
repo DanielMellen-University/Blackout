@@ -50,7 +50,7 @@ export function customize(material:ShaderMaterial){
     }
   }
   preview.onpointerdown=e=>{
-    if(e.button<0 || e.button>2 || pointer!==null || e.target!==preview)return
+    if(e.pointerType!=='mouse' || e.button<0 || e.button>2 || pointer!==null || e.target!==preview)return
     e.preventDefault()
     try{preview.setPointerCapture(e.pointerId)}
     catch{return}

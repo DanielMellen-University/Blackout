@@ -584,31 +584,29 @@ function createStudio(){
   backdrop.renderOrder=-1
   room.add(backdrop,model)
   return ()=>{
-    const stacked=innerWidth<=700
-    const span=stacked?Math.min(innerWidth*.77,innerHeight*.28):Math.min(innerWidth*.405,innerHeight*.68)
+    const span=Math.min(innerWidth*.405,innerHeight*.68)
     const range=22*innerHeight/span
-    layout.set(innerWidth/span,innerHeight/span,stacked?.5:.73,stacked?.84:.535)
+    layout.set(innerWidth/span,innerHeight/span,.73,.535)
     model.quaternion.setFromEuler(rotation.set(Math.atan2(.76,.65)-hangar.pose.elevation,hangar.pose.yaw,0,'XYZ'))
     portrait.position.set(0,range*.76,-range*.65)
     portrait.lookAt(0,0,0)
-    portrait.setViewOffset(innerWidth,innerHeight,stacked?0:-innerWidth*.23,stacked?innerHeight*.34:innerHeight*.035,innerWidth,innerHeight)
+    portrait.setViewOffset(innerWidth,innerHeight,-innerWidth*.23,innerHeight*.035,innerWidth,innerHeight)
     jetKey.set(0,0,0,-1)
     renderer.render(room,portrait)
   }
 }
 let drawStudio:ReturnType<typeof createStudio>|undefined
 function titleView(now:number){
-  const narrow=innerWidth<=720 && innerHeight>540
   const drift=reduceMotion.matches?0:Math.sin(now*.00032)
   const angle=-.13+.038*drift
   const compact=innerWidth<1020
-  const distance=narrow?24*innerHeight/innerWidth:Math.max(18,(compact?48:43)*innerHeight/innerWidth)
+  const distance=Math.max(18,(compact?48:43)*innerHeight/innerWidth)
   jet.position.y=cylinder?70:world.launchY+70
   jet.orientation.setFromEuler(rotation.set(-.015,angle-.86+.05*drift,.21,'YXZ'))
   portrait.position.set(-Math.sin(angle)*distance,jet.position.y+distance*.1,-Math.cos(angle)*distance)
   portrait.lookAt(jet.position)
   const shift=compact ? .238 : .205
-  portrait.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*shift,narrow?innerHeight*.275:0,innerWidth,innerHeight)
+  portrait.setViewOffset(innerWidth,innerHeight,-innerWidth*shift,0,innerWidth,innerHeight)
   jet.animate(reduceMotion.matches?0:now*.001)
   return portrait
 }
