@@ -60,7 +60,7 @@ dialog::backdrop{background:#040915d9}
 .columns>div>div{display:grid;grid-template-columns:max(102px,6em) 1fr;align-items:center;gap:.9em;min-height:3em;padding:.42em .25em;border-bottom:1px solid var(--line);font-size:.93em}
 .columns span{display:flex;gap:.35em}
 .columns .sound-key{align-self:center}
-#back{justify-self:end;align-self:center;width:11em}
+#back{padding-block:.5em;min-height:0}
 footer{position:fixed;left:2.5vw;right:2.5vw;bottom:3vh;display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:none}
 .box{background:#080f20ee;box-shadow:0 6px 24px #060c212b;border:1px solid #a4caff33;border-radius:10px;padding:.65em 1em}
 strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
