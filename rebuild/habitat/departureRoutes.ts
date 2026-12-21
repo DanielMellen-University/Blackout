@@ -89,7 +89,7 @@ export function departureLandform(row:Row,across:number,ground:number,mass:numbe
   // the early silhouette must never be a compulsory obstacle.
   const herald=ramp(184000,416000,d)*(1-ramp(660000,1030000,d))
     *ridge(x-lane-w*.43,w*.49)
-  const bank=ground+wall+plan.summit*.91*herald
+  const bank=Math.max(ground,10000*swell)+wall+plan.summit*.91*herald
   // Carve the mouth before the lane departs. The pilot should see the
   // entry and be able to turn into it at launch altitude rather than
   // suddenly running into hidden native ground on the announced line.
