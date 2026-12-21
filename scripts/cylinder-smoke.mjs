@@ -361,6 +361,11 @@ try{
     },beforeRestart)
     assert.deepEqual(newSeeds,Array(heldOnRestart).fill(616),'Old worker replies did not release slots for the new world')
   }
+  // An actual 160 ms frame advances 80 ms of flight. The speedometer
+  // must account for the full elapsed interval without changing travel.
+  state=await tick(160)
+  assert.equal(state.time,'0.08')
+  assert.equal(state.speed,calibrated(5000))
   await page.keyboard.press('Escape');state=await tick()
   assert(state.detail==='Seed 616')
   const beforeGuide=state

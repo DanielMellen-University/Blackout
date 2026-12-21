@@ -669,7 +669,9 @@ function updateTerrain(x:number,z:number,dt=0){
 }
 function frame(now:number){
   if(graphicsLost||previewWaiting)return
-  const dt=Math.min(.08,Math.max(0,(now-last)/1000))
+  // Only physics is capped. The HUD measures travel per real second.
+  const elapsed=Math.max(0,(now-last)/1000)
+  const dt=Math.min(.08,elapsed)
   last=now
   if(hangar.dialog.open){
     drawStudio??=createStudio()
@@ -680,9 +682,8 @@ function frame(now:number){
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
   resized=false
   if(phase==='flying'){
-    const started=p.time
     const path=advance(p,keys,dt,terrain,cylinder?.flight)
-    if(p.time>started)measuredSpeed=Math.round(worldMetres(path)/(p.time-started))
+    if(elapsed>0)measuredSpeed=Math.round(worldMetres(path)/elapsed)
     phase=p.state
     if(p.impact){
       phase='burst'
