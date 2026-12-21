@@ -20,7 +20,9 @@ kbd{letter-spacing:.04em;font-size:12px;color:inherit;border:1px solid #a4caff55
 @keyframes sweep{to{transform:translateX(164%)}}
 #panel{display:flex;overflow:auto;padding:4vh 6vw;background:linear-gradient(90deg,#060e1efc,#081225e6 26%,#0a172a55 53%,transparent 78%),linear-gradient(0deg,#050e1d99,transparent 40%)}
 .deck,dialog{font-size:clamp(14px,min(1.35vw,2.15vh),19px)}
-.deck{margin:auto 0;width:min(25em,100%);flex:none;animation:arrive .32s ease-out}
+.deck{margin:auto 0;width:min(25em,100%);flex:none;animation:arrive .32s ease-out;container-type:inline-size}
+.deck .wordmark{display:flex;align-items:center;font-size:min(15.5cqw,10vh)}
+.wordmark svg{width:.82em;height:.36em;flex:none;margin-right:.16em;color:var(--sun)}
 @keyframes arrive{from{opacity:.3;transform:translateY(7px)}}
 .eyebrow,.rule,.actions,button,.destination,.columns>div>div{display:flex;align-items:center;gap:.7em}
 .eyebrow{letter-spacing:.24em}

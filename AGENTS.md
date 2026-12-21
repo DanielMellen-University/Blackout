@@ -1,5 +1,9 @@
 # Repository work rules
 
+## UI lock
+
+- The player-facing UI is final. All agents must leave it unchanged unless the user explicitly requests a specific UI change. This includes menus, controls, HUD, copy, branding, layout, styling and behavior at every screen size. General requests for fixes, polish or gameplay changes do not lift this lock. Limit any authorized UI edit to the requested change.
+
 ## Paused systems - explicit user decision
 
 - Vegetation development is paused. Trees, rocks, bushes, grass props, foliage shaders, and their terrain-streaming infrastructure have been removed. Do not restore, replace, optimize, or develop this system unless the user explicitly asks to resume it. General requests to improve the game or complete the roadmap do not lift this pause.
@@ -12,7 +16,7 @@
 ## Locked decisions - explicit user decisions (Oct 24 2026)
 
 - Camera views are final as of 11.009. Third person follows Q/E roll rigidly like first person, every switch opens behind and a bit above the jet, and the middle view distance is 14. Do not change camera views, framing, smoothing or defaults without an explicit user request. Since 11.027 (Daniel, Oct 28) orbit follows the jet's heading with no lag and stays directly behind; chase is rigid at every zoom.
-- Nitro has no speed or acceleration cap while active (5 s drain, 20 s refill, gate top-ups). Speed decays naturally after release. Do not reintroduce a nitro cap.
+- The current flight model has unlimited nitro duration with no meter or recharge. Normal top speed is 160 m/s and boosted top speed is 320 m/s on the apparent HUD scale. Speed decays toward cruise after release.
 - Gates are 50% larger (GATE_SIZE_SCALE 1.5 for ring, tube and trigger radius). Keep visual and trigger sizes scaled together.
 - The featured top row is exactly Free flight, Training orbit and Daily challenge. Do not touch UI unless the user asks.
 - LOCKED by Daniel Oct 28 2026: do not add/remove/rename/reorder featured cards unless Daniel explicitly asks. The Flight Plan top row shows only Free flight, Training orbit and Daily challenge, in that order (FEATURED_MISSION_IDS in src/ui/MissionPickerLayout.ts, guarded by tests/missionPickerLayout.test.ts). Other missions such as Contour circuit and Weather approach stay in the course grid.
