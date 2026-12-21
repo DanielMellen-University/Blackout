@@ -350,7 +350,10 @@ function showPanel(title:string,detail:string){
   el('home').hidden=ready
   el('title').textContent=title
   el('tag').textContent=place+'  /  Free flight'
-  el('detail').textContent=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected · ${detail}`:detail
+  const panelDetail=el('detail')
+  const pickedWorld=ready&&requestedWorld!==undefined?`World ${requestedWorld} selected`:''
+  panelDetail.textContent=pickedWorld&&detail?`${pickedWorld} · ${detail}`:pickedWorld||detail
+  panelDetail.hidden=!panelDetail.textContent
   playButton.firstElementChild!.textContent=ready?'Launch flight':phase==='pause'?'Resume flight':'Fly again'
   if(graphicsLost){
     showGraphicsNotice()
@@ -440,7 +443,7 @@ function home(){
   sound.leave()
   p=launch()
   jet.mesh.visible=true
-  showPanel('',objective)
+  showPanel('',variableTube&&!import.meta.env.DEV?'':objective)
   queueFrame()
 }
 playButton.onclick=()=>fly(phase==='pause',phase==='ready')
@@ -706,7 +709,7 @@ function frame(now:number){
   }
   if(phase==='burst' && burst.update(dt)){
     phase='impact'
-    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world'+worldReadout())
+    showPanel(p.impact?.water?'Water impact':'Terrain impact',String(world.seed))
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   atlas?.camera(camera.position)

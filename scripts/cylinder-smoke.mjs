@@ -109,7 +109,7 @@ async function checkEarlyGraphicsLoss(browser){
     await boot.evaluate(()=>window.cylinderStartupGraphics.restore())
     await boot.waitForFunction(()=>document.getElementById('loading').hidden,null,{polling:25,timeout:18000})
     assert(!(await boot.locator('#play').isDisabled()))
-    assert((await boot.locator('#detail').textContent()).startsWith('World 73 selected'))
+    assert.equal(await boot.locator('#detail').textContent(),'World 73 selected')
     await boot.getByRole('button',{name:'Launch flight'}).click()
     await boot.waitForFunction(()=>!document.getElementById('hud').hidden,null,{polling:25,timeout:15000})
     assert.deepEqual(errors,[])
@@ -233,6 +233,9 @@ try{
   }
   assert(state?.ready&&state.visible)
   assert.deepEqual(legacy,[],'Default Cylinder must not load the old worlds')
+  assert.equal(state.detail,'')
+  assert(await page.locator('#detail').isHidden())
+  assert(await page.getByRole('button',{name:'How to play'}).isVisible())
   assert(await deckRecovery.isHidden())
   if(await loseGraphics()){
     await deckRecovery.waitFor()
@@ -425,8 +428,8 @@ try{
     await restoreGraphics()
     assert(await page.locator('#loading').isHidden())
     for(let i=0;i<42&&await page.locator('#panel').isHidden();i++)state=await tick(62.5)
-    assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail.endsWith('World 616'),
-      'Graphics recovery replaced the impact report or changed the world')
+    assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail==='616',
+      'The impact report must show only the seed, including after graphics recovery')
     assert.equal(await copyWorldButton.count(),0,'Impact must not offer a copy-world action')
     for(const [width,height,bufferWidth] of [[390,844,319],[1060,360,869],[960,540,787]]){
       await page.setViewportSize({width,height})
@@ -442,7 +445,7 @@ try{
     assert.equal((await tick()).time,contactTime)
     await page.locator('#cancel').click()
     assert.equal((await tick()).detail,state.detail)
-    await page.getByRole('button',{name:'Fly again'}).click()
+    await page.getByRole('button',{name:'Fly again'}).press('Enter')
     state=await firstFlightFrame()
     assert(state.live&&state.time==='0.00')
   }else{
