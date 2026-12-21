@@ -89,18 +89,17 @@ it('restarts over a fresh valley, clears the first 6 km at full speed and sample
   }finally{setGroundHeightSampler(null)}
 })
 
-it('keeps the first six kilometres clear of the real ground, without a level floor',()=>{
-  for(let i=0;i<16;i++){
-    const field=createArchipelago(Math.imul(i,0x9e3779b1)>>>0)
-    let lowest=Infinity,highest=-Infinity
-    for(let z=0;z<=6000;z+=10){
-      const y=field.height(0,z)
-      lowest=Math.min(lowest,y)
-      highest=Math.max(highest,y)
-    }
-    expect(highest-lowest).toBeGreaterThan(5)
-    expect(highest).toBeLessThanOrEqual(field.launchY-40)
+it.each(Array.from({length:16},(_,i)=>Math.imul(i,0x9e3779b1)>>>0))(
+  'keeps the first six kilometres of archipelago seed %i clear of the real ground, without a level floor',seed=>{
+  const field=createArchipelago(seed)
+  let lowest=Infinity,highest=-Infinity
+  for(let z=0;z<=6000;z+=10){
+    const y=field.height(0,z)
+    lowest=Math.min(lowest,y)
+    highest=Math.max(highest,y)
   }
+  expect(highest-lowest).toBeGreaterThan(5)
+  expect(highest).toBeLessThanOrEqual(field.launchY-40)
 })
 
 it('flies a low beach, middle country and high pass into a sustained climb with boost',()=>{

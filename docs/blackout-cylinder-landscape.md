@@ -25,6 +25,8 @@ Each zone picks a climate such as rain coast, river country or deep desert. Thre
 | Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
 | Dry country | Long dunes, layered mesas and pale basins each have a different silhouette. |
 
+The wider glacial chambers have broad outwash fans beside deeper troughs. Highland ranges lean into one flank rather than repeating the same escarpment, and wetter limestone country alternates open shelves and clusters of towers. The tighter chambers keep smaller features and more open gaps. The wider landforms build up after transfer galleries, leaving the established low approaches open.
+
 Some provinces have a larger landmark with two routes through it: a fjord around a long peninsula, a broad ridge with two saddles, or a mesa bowl with two channels. Look for the fork before descending. A higher approach lets you choose the more open side, and some zones deliberately keep long quiet stretches.
 
 Beyond the launch fork, look for changes in the shape of the land rather than a fixed path. A staggered island chain gives you gaps to weave through; a long asymmetric ridge has one clear low saddle; a shelf climbs on one flank and opens into lower ground on the other. Broad bays and quiet basins give you time to look through the next turn. At some curves the higher outer shoulder is visible before the turn becomes sharp.

@@ -5,6 +5,12 @@ const {abs,cos,max,min,sin,sqrt}=Math
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 const wave=(angle:number,phase:number,amplitude:number)=>sin(angle+amplitude*sin(phase))
 const cleft=(field:number,low:number,high:number)=>1-ramp(low,high,abs(field))
+function nativeSculpt(foundation:number,weathered:number,radius:number,amount:number){
+  // Do not turn an existing low, open line into a cliff. Sculpting
+  // can carve anywhere, but new mass grows from established high ground.
+  const allow=weathered<=foundation?1:ramp(radius*.205,radius*.303,foundation)
+  return mix(foundation,weathered,amount*allow)
+}
 
 export function reliefScale(radius:number,tier:number){
   // Start with the actual local width, not a multiplier chosen by biome.
@@ -13,7 +19,7 @@ export function reliefScale(radius:number,tier:number){
 }
 
 export function zoneLandform(type:number,angle:number,station:number,radius:number,tier:number,
-  phase:number,scale:ReturnType<typeof reliefScale>,mass:number,fold:number,cut:number){
+  phase:number,scale:ReturnType<typeof reliefScale>,mass:number,fold:number,cut:number,sculpt=1){
   const v=scale.vertical,z=station/scale.long
   const winds=phase+.32*sin(z/913000)+.17*sin(z/472000)
   const side=cos(angle+winds+.22*mass)
@@ -28,12 +34,24 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
   const small=tier<=1
   switch(type){
     case 0:{
-      // Ice shelves, wide glacial troughs and asymmetric glacial ridges.
+      // The close walls need shallow side relief in the narrower ring.
       const gouge=max(gully,.63*fork)
       const moraine=ramp(.14,.78,cos(angle*3-winds+z/613000+.47*mass))
       const uplift=ramp(.28,.91,side+.18*fold)
-      return (-4400+11_000*bank*(1-gouge))*v+
-        (1-.88*gouge)*moraine*(26_000*v+min(205_000,radius*.25)*uplift+detail)
+      const foundation=(-4400+11000*bank*(1-gouge))*v+
+        (1-.88*gouge)*moraine*(26000*v+min(205000,radius*.25)*uplift+detail)
+      if(small||sculpt===0)return foundation
+      // A long carved trough, a broad glacial fan on one side, and an
+      // offset headwall on the other. Avoid evenly spaced white ribs.
+      const flow=angle+winds+.48*sin(z/1390000+phase)
+      const trough=cleft(sin(flow+.19*cos(2*flow-.61)),.13,.64)
+      const outwash=ramp(-.48,.73,-cos(flow+.73+.22*sin(z/730000)))
+      const collar=ramp(-.17,.86,cos(flow-.44)+.21*cos(flow*2+z/1710000)+.17*mass)
+      const wall=ramp(.08,.88,collar+.19*fold)*(1-.91*trough)
+      const broken=(1-.57*fork)*(1-.93*trough)
+      const weathered=(-6200+8800*outwash+6900*bank*(1-trough))*v+
+        (1-.59*outwash)*wall*min(224000,radius*.29)+broken*detail+outwash*(1-.78*trough)*16000*v
+      return nativeSculpt(foundation,weathered,radius,sculpt)
     }
     case 1:{
       // In a tight zone the dry ground is split by multiple entrances and
@@ -46,18 +64,32 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
       return -5950-2800*channel+massifs*(15200*v+min(318000,.31*radius)*massifs+detail)
     }
     case 2:{
-      // A range has a broad skirt, one main crest and broken satellites
-      // rather than uniform tall walls. A saddle cuts clear through it.
-      const spine=cos(angle+winds+.37*mass+z/2520000)
+      const formerSpine=cos(angle+winds+.37*mass+z/2520000)
       const neighbors=.54*cos(3*angle-winds+.45*cos(z/960000))+.35*mass
-      const skirt=ramp(-.68,.63,spine+.19*fold)
-      const crown=ramp(.36,.96,spine+.18*mass+.07*fold)
-      const broken=ramp(-.5,.58,neighbors+.29*fold)*(.23+.74*goodSide)
-      const pass=(1-.75*gully)*(.54+.46*ramp(-.42,.67,sin(z/591000-angle+.31*mass)))
+      const formerSkirt=ramp(-.68,.63,formerSpine+.19*fold)
+      const formerCrown=ramp(.36,.96,formerSpine+.18*mass+.07*fold)
+      const formerBroken=ramp(-.5,.58,neighbors+.29*fold)*(.23+.74*goodSide)
+      const formerPass=(1-.75*gully)*(.54+.46*ramp(-.42,.67,sin(z/591000-angle+.31*mass)))
       const mountain=min(680000,radius*(.35+.055*tier))
-      return (4300+14_400*roll+14_000*bank*(1-gully))*v+
-        (skirt*.22+crown*.72*sin(1.13+.56*mass)**2+broken*.16)*pass*mountain
+      const foundation=(4300+14400*roll+14000*bank*(1-gully))*v+
+        (formerSkirt*.22+formerCrown*.72*sin(1.13+.56*mass)**2+formerBroken*.16)*formerPass*mountain
+        +detail*(.38+.62*formerSkirt)
+      if(small||sculpt===0)return foundation
+      // One continuous range with a wide leeward skirt and displaced
+      // foothills. The cliff and valley move independently along it.
+      const grain=angle+winds+z/3640000+.39*sin(z/1240000+phase)
+      const spine=cos(grain+.26*mass)+.24*sin(2*grain-.37)
+      const lee=ramp(-.53,.79,sin(grain+.43))
+      const skirt=ramp(-.72,.62,spine+.13*fold)
+      const crown=ramp(.34,1.05,spine+.13*mass+.065*fold)
+      const sideSpur=.46*cos(grain*2-1.49+.63*sin(z/1740000))+.22*cos(3*grain-.5)+.22*mass
+      const broken=ramp(-.48,.67,sideSpur+.22*fold)*(.28+.64*lee)
+      const valley=cleft(sin(grain+.50*sin(z/690000+.54*phase)),.026,.37)
+      const pass=(1-.71*valley)*(.68+.32*ramp(-.42,.65,sin(z/1010000-grain+.18*mass)))
+      const weathered=(3800+13000*roll+17200*bank*(1-valley)*(.47+.53*lee))*v+
+        (skirt*(.14+.20*lee)+crown*(.65+.14*lee)+broken*.19)*pass*mountain
         +detail*(.38+.62*skirt)
+      return nativeSculpt(foundation,weathered,radius,sculpt)
     }
     case 3:{
       if(small){
@@ -66,12 +98,26 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
         const gaps=max(fork,.93*gully)
         const chain=ramp(-.15,.63,cos(4*angle+winds-z/831000)*.47+.52*mass+.21*fold)
         const shoals=chain*(1-.97*gaps)
-        return -7100+shoals*(14_700*v+min(145000,radius*.34)*shoals+detail)
+        return -7100+shoals*(14700*v+min(145000,radius*.34)*shoals+detail)
       }
-      const domes=ramp(-.26,.68,.41*cos(6*angle-winds+z/870000)+.52*mass+.12*fold)
-      const towers=ramp(.30,.87,domes+.19*fold)
-      return (1900+13600*roll+6500*bank-6800*gully)*v+
-        (domes*.27+towers*.67)*(1-.89*max(gully,.66*fork))*min(360000,radius*.38)
+      const formerDomes=ramp(-.26,.68,.41*cos(6*angle-winds+z/870000)+.52*mass+.12*fold)
+      const formerTowers=ramp(.30,.87,formerDomes+.19*fold)
+      const foundation=(1900+13600*roll+6500*bank-6800*gully)*v+
+        (formerDomes*.27+formerTowers*.67)*(1-.89*max(gully,.66*fork))*min(360000,radius*.38)
+      if(sculpt===0)return foundation
+      // Shelves and tower country alternate, and a wet basin can
+      // occupy the whole opposite flank. No six-fold row of pillars.
+      const seam=angle+winds+z/3550000+.51*sin(z/1450000+phase)
+      const shoulder=ramp(-.51,.67,cos(seam-.71)+.25*mass+.16*cos(2*seam+z/782000))
+      const broken=.44*cos(2*seam-1.41)+.26*cos(3*seam+z/692000)+.42*mass+.14*fold
+      const domes=ramp(-.27,.73,broken)
+      const towers=ramp(.41,.94,domes+.15*fold)*ramp(.20,.79,shoulder)
+      const platform=ramp(-.44,.71,domes+.32*shoulder)*(1-.75*max(gully,.64*fork))
+      const basin=(1-shoulder)*ramp(-.35,.81,cos(seam+.91)+.17*mass)
+      const floor=max(1800,2300+14600*roll+6100*bank-17800*basin-6700*gully)*v
+      const weathered=floor+(platform*.38*(1-.66*basin)+towers*.73*(1-.77*max(gully,fork)))
+        *min(372000,radius*.39)
+      return nativeSculpt(foundation,weathered,radius,sculpt)
     }
     case 4:{
       const hills=ramp(-.24,.6,.59*mass+.3*fold+.35*side)

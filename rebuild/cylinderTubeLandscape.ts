@@ -79,6 +79,10 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const progress=natural?climateProgress(natural,z):0
     const terrainScale=reliefScale(radius,natural?.tier??0)
     const gate=natural?galleryBoundary(natural,z):null
+    // Keep over four seconds of proven approach and exit terrain at
+    // the travel cap. Higher native landforms arrive after the gallery.
+    const hold=gate?max(1_460_000,gate.half*1.40):0
+    const sculpt=gate?ramp(hold,hold+850000,abs(z-gate.station)):1
     let gallery=null
     if(gate&&abs(z-gate.station)<gate.half*1.20){
       const left=habitat!.byId(gate.id-1),right=habitat!.byId(gate.id)
@@ -102,7 +106,7 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
       *(site?ramp(site.half+390000,site.half+750000,abs(z-site.mid)):1)
     const departurePlan=natural?.id===0&&climateZone&&d>=-355000&&d<1900000?departureRoute(seed,climateZone.family,peak):null
     const departure=departurePlan?routeRow(departurePlan,d):null
-    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,tier:natural?.tier??0,gallery,landmark,pass,passWeight,departure,departurePlan,departureDistance:d,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
+    return {z,site,lake,type,peak,styleWidth,twist,radius,climateZone,progress,terrainScale,sculpt,tier:natural?.tier??0,gallery,landmark,pass,passWeight,departure,departurePlan,departureDistance:d,region:reliefRow(z,seed),launch:wrapArc((origin-twist)*cylinderRadius),arc,branch:passRow(seed,d,radius,arc,bend,handed),mouth,narrow,scale:radius/cylinderRadius,impact:impactRow(z,seed),
       // Keep mountains navigable when the habitat opens hundreds of
       // kilometres wider than the original chamber.
       riseScale:radius<=230000?1:Math.sqrt(230000/radius),
@@ -221,8 +225,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     }
     function nativeBed(c:number,phase:number,tier:number,scale:ReturnType<typeof reliefScale>){
       const first=Math.floor(c),fraction=c-first
-      const a=zoneLandform(first,angle,z,s.radius,tier,phase,scale,mass,fold,cut)
-      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,tier,phase,scale,mass,fold,cut):a
+      const a=zoneLandform(first,angle,z,s.radius,tier,phase,scale,mass,fold,cut,s.sculpt)
+      const b=fraction>0?zoneLandform(first+1,angle,z,s.radius,tier,phase,scale,mass,fold,cut,s.sculpt):a
       return mix(a,b,fraction)
     }
     if(keepDeparture>0){
