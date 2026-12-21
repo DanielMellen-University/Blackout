@@ -14,7 +14,16 @@ export function landLighting(lattice:TubeLattice,shore?:TubeShore){
   for(let row=0;row<rows;row++){
     const first=row*span
     axis.fromArray(inward,3*first).cross(quarter.fromArray(inward,3*(first+columns/4))).normalize()
-    const x=128+Math.round(axis.x*127),y=128+Math.round(axis.y*127)
+    // Choose the closest decoded unit vector rather than rounding the
+    // projected axes independently (which shifts light across sharp turns).
+    const fx=axis.x*127,fy=axis.y*127
+    let best=-Infinity,x=128,y=128
+    for(let ix=Math.floor(fx);ix<=Math.ceil(fx);ix++)for(let iy=Math.floor(fy);iy<=Math.ceil(fy);iy++){
+      const a=ix/127,b=iy/127,z=1-a*a-b*b
+      if(z<0)continue
+      const score=a*axis.x+b*axis.y+Math.sqrt(z)*axis.z
+      if(score>best){best=score;x=128+ix;y=128+iy}
+    }
     for(let k=4*first;k<4*(first+span);k+=4){
       out[k]=x;out[k+1]=y
     }

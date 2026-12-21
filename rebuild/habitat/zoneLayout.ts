@@ -97,8 +97,8 @@ export function createZoneLayout(seed:number){
     // each end and a peak unit slope of 1.875.
     const entry=Math.max(1500000,1.875*Math.abs(c.peak-a.radius)/maximumRadiusSlope)
     const exit=Math.max(1500000,1.875*Math.abs(c.peak-b.radius)/maximumRadiusSlope)
-    const curveStart=Math.max(c.start+entry,c.start+a.half+1400000)+(id===0?1400000:0)
-    const curveEnd=Math.min(c.end-exit,c.end-b.half-1400000)
+    const curveStart=id===0?Math.max(lo+1300000,Math.max(c.start+entry,lo)+960000):lo+1400000
+    const curveEnd=hi-1400000
     const span=curveEnd-curveStart
     const curves:Curve[]=[]
     const style=unit(id,815)
@@ -113,21 +113,21 @@ export function createZoneLayout(seed:number){
       if(heading>.04)curves.push({start,length,heading,ex:Math.cos(orientation),ey:Math.sin(orientation),
         amplitude:Math.tan(heading)*length/maxSlopeOfBulge})
     }
-    if(span>2000000&&style>.16){
-      const target=style>.89?maximumHeading:(.15+.67*unit(id,816))
-      if(style>.59&&style<.89&&span>7200000){
+    if(span>2000000&&(id===0||style>.17)){
+      const target=id===0?(.64+.51*unit(id,816)):style>.86?maximumHeading:(.24+.78*unit(id,816))
+      if(id!==0&&style>.43&&style<.65&&span>12500000){
         const first=.38+.19*unit(id,817)
         curve(curveStart,(span-900000)*first,821,target)
         curve(curveStart+(span-900000)*first+900000,(span-900000)*(1-first),822,target*.91)
       }else{
-        const length=span*(.74+.26*unit(id,823))
+        const length=id===0?span:span*(.71+.29*unit(id,823))
         curve(curveStart+(span-length)*unit(id,824),length,820,target)
       }
     }
     const band=zoneSizeBands[c.tier]!
     const lower=.5*baselineZoneWidth*band.min,upper=.5*baselineZoneWidth*band.max
     const breath=(2*unit(id,825)-1)*Math.min(.08*c.peak,.5*(c.peak-lower),.5*(upper-c.peak))
-    const twist=(2*unit(id,826)-1)*(style>.89?1.22:.54)
+    const twist=(2*unit(id,826)-1)*(id===0?(style>.89?1.22:.54):style>.73?1.44:.76)
     const result={...c,lo,hi,entry,exit,a,b,curves,breath,twist}
     if(zoneCache.size>=32)zoneCache.delete(zoneCache.keys().next().value!)
     zoneCache.set(id,result)
