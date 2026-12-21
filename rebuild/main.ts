@@ -706,7 +706,7 @@ function frame(now:number){
   }
   if(phase==='burst' && burst.update(dt)){
     phase='impact'
-    showPanel(p.impact?.water?'Water impact':'Terrain impact',fmt(p.time)+'   ·   R for a new world'+worldReadout())
+    showPanel(p.impact?.water?'Water impact':'Terrain impact',String(world.seed))
   }
   const camera=phase==='ready'?titleView(now):p.impact?burst.camera:views.camera
   atlas?.camera(camera.position)
