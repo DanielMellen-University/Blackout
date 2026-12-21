@@ -24,9 +24,11 @@ it('gives each seeded zone three broad related provinces without a wrap seam',()
         const a=i*Math.PI/6
         for(let j=0;j<=32;j++){
           const x=climateAt(c,j/32,a,.15)
-          expect(x).toBeGreaterThanOrEqual(c.first-1e-9)
-          expect(x).toBeLessThanOrEqual(c.first+2+1e-9)
-          expect(x).toBeCloseTo(climateAt(c,j/32,a+Math.PI*2,.15),10)
+          const wrapped=climateAt(c,j/32,a+Math.PI*2,.15)
+          // Preserve all 144,540 probes and the original tolerances,
+          // without constructing three assertion objects per sample.
+          if(!Number.isFinite(x)||!Number.isFinite(wrapped)||x<c.first-1e-9||x>c.first+2+1e-9||Math.abs(x-wrapped)>=.5e-10)
+            throw new Error(`Climate sample ${seed}/${id}/${i}/${j} escaped its range or did not wrap: ${x}, ${wrapped}`)
           if(Math.abs(x-Math.round(x))<.001)seen.add(Math.round(x))
         }
       }
