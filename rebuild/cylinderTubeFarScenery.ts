@@ -15,6 +15,7 @@ const proxyFloor=habitatFarBlendStart-140000
 export const farTileSpan=4*tubeTileSpan
 // Axial samples use the same global grid as the stock 24-row tube tiles.
 export const farColumns=64,farRows=12
+const sectorCount=8,sectorCols=farColumns/sectorCount,sectorFaces=farRows*sectorCols*6
 const rowStep=Math.round(farTileSpan/cylinderStep/farRows)
 const largestRadius=zoneSizeBands.at(-1)!.max*baselineZoneWidth/2+16000
 // A high bend can shift both the eye and the far wall along world Z,
@@ -30,9 +31,10 @@ function smooth(a:number,b:number,v:number){
 const angles=Float64Array.from({length:farColumns},(_,i)=>tau*i/farColumns)
 const cosines=angles.map(Math.cos),sines=angles.map(Math.sin)
 const faces=new Uint16Array(farRows*farColumns*6)
-for(let j=0,k=0;j<farRows;j++)for(let i=0;i<farColumns;i++){
-  const a=j*farColumns+i,b=j*farColumns+(i+1)%farColumns,c=a+farColumns,d=b+farColumns
-  faces.set([a,c,b,b,c,d],k);k+=6
+for(let sector=0;sector<sectorCount;sector++)for(let j=0;j<farRows;j++)for(let i=0;i<sectorCols;i++){
+  const col=sector*sectorCols+i
+  const a=j*farColumns+col,b=j*farColumns+(col+1)%farColumns,c=a+farColumns,d=b+farColumns
+  faces.set([a,c,b,b,c,d],(sector*farRows*sectorCols+j*sectorCols+i)*6)
 }
 const channels=(color:number)=>[color>>>16&255,color>>>8&255,color&255]
 const palette=provinces.map(p=>({soil:channels(p.soil),stone:channels(p.stone),snow:p.snow}))
@@ -119,23 +121,113 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
           +.22*smoothstep(4480000.,${habitatFarHorizon}.,range);
         gl_FragColor=vec4(mix(tint,vec3(${sky}),air),1.);
       }`})
-  const entries=new Map<number,{mesh:T.Mesh<T.BufferGeometry,T.ShaderMaterial>;origin:TubeVector}>()
-  let owner=NaN,created=0,disposed=false,visible=0,buildMs=0
+  const cap=2*farWindowRadius+1,vertices=(farRows+1)*farColumns,packetCount=cap*sectorCount
+  const positions=new T.BufferAttribute(new Float32Array(cap*vertices*3),3).setUsage(T.DynamicDrawUsage)
+  const colors=new T.BufferAttribute(new Uint8Array(cap*vertices*3),3,true).setUsage(T.DynamicDrawUsage)
+  // Keep both axial-first and angular-first arrangements. A lateral
+  // view can cover one sector over many stations, so the latter can
+  // preserve compact draws without uploading new indices.
+  const indices=new T.BufferAttribute(new Uint16Array(5*packetCount*sectorFaces),1)
+  for(let slot=0;slot<cap;slot++)for(let sector=0;sector<sectorCount;sector++){
+    const axial=slot*sectorCount+sector,angular=sector*cap+slot
+    for(let k=0;k<sectorFaces;k++){
+      const vertex=slot*vertices+faces[sector*sectorFaces+k]!
+      indices.array[axial*sectorFaces+k]=vertex
+      indices.array[(2*packetCount-1-axial)*sectorFaces+k]=vertex
+      indices.array[(2*packetCount+angular)*sectorFaces+k]=vertex
+      indices.array[(4*packetCount-1-angular)*sectorFaces+k]=vertex
+    }
+  }
+  // The across-wall fallback matches the unbatched preview's row order
+  // and nearest-first tiles, without needing separate uploaded meshes.
+  for(let slot=0,k=4*packetCount*sectorFaces;slot<cap;slot++)for(let j=0;j<farRows;j++)for(let i=0;i<farColumns;i++){
+    const base=slot*vertices+j*farColumns,a=base+i,b=base+(i+1)%farColumns,c=a+farColumns,d=b+farColumns
+    indices.array.set([a,c,b,b,c,d],k);k+=6
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',positions);geometry.setAttribute('color',colors)
+  geometry.setIndex(indices);geometry.boundingSphere=new T.Sphere()
+  const mesh=new T.Mesh(geometry,[material])
+  mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh)
+  type Entry={slot:number;tile:ReturnType<typeof buildFarTile>;bounds:T.Box3;sectors:T.Box3[]}
+  const entries=new Map<number,Entry>()
+  const current:number[]=[]
+  type Span={first:number;last:number}
+  const tileSlots:number[]=[]
+  const mapped:number[]=[]
+  const occupied=new Uint8Array(cap)
+  const projectedDepth=new Float64Array(cap),depthOrder:number[]=[]
+  const center=new T.Vector3()
+  function spanList(order:readonly number[]){
+    const out:Span[]=[]
+    for(const packet of order){
+      const last=out.at(-1)
+      if(last&&packet===last.last+1)last.last=packet
+      else out.push({first:packet,last:packet})
+    }
+    return out
+  }
+  function compact(out:Span[],limit:number,angular:boolean){
+    // Filling a gap is safe only inside tiles selected by the original
+    // coarse tests. Never draw a tile previously hidden by the neck.
+    while(out.length>limit){
+      let at=-1,best=Infinity
+      for(let j=0;j<out.length-1;j++){
+        const end=out[j]!.last,start=out[j+1]!.first
+        if(start-end>=best)continue
+        let legal=true
+        for(let k=end+1;legal&&k<start;k++)legal=occupied[angular?k%cap:Math.floor(k/sectorCount)]!==0
+        if(legal){at=j;best=start-end}
+      }
+      if(at<0)return null
+      out[at]!.last=out[at+1]!.last;out.splice(at+1,1)
+    }
+    return out
+  }
+  const count=(list:readonly Span[])=>list.reduce((sum,run)=>sum+run.last-run.first+1,0)
+  const selected:number[]=[]
+  const visibleBounds=new T.Box3(),offset=new T.Vector3(),direction=new T.Vector3(),point=new T.Vector3()
+  const sectorBox=new T.Box3()
+  let anchor:TubeVector=[0,0,0],anchorId=NaN,owner=NaN,created=0,disposed=false,visible=0,buildMs=0,batchUpdates=0,drawnSectors=0,descending=false,packing='tiles'
+  function place(entry:Entry){
+    const {slot,tile}=entry
+    const start=slot*vertices*3
+    const x=tile.origin[0]-anchor[0],y=tile.origin[1]-anchor[1],z=tile.origin[2]-anchor[2]
+    for(let i=0;i<tile.positions.length;i+=3){
+      positions.array[start+i]=tile.positions[i]!+x
+      positions.array[start+i+1]=tile.positions[i+1]!+y
+      positions.array[start+i+2]=tile.positions[i+2]!+z
+    }
+    positions.addUpdateRange(start,vertices*3);positions.needsUpdate=true
+  }
+  function setAnchor(id:number){
+    // Keep the batch origin stable across ordinary precise-world rebases.
+    // Even at this limit float spacing is only metres in this visual LOD.
+    if(Number.isFinite(anchorId)&&Math.abs(id-anchorId)<16)return
+    const c=profile.section((id+.5)*farTileSpan).center
+    anchor=[Math.round(c[0]),Math.round(c[1]),Math.round(c[2])];anchorId=id
+    for(const entry of entries.values())place(entry)
+  }
   function add(id:number){
     if(disposed||entries.has(id))return
     const t=performance.now(),tile=buildFarTile(profile,field,id)
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.BufferAttribute(tile.positions,3))
-    geo.setAttribute('color',new T.BufferAttribute(tile.colors,3,true))
-    geo.setIndex(new T.BufferAttribute(tile.indices,1))
-    geo.computeBoundingBox()
-    const mesh=new T.Mesh(geo,material)
-    mesh.frustumCulled=false
-    scene.add(mesh);entries.set(id,{mesh,origin:tile.origin})
+    const slot=((id%cap)+cap)%cap,start=slot*vertices*3
+    const sectors=Array.from({length:sectorCount},(_,sector)=>{
+      const bounds=new T.Box3()
+      for(let j=0;j<=farRows;j++)for(let i=0;i<=sectorCols;i++){
+        const k=3*(j*farColumns+(sector*sectorCols+i)%farColumns)
+        bounds.expandByPoint(point.fromArray(tile.positions,k))
+      }
+      // Account for the metre-scale numeric precision of a rebased far batch.
+      return bounds.expandByScalar(4)
+    })
+    const entry={slot,tile,sectors,bounds:new T.Box3().setFromArray(tile.positions).expandByScalar(4)}
+    entries.set(id,entry);place(entry)
+    colors.array.set(tile.colors,start);colors.addUpdateRange(start,vertices*3);colors.needsUpdate=true
     created++;buildMs=performance.now()-t
   }
   async function prepare(station:number,aborted:()=>boolean){
-    owner=farTileAt(station)
+    owner=farTileAt(station);setAnchor(owner)
     for(let n=0;n<=farWindowRadius;n++){
       await new Promise<void>(resolve=>setTimeout(resolve,0))
       if(aborted()||disposed)return
@@ -146,34 +238,100 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
     const next=farTileAt(station)
     if(next!==owner){
       owner=next
-      for(const [id,{mesh}]of entries)if(Math.abs(id-owner)>farWindowRadius){
-        scene.remove(mesh);mesh.geometry.dispose();entries.delete(id)
-      }
-      // Normal flight builds just a single small tile per coarse shift.
+      for(const id of entries.keys())if(Math.abs(id-owner)>farWindowRadius)entries.delete(id)
+      setAnchor(owner)
       for(let i=owner-farWindowRadius;i<=owner+farWindowRadius;i++)add(i)
     }
+    mesh.position.set(anchor[0]-origin[0],anchor[1]-origin[1],anchor[2]-origin[2])
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const eye=camera.position
-    visible=0
-    for(const {mesh,origin:v}of entries.values()){
-      mesh.position.set(v[0]-origin[0],v[1]-origin[1],v[2]-origin[2])
-      placed.copy(mesh.geometry.boundingBox!).translate(mesh.position)
+    current.length=0;tileSlots.length=0;occupied.fill(0);visibleBounds.makeEmpty();visible=0
+    for(const {slot,bounds,tile,sectors}of entries.values()){
+      offset.set(tile.origin[0]-origin[0],tile.origin[1]-origin[1],tile.origin[2]-origin[2])
+      placed.copy(bounds).translate(offset)
       farthest.set(
         max(Math.abs(placed.min.x-eye.x),Math.abs(placed.max.x-eye.x)),
         max(Math.abs(placed.min.y-eye.y),Math.abs(placed.max.y-eye.y)),
         max(Math.abs(placed.min.z-eye.z),Math.abs(placed.max.z-eye.z))
       )
-      // No need to submit a tile completely inside the shader's near cutoff.
-      mesh.visible=farthest.lengthSq()>proxyFloor**2&&placed.distanceToPoint(eye)<habitatFarHorizon&&frustum.intersectsBox(placed)
-        &&(!throughNeck||throughNeck(placed))
-      if(mesh.visible)visible++
+      const distance=placed.distanceToPoint(eye)
+      if(farthest.lengthSq()>proxyFloor**2&&distance<habitatFarHorizon&&frustum.intersectsBox(placed)
+        &&(!throughNeck||throughNeck(placed))){
+        const before=current.length
+        for(const [sector,box]of sectors.entries()){
+          sectorBox.copy(box).translate(offset)
+          // Sector boxes contain every submitted triangle. This rejects
+          // only points already entirely clipped or beyond the range.
+          if(sectorBox.distanceToPoint(eye)<habitatFarHorizon&&frustum.intersectsBox(sectorBox))
+            current.push(slot*sectorCount+sector)
+        }
+        if(current.length>before){
+          visible++;tileSlots.push(slot);occupied[slot]=1;visibleBounds.union(placed)
+          projectedDepth[slot]=placed.getCenter(center).applyMatrix4(clip).z
+        }
+      }
+    }
+    current.sort((a,b)=>a-b)
+    const packets=current.length
+    mesh.visible=packets>0
+    if(visible){
+      visibleBounds.getBoundingSphere(geometry.boundingSphere!)
+      geometry.boundingSphere!.center.sub(mesh.position)
+    }
+    camera.getWorldDirection(direction)
+    const lookingAcross=Math.abs(direction.z)<(packing==='depth order'?.64:.54)
+    if(lookingAcross){
+      // Looking up or across a large chamber, global axial order can
+      // shade walls behind the true closest wall. Restore the original
+      // projected near-to-far order for this view.
+      tileSlots.sort((a,b)=>projectedDepth[a]!-projectedDepth[b]!||a-b)
+      if(packing!=='depth order'||tileSlots.length!==depthOrder.length||tileSlots.some((slot,i)=>depthOrder[i]!==slot)){
+        geometry.clearGroups();depthOrder.length=0
+        for(const slot of tileSlots){
+          depthOrder.push(slot)
+          geometry.addGroup(4*packetCount*sectorFaces+slot*faces.length,faces.length,0)
+        }
+        packing='depth order';drawnSectors=tileSlots.length*sectorCount;batchUpdates++
+      }
+      return
+    }
+    const reverse=direction.z<-.1||direction.z<=.1&&descending
+    if(packing==='depth order'||reverse!==descending||packets!==selected.length||current.some((slot,i)=>slot!==selected[i])){
+      descending=reverse
+      selected.length=packets
+      for(const [i,packet]of current.entries())selected[i]=packet
+      tileSlots.sort((a,b)=>a-b)
+      const whole=spanList(tileSlots).map(({first,last})=>({first:first*sectorCount,last:(last+1)*sectorCount-1}))
+      let chosen=whole,chart=0
+      drawnSectors=count(whole);packing='tiles'
+      const score=(n:number,groups:number)=>n+groups*4
+      mapped.length=0
+      for(const packet of current)mapped.push(packet%sectorCount*cap+Math.floor(packet/sectorCount))
+      mapped.sort((a,b)=>a-b)
+      for(const [angular,order]of [current,mapped].entries()){
+        const option=compact(spanList(order),whole.length,angular===1)
+        if(!option)continue
+        const size=count(option)
+        // Never pay more draws or triangles than the ordinary tile batch.
+        if(size<=drawnSectors&&score(size,option.length)<score(drawnSectors,chosen.length)){
+          chosen=option;chart=angular*2*packetCount;drawnSectors=size
+          packing=angular?'angular sectors':'axial sectors'
+        }
+      }
+      geometry.clearGroups()
+      if(descending)chosen.reverse()
+      for(const {first,last}of chosen){
+        const from=chart+(descending?2*packetCount-1-last:first)
+        geometry.addGroup(from*sectorFaces,(last-first+1)*sectorFaces,0)
+      }
+      batchUpdates++
     }
   }
-  return {scene,prepare,select,stats:()=>({radius:habitatFarHorizon,resident:entries.size,created,visible,buildMs,
-    trianglesPerTile:faces.length/3,verticesPerTile:(farRows+1)*farColumns}),
-    dispose(){disposed=true;for(const {mesh}of entries.values())mesh.geometry.dispose()
-      entries.clear();scene.clear();material.dispose()}}
+  return {scene,prepare,select,stats:()=>({radius:habitatFarHorizon,resident:entries.size,created,visible,buildMs,batchUpdates,drawnSectors,packing,
+    trianglesPerTile:faces.length/3,verticesPerTile:vertices}),
+    dispose(){disposed=true;entries.clear();scene.clear();geometry.dispose();material.dispose()}}
+
 }
 
 // The proxy is distant scenery, not a second full-resolution terrain draw.
@@ -196,9 +354,9 @@ export function createFarBackdrop(){
       varying vec2 backdropUv;
       void main(){gl_FragColor=texture2D(farBackdrop,backdropUv);}
     `})
-  const scene=new T.Scene(),lens=new T.Camera(),mesh=new T.Mesh(shape,material)
-  mesh.frustumCulled=false;scene.add(mesh)
-  function draw(renderer:T.WebGLRenderer,far:T.Scene,camera:T.PerspectiveCamera){
+  const mesh=new T.Mesh(shape,material)
+  mesh.frustumCulled=false;mesh.renderOrder=-1000
+  function draw(renderer:T.WebGLRenderer,far:T.Scene,camera:T.PerspectiveCamera,precise:T.Scene){
     const previous=renderer.getRenderTarget()
     const viewport=farViewport.value
     if(previous)viewport.set(previous.width,previous.height)
@@ -211,9 +369,11 @@ export function createFarBackdrop(){
       draws=renderer.info.render.calls;triangles=renderer.info.render.triangles
     }finally{renderer.setRenderTarget(previous)}
     renderer.clear(false,true,false)
-    renderer.render(scene,lens)
-    return {draws:draws+renderer.info.render.calls,triangles:triangles+renderer.info.render.triangles}
+    if(mesh.parent!==precise)precise.add(mesh)
+    // A depth-free fullscreen triangle runs first in the ordinary
+    // backdrop pass, so there is no separate scene traversal.
+    return {draws:draws+1,triangles:triangles+1}
   }
   return {farBackdrop,farViewport,draw,size:()=>[buffer.width,buffer.height],
-    dispose(){buffer.dispose();shape.dispose();material.dispose()}}
+    dispose(){mesh.removeFromParent();buffer.dispose();shape.dispose();material.dispose()}}
 }

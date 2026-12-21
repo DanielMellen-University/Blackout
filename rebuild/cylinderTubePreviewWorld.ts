@@ -136,11 +136,12 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     try{
       renderer.autoClear=false;renderer.setClearColor(regional?habitatSky:0xcbdced,1)
       if(far&&backdrop){
-        const {draws,triangles}=backdrop.draw(renderer,far.scene,shellLens)
+        const {draws,triangles}=backdrop.draw(renderer,far.scene,shellLens,active.stream.scene)
         farDraws=draws;farTriangles=triangles
       }else{renderer.clear();farDraws=0;farTriangles=0}
       renderer.render(active.stream.scene,farLens)
-      nearDraws=renderer.info.render.calls;triangles=renderer.info.render.triangles
+      const composite=far&&backdrop?1:0
+      nearDraws=renderer.info.render.calls-composite;triangles=renderer.info.render.triangles-composite
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto;renderer.setClearColor(savedColor,alpha)}
   }
