@@ -1,4 +1,5 @@
 import { Matrix4,PerspectiveCamera,Quaternion,Vector3 } from 'three'
+import { habitatHorizon } from './cylinderTubePaint'
 import { tubeRadialFrame,type TubePose } from './cylinderTubeFlight'
 import type { createTubeFlight } from './cylinderTubeFlight'
 import type { TubeProfile } from './cylinderTubeSurface'
@@ -46,7 +47,7 @@ export function createTubePreviewFrame(){
     view.getWorldQuaternion(dst.quaternion).premultiply(rotation)
     dst.up.copy(view.up).applyQuaternion(rotation)
     dst.near=Math.max(.12,Math.min(120,.22*(view.position.y-floor(view.position.x,view.position.z))))
-    dst.far=4_200_000
+    dst.far=habitatHorizon+2000
     dst.updateProjectionMatrix()
     return dst
   }

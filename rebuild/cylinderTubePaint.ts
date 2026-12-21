@@ -1,11 +1,12 @@
 import { wallKey } from './cylinderTubeLighting'
 import { provinces } from './cylinderTubeLandscape'
 
-// Keep this exact cutoff for detailed terrain and its streaming budget.
-// The optional render-only shell continues past it.
-export const habitatHorizon=1_560_000
-export const habitatFarBlendStart=1_090_000
-const habitatFarBlendEnd=1_540_000
+// Stretch all distance-based terrain transitions together. Keep the
+// actual terrain samples and the texture coordinates unchanged.
+export const detailRange=3
+export const habitatHorizon=detailRange*1_560_000
+export const habitatFarBlendStart=detailRange*1_090_000
+export const habitatFarBlendEnd=detailRange*1_540_000
 export const habitatSky=0xb3ccdb
 const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5)).join(',')+')'
 
@@ -53,7 +54,7 @@ export const habitatFragment=`
     vec3 proxyColor(){return texture2D(farBackdrop,gl_FragCoord.xy/farViewport).rgb;}
   #endif
   vec4 horizonOutput(vec3 color,float dist,float nearer){
-    float fade=smoothstep(nearer,${habitatHorizon}.,dist);
+    float fade=smoothstep(nearer*${detailRange}.,${habitatHorizon}.,dist);
     vec3 nearColor=mix(color,${rgb(habitatSky)},fade);
     #ifdef FAR_SHELL
       if(dist>${habitatFarBlendStart}.){
@@ -114,7 +115,8 @@ export const habitatFragment=`
     #endif
     // Match the axial period to broad features around the shell. Only
     // use integer turns so tile rebases and the angular wrap stay exact.
-    float nearDetail=1.-smoothstep(54000.,380000.,dist);
+    float detailDistance=dist/${detailRange}.;
+    float nearDetail=1.-smoothstep(54000.,380000.,detailDistance);
     // Two oblique scales with integral periods meet across the wrap.
     float province=fleck(vec2(7.*uv.x-uv.y,5.*uv.x+2.*uv.y)+altitude*.000003);
     float cloud=.57*fleck(vec2(uv.x*29.+uv.y,uv.y-uv.x*19.)+
@@ -126,7 +128,7 @@ export const habitatFragment=`
       float openSea=smoothstep(4200.,9900.,depth);
       float ice=1.-smoothstep(.01,.20,data.y);
       float shoal=1.-smoothstep(20.,5100.,depth+330.*cloud);
-      float nearby=1.-smoothstep(31000.,165000.,dist);
+      float nearby=1.-smoothstep(31000.,165000.,detailDistance);
       float shelter=clamp(horizons.x+horizons.y,0.,1.);
       // Integer turns in both axes keep the moving wave field continuous
       // across the shell cut and all 65.536 km tile rebases.
@@ -221,7 +223,7 @@ export const habitatFragment=`
     // Keep opposite slopes legible, even high above a large chamber.
     // Use the geometric wall frame on both sides of a shoreline. The
     // shallow sightline through a valley picks up cooler scattered light.
-    float path=dist*distanceScale;
+    float path=detailDistance*distanceScale;
     float acrossWall=smoothstep(.18,.88,abs(dot(view,up)));
     float air=1.-exp(-path*.0000027);
     float middle=smoothstep(32000.,195000.,path)*(1.-smoothstep(260000.,580000.,path));

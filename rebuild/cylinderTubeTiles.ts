@@ -17,6 +17,8 @@ export const tubeTileSpan=coarseStep*coarseCells*cylinderStep
 // The legacy shader finishes blending into clear sky at 3.25 Mm.
 // Over 3.6 Mm of centreline remains in either direction, even on a shift.
 export const tubeWindowRadius=16
+export const maxTubeWindowRadius=34
+export const detailTileRadius=7 // 15 fine tiles, up from 5
 export const tubeTileAt=(z:number)=>Math.floor(z/tubeTileSpan)
 const rounded=(x:number)=>Math.round(x/quantum)*quantum
 
@@ -84,14 +86,15 @@ export type TubeWarmup={worker:number;sync:number;total:number}
 
 export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:number,hooks:Hooks={},radius=tubeWindowRadius,
   detail:readonly [number,number]|'follow'|null=null,prefetch:TubeTilePrefetch|null=null,recordBuilds=false,deferred=false){
-  if(!Number.isInteger(radius)||radius<1||radius>tubeWindowRadius)throw new RangeError('Invalid tube window radius.')
+  if(!Number.isInteger(radius)||radius<1||radius>maxTubeWindowRadius)throw new RangeError('Invalid tube window radius.')
   const tiles=new Map<number,TubeTile>()
   let owner=tubeTileAt(home),created=0,evicted=0,peak=0,shifts=0,refined=0
   let boot=true
   const builds:{id:number;source:'worker'|'sync';needed:boolean;mainMs:number;workerMs:number|null;latencyMs:number|null}[]=[]
   let focus=owner
   const rolling=detail==='follow'
-  const fine=(id:number)=>detail==='follow'?Math.abs(id-focus)<=2:detail!==null&&id>=detail[0]&&id<=detail[1]
+  const fineRadius=Math.min(detailTileRadius,radius-1)
+  const fine=(id:number)=>detail==='follow'?Math.abs(id-focus)<=fineRadius:detail!==null&&id>=detail[0]&&id<=detail[1]
   const spec=(id:number)=>({id,detailed:fine(id),stitch:[fine(id)&&(rolling||!fine(id-1)),fine(id)&&(rolling||!fine(id+1))] as const})
   function add(id:number,needed=true,prepared:ReadyTile=null){
     const old=tiles.get(id)
@@ -108,7 +111,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
     const tile=packet?activateTubeTile(profile,packet.data):buildTubeTile(profile,field,id,plan.detailed,plan.stitch)
     // A fast crossing can outrun a pending downgrade. Enforce the
     // one-tile overlap budget even if worker replies are starved.
-    if(rolling&&tile.detailed&&refined>=6){
+    if(rolling&&tile.detailed&&refined>=2*fineRadius+2){
       for(const [i,t]of tiles)if(t.detailed&&!fine(i)){add(i,true);break}
     }
     if(old)remove(id,old)
@@ -148,7 +151,7 @@ export function createTubeWindow(profile:TubeProfile,field:TubeSampler,home:numb
       // The canonical coarse rim on both ends lets either neighbor
       // change resolution independently. Replace only distant tiles,
       // one per frame, prioritizing approaching terrain before retirement.
-      for(let i=focus-2;i<=focus+2;i++){
+      for(let i=focus-fineRadius;i<=focus+fineRadius;i++){
         const t=tiles.get(i)
         if(t&&!t.detailed){add(i,Math.abs(i-owner)<=1);return tiles.get(owner)!}
       }

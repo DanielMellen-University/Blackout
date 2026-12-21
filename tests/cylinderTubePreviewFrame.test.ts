@@ -32,7 +32,7 @@ describe('native local-frame lens in an experimental curved tube',()=>{
       const probe=frame.chartAt(-8,4,-19,{x:0,y:0,z:0})
       expect(space.project(probe,out).distanceTo(far.position)).toBeLessThan(.001)
       expect(far.fov).toBe(stock.fov);expect(far.aspect).toBe(stock.aspect)
-      expect(far.near).toBe(120);expect(far.far).toBe(4_200_000)
+      expect(far.near).toBe(120);expect(far.far).toBe(4_682_000)
       expect(stock.far).toBe(128000)
     }
   })

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { cylinderGrain } from './cylinderPaint'
 import { createTubeFlight } from './cylinderTubeFlight'
 import { habitatHorizon } from './cylinderTubePaint'
-import { createTubeFarScenery,type createFarBackdrop } from './cylinderTubeFarScenery'
+import { largestRadius,createTubeFarScenery,type createFarBackdrop } from './cylinderTubeFarScenery'
 import { createTubeScenery } from './cylinderTubeScenery'
 import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
 import { createTubeWindow,tubeTileAt,tubeTileSpan,tubeWindowRadius } from './cylinderTubeTiles'
@@ -41,10 +41,9 @@ export function createTubeStreamScenery(profile:TubeProfile,field:TubeSampler,ho
   const seaTime=new T.Uniform(0),reduced=new T.Uniform(false)
   const far=regional&&backdrop?createTubeFarScenery(profile,field):null
   const start=tubeTileAt(home),distanceScale=new T.Uniform(1)
-  // Over nine tiles we cross at most one connector and parts of two
-  // adjoining sweeps. Their projected losses total <83 km. Each end
-  // can tip a wall or camera by up to 175 km along the axis.
-  const radius=regional?Math.ceil((habitatHorizon+450000)/tubeTileSpan):tubeWindowRadius
+  // In bends both the eye and wall can shift axially relative to their
+  // chart stations. Include both offsets even in Massive chambers.
+  const radius=regional?Math.ceil((habitatHorizon+2*largestRadius)/tubeTileSpan):tubeWindowRadius
   const window=createTubeWindow(profile,field,home,{
     added(t){
       const scenery=createTubeScenery(t.lattice,{translated:true,grain,shore:t.shore,

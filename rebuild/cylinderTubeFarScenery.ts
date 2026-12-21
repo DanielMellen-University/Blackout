@@ -9,16 +9,15 @@ import type { TubeProfile,TubeSampler } from './cylinderTubeSurface'
 import { tubeTileSpan } from './cylinderTubeTiles'
 import { baselineZoneWidth,zoneSizeBands } from './habitat/zoneLayout'
 
-/** World metres from the eye, not metres down the station chart. The exact
- * flight/contact window is not expanded. */
-export const habitatFarHorizon=3*habitatHorizon
+// The detailed pass now reaches the outer edge of the medium shell.
+export const habitatFarHorizon=habitatHorizon
 const proxyFloor=habitatFarBlendStart-140000
 export const farTileSpan=4*tubeTileSpan
 // Axial samples use the same global grid as the stock 24-row tube tiles.
 export const farColumns=64,farRows=24
 const sectorCount=8,sectorCols=farColumns/sectorCount,sectorFaces=farRows*sectorCols*6
 const rowStep=Math.round(farTileSpan/cylinderStep/farRows)
-const largestRadius=zoneSizeBands.at(-1)!.max*baselineZoneWidth/2+16000
+export const largestRadius=zoneSizeBands.at(-1)!.max*baselineZoneWidth/2+16000
 // A high bend can shift both the eye and the far wall along world Z,
 // in opposite directions from their chart stations.
 export const farWindowRadius=Math.ceil((habitatFarHorizon+2*largestRadius)/farTileSpan)

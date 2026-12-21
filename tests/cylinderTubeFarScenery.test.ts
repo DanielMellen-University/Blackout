@@ -2,7 +2,7 @@ import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,Perspec
 import {expect,it} from 'vitest'
 import {cylinderColumns,cylinderStep} from '../rebuild/cylinderCoordinates'
 import {buildFarTile,createTubeFarScenery,farColumns,farRows,farTileAt,farTileSpan,farWindowRadius,habitatFarHorizon} from '../rebuild/cylinderTubeFarScenery'
-import {habitatHorizon} from '../rebuild/cylinderTubePaint'
+import {habitatHorizon,habitatFarBlendStart,habitatFarBlendEnd} from '../rebuild/cylinderTubePaint'
 import {createHabitatProfile,tubePoint} from '../rebuild/cylinderTubeProfile'
 import type {TubeProfile,TubeSampler} from '../rebuild/cylinderTubeSurface'
 import {tubeTileSpan} from '../rebuild/cylinderTubeTiles'
@@ -49,8 +49,11 @@ it('represents the higher of land and water without a second surface or contact 
   }
 })
 
-it('spans three times the precise range in world metres, with finite render-only residency',async()=>{
-  expect(habitatFarHorizon).toBe(3*habitatHorizon)
+it('covers the tripled detailed range, with finite render-only residency',async()=>{
+  expect(habitatHorizon).toBe(4_680_000)
+  expect(habitatFarBlendStart).toBe(3_270_000)
+  expect(habitatFarBlendEnd).toBe(4_620_000)
+  expect(habitatFarHorizon).toBe(habitatHorizon)
   const far=createTubeFarScenery(straight,level)
   await far.prepare(0,()=>false)
   const camera=new PerspectiveCamera(60,16/9,100000,habitatFarHorizon+2000)
@@ -69,7 +72,7 @@ it('spans three times the precise range in world metres, with finite render-only
   const orders=far.stats().batchUpdates
   select(0,0)
   expect(far.stats().batchUpdates).toBe(orders)
-  for(const distance of [1_560_000,3_120_000,4_675_000]){
+  for(const distance of [3_270_000,4_000_000,4_675_000]){
     // This is a slanted cross-wall ray, not the axial delta. An exactly
     // axial ray down the unobstructed centre correctly never hits a wall.
     const axial=Math.sqrt(distance*distance-radius*radius)
@@ -81,7 +84,8 @@ it('spans three times the precise range in world metres, with finite render-only
   across.lookAt(0,-1,0)
   far.select(across,0,[0,0,0])
   const wall=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,habitatFarHorizon)
-  expect(wall.intersectObjects(far.scene.children.filter(mesh=>mesh.visible))[0]?.distance).toBeCloseTo(radius,2)
+  // The detailed pass owns this entire cross-section.
+  expect(wall.intersectObjects(far.scene.children.filter(mesh=>mesh.visible))).toHaveLength(0)
   select(0,0)
   const beyond=habitatFarHorizon+10000
   const cutoff=new Raycaster(new Vector3(),new Vector3(0,-radius,Math.sqrt(beyond*beyond-radius*radius)).normalize(),0,habitatFarHorizon)
@@ -104,8 +108,8 @@ it('does not install additional tiles after a pending warmup is aborted',async()
 })
 
 it('keeps the same cross-wall hits with view-dependent packet ordering',async()=>{
-  const wide:TubeProfile={...straight,radiusAt:()=>1_300_000,
-    section:station=>({...straight.section(station),radius:1_300_000})}
+  const wide:TubeProfile={...straight,radiusAt:()=>2_000_000,
+    section:station=>({...straight.section(station),radius:2_000_000})}
   const far=createTubeFarScenery(wide,level)
   const solid=new MeshBasicMaterial({side:DoubleSide}),unculled:Mesh[]=[]
   for(let id=-farWindowRadius;id<=farWindowRadius;id++){
@@ -116,14 +120,15 @@ it('keeps the same cross-wall hits with view-dependent packet ordering',async()=
     mesh.position.fromArray(raw.origin);mesh.updateMatrixWorld(true);unculled.push(mesh)
   }
   await far.prepare(0,()=>false)
-  const camera=new PerspectiveCamera(55,16/9,100000,habitatFarHorizon+2000)
-  camera.position.set(0,-800000,0);camera.up.set(0,0,1);camera.lookAt(10000,1_250_000,300000)
+  const camera=new PerspectiveCamera(20,16/9,100000,habitatFarHorizon+2000)
+  camera.position.set(0,-1800000,0);camera.up.set(0,0,1);camera.lookAt(10000,1_250_000,300000)
   far.select(camera,0,[0,0,0]);far.scene.updateMatrixWorld(true)
-  const ray=new Raycaster(new Vector3(),new Vector3(),950000,habitatFarHorizon)
+  const ray=new Raycaster(new Vector3(),new Vector3(),habitatFarBlendStart,habitatFarHorizon)
   for(const x of [-.95,-.4,0,.4,.95])for(const y of [-.95,0,.95]){
     ray.setFromCamera(new Vector2(x,y),camera)
     const original=ray.intersectObjects(unculled)[0],selected=ray.intersectObjects(far.scene.children)[0]
-    expect(original).toBeDefined();expect(selected).toBeDefined()
+    expect(original).toBeDefined()
+    expect(selected).toBeDefined()
     expect(Math.abs(original!.distance-selected!.distance)).toBeLessThan(.1)
   }
   expect(far.stats().drawnSectors).toBeLessThanOrEqual(8*far.stats().visible)

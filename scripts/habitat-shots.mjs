@@ -57,13 +57,13 @@ try{
     async function capture(label){
       const matched=lighting&&['right','saddle','neck','chamber'].includes(label)
       if(matched){
-        // A late worker reply can leave a sixth fine tile visible for one
+        // A late worker reply can leave an extra fine tile visible for one
         // frame. Adopt queued tiles at zero simulation time before comparing.
         await page.waitForFunction(()=>{
           window.tick(0,false)
           const {window:tiles,worker,phase}=window.blackoutTubePreview.snapshot()
           return phase!=='flying'||!worker.enabled||
-            (tiles.refined===5&&worker.inFlight===null&&worker.queued===null&&worker.ready===null)
+            (tiles.refined===15&&worker.inFlight===null&&worker.queued===null&&worker.ready===null)
         },null,{polling:20,timeout:12000})
       }
       const state=await page.evaluate(()=>{
@@ -75,12 +75,12 @@ try{
       assert.equal(phase,'flying')
       assert(clearance>0&&Math.abs(clearance+state.drawnHeight-state.elevation)<.01)
       assert.equal(worker.enabled,true)
-      assert(tiles.detailed&&tiles.refined<=6&&tiles.resident<=21,JSON.stringify(tiles))
+      assert(tiles.detailed&&tiles.refined<=16&&tiles.resident<=71,JSON.stringify(tiles))
       if(lighting&&!matched)return state
       const file=seed+'-'+label+'.png'
       await page.screenshot({path:dir+'/'+file,timeout:90000})
       if(matched){
-        assert.equal(tiles.refined,5)
+        assert.equal(tiles.refined,15)
         assert(state.sceneTriangles>0)
         surfaces.push({file,focus:tiles.focus,refined:tiles.refined,samples:tiles.samples,triangles:state.sceneTriangles})
       }

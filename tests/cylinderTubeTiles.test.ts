@@ -180,7 +180,7 @@ describe('streamed variable cylinder survey',()=>{
 })
 
 it('predicts both directions while keeping the contact tile and resident count stable',()=>{
-  const w=createTubeWindow(profile,field,.5*tubeTileSpan,{},5,'follow')
+  const w=createTubeWindow(profile,field,.5*tubeTileSpan,{},10,'follow')
   for(const direction of [1,-1]){
     for(let k=0;k<7;k++){
       const id=direction===1?k:7-k
@@ -192,10 +192,10 @@ it('predicts both directions while keeping the contact tile and resident count s
       for(let j=0;j<4;j++)w.maintain(middle+direction*.39*tubeTileSpan,direction*40000)
       expect(w.tile(id)).toBe(tile)
       expect(w.cast(125000,middle)).toEqual(hit)
-      expect(w.tile(id+3*direction)?.detailed).toBe(true)
-      expect(w.tile(id-2*direction)?.detailed).toBe(false)
-      expect(w.stats().refined).toBe(5)
-      expect(w.stats().peak).toBeLessThanOrEqual(13)
+      expect(w.tile(id+8*direction)?.detailed).toBe(true)
+      expect(w.tile(id-7*direction)?.detailed).toBe(false)
+      expect(w.stats().refined).toBe(15)
+      expect(w.stats().peak).toBeLessThanOrEqual(23)
       for(let i=-1;i<=1;i++)expect(w.tile(id+i)?.lattice.stitch).toEqual([true,true])
     }
   }

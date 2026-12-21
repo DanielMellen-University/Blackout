@@ -188,7 +188,7 @@ async function massiveMatrix(){
             await page.waitForFunction(()=>{
               window.farBench.tick(0,false)
               const {window:near,worker}=window.blackoutTubePreview.snapshot()
-              return near.refined===5&&(!worker||
+              return near.refined===15&&(!worker||
                 worker.inFlight===null&&worker.queued===null&&worker.ready===null)
             },null,{polling:20,timeout:18000})
             const samples=await page.evaluate(async()=>{

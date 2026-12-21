@@ -40,7 +40,7 @@ Rare long open-water sites still have clear passages. Transfer galleries join th
 
 The shell wraps around the jet and streams in both axial directions. Six width bands define the natural zones: Tiny 240–360 km, Small 480–720 km, Medium 720–960 km, Large 960–1,440 km, Extra large 1,440–1,920 km, and Massive 1,920–2,880 km. A zone can narrow or widen gradually and can only meet the same or neighboring size band. Some zones are straight, some turn, and the sharpest curves approach a 70° change from the original heading. The terrain rotates around the axis; the aircraft does not, and you can steer through the centre.
 
-The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The five detailed tiles follow the aircraft, with a two-second lookahead and shared rims that work at either resolution. The default world starts with 19 tiles and can retain two more while crossing boundaries. Atmospheric haze reaches full opacity at 1,560 km. The renderer skips geometry beyond that distance.
+The renderer and contact solver share the same joined shoreline triangles. The worker prepares terrain in advance and the same builder runs locally on a miss. The highest resolution covers 15 tiles around the flight path, with one extra tile allowed during a handoff. The renderer keeps 69 terrain tiles plus up to two boundary tiles. Detailed scenery blends into the distant shell from 3,270,000 to 4,620,000 world units and cuts off at 4,680,000. These distances use internal terrain coordinates. The HUD has its own display scale.
 
 ## Reproduce the checks
 
