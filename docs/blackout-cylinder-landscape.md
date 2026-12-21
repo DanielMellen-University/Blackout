@@ -21,7 +21,7 @@ Each zone picks a climate such as rain coast, river country or deep desert. Thre
 | What you see | Where to look |
 | --- | --- |
 | Wet coast | Follow flooded gaps between headlands; the highest apron is not necessarily the shortest route. |
-| Rolling country | Look for the river or the second saddle rather than hugging the same side of the cylinder. |
+| Rolling country | Wide grass shelves rise on one flank and open back into low fields. Look for the gradual slope before climbing or follow the lower drainage. |
 | Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
 | Volcanic plateau | Dark basalt rims can open into a sunken basin on one side. Higher ground keeps its snow caps; where the rim ends, a low route can follow the old apron. |
 | Dry country | Follow a winding wash along a tilted mesa, pick the flats of a salt basin or bank between the broad ends of crescent dune fields. |

@@ -137,8 +137,28 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
     }
     case 4:{
       const hills=ramp(-.24,.6,.59*mass+.3*fold+.35*side)
-      return (4100+9200*roll+(24000+15500*goodSide)*hills)*(1-.77*gully)*v
+      const plain=(4100+9200*roll+(24000+15500*goodSide)*hills)*(1-.77*gully)*v
         -8700*max(gully,.79*fork)+detail*.32
+      if(small||sculpt===0)return plain
+      // Leave calm broad prairies between the uplands. An inclined
+      // shelf can climb on one flank while the lower field stays open.
+      const cycle=z/(2650000+530000*sin(phase)**2)-phase/turn
+      const stage=floor(cycle),t=2*(cycle-stage)-1
+      const choice=.5+.5*sin(stage*2.40+phase*1.67)
+      if(choice<.27)return plain
+      const axis=angle+winds+.51*sin(stage*1.87+phase)+.31*t
+      const slope=cos(axis)+.25*cos(2*axis-.76)+.10*mass
+      const apron=ramp(-.10,.64,slope)
+      const high=ramp(.32,.97,slope+.19*t+.09*fold)
+      const ford=cleft(sin(axis+.36+.25*sin(2.53*t+phase))+.14*fold,.08,.40)
+      const relief=min(146000,radius*(.102+.046*choice))
+      const breadth=(1-ramp(.47,.97,abs(t)))*ramp(.09,.78,slope)
+      const rise=(.20*apron+.80*mix(high,terrace(high,3),.64))*(1-.92*ford)
+      const edgeCut=min(plain,(3600+2800*roll+1700*fold)*v)
+      // Build on an established shoulder, not on the open floor a
+      // pilot can already see and commit to. Leave that low line usable.
+      const support=ramp(16000*v,37000*v,plain)
+      return mix(plain,edgeCut,.79*ford*breadth*sculpt)+relief*rise*breadth*support*sculpt
     }
     case 5:{
       const bowl=cos(2*angle+winds)+.81*cos(z/714000-winds)+.34*mass
