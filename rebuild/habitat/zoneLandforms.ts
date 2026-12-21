@@ -12,6 +12,21 @@ function nativeSculpt(foundation:number,weathered:number,radius:number,amount:nu
   return mix(foundation,weathered,amount*allow)
 }
 
+/** Keep a dry basin recognizable from above without a painted route.
+ * Pale salt follows the cut floor, and high shoulders show the rock. */
+export function dryTerrainMaterial(material:number,height:number,vertical:number,sculpt:number){
+  if(sculpt===0||material<=.745)return material
+  const type=material*8,elevation=height/vertical
+  const edge=ramp(5.96,6.32,type)*sculpt
+  const flats=1-ramp(4700,15700,elevation)
+  const salt=1-ramp(.22,.82,abs(type-7))
+  const dunes=ramp(7.36,7.99,type)
+  const ridge=ramp(23000,55000,elevation)
+  const reddishRock=mix(type,6.16,.68*salt*ridge+.37*dunes*ridge)
+  const chalk=mix(reddishRock,7.13,.73*salt*flats+.37*dunes*flats)
+  return mix(type,chalk,edge)/8
+}
+
 export function reliefScale(radius:number,tier:number){
   // Start with the actual local width, not a multiplier chosen by biome.
   // Bound alpine relief so even a massive range has high passages.
@@ -134,24 +149,57 @@ export function zoneLandform(type:number,angle:number,station:number,radius:numb
         (ring*.84+cone*.37)*lava*min(420000,radius*.39)+detail
     }
     case 6:{
-      // Layered tablelands. Two paths cut the mesa rather than a
-      // single permanent gorge aligned to the initial departure.
+      // A wide tilted tableland breaks off into a wandering dry wash.
+      // One lip stays high and the opposite apron opens to the basin.
       const mesa=ramp(-.24,.56,side+.56*mass+.17*fold)
       const cutThrough=max(gully,.78*fork)
       const upland=terrace(.55+.38*mesa+.10*fold,5)
-      return (2800+8700*roll+5200*bank)*v+
+      const stone=(2800+8700*roll+5200*bank)*v+
         mesa*upland*(1-.91*cutThrough)*min(465000,radius*.41)+detail*.53
+      if(sculpt===0)return stone
+      const drainage=angle+winds+z/3460000+.58*sin(z/1180000+phase)
+      const wash=cleft(sin(drainage+.17*cos(2*drainage+.4)+.065*fold),.07,.48)
+      const bankOnOneSide=ramp(-.52,.65,sin(drainage+.58))
+      const apron=ramp(-.37,.88,cos(drainage-1.15)+.27*mass)*(1-.73*bankOnOneSide)
+      const erosion=max(.92*wash,.64*apron)
+      const mouth=(7300+7200*roll+1900*fold)*v
+      const ledge=mouth+min(46000,radius*.09)*bankOnOneSide*ramp(.14,.91,apron)
+      return mix(stone,min(stone,mix(ledge,mouth,wash)),erosion*sculpt)
     }
     case 7:{
       const escarpment=ramp(.23,.84,side+.36*mass)
       const dryWash=cleft(tributary,.09,.29)
-      return (1400+3400*roll+960*cut+escarpment*(26000+14_000*fold))*v
+      const old=(1400+3400*roll+960*cut+escarpment*(26000+14000*fold))*v
         +escarpment*bank*(1-.65*dryWash)*min(98000,radius*.10)
+      if(sculpt===0)return old
+      // An irregular dry playa, with quiet flats on only one broad
+      // side. Two gentle toes and a broken rim are visible from above.
+      const inlet=angle+winds+.39*sin(z/1090000+phase)+.20*cos(z/577000)
+      const ellipse=cos(inlet-.9)+.48*cos(z/1220000+phase)+.10*cos(inlet*2+.6)+.20*mass
+      const pan=ramp(-.04,1.04,ellipse)
+      const salt=(1750+680*fold+530*cut)*v
+      const toe=salt+(1-pan)*min(16000,radius*.045)
+      return mix(old,min(old,toe),.96*pan*sculpt)
     }
     default:{
       const angleOfWind=5*angle+z/438000+1.47*mass+winds
       const drift=(sin(angleOfWind)+.28*sin(2*angleOfWind+.31))
-      return (13300+11400*roll+8400*goodSide+(.53+.64*bank)*11800*drift)*v+detail*.41
+      const old=(13300+11400*roll+8400*goodSide+(.53+.64*bank)*11800*drift)*v+detail*.41
+      if(sculpt===0)return old
+      // A changing wind direction makes crescent fields instead of
+      // a full ring of evenly spaced ribs. Only some ridges stand high;
+      // their low end opens back into a broad, readable interdune flat.
+      const gust=angle+winds+z/2490000
+      const head=3*gust+.73*sin(gust+.92)+.49*cos(z/968000+phase)
+      const flank=cos(gust-.6)+.41*cos(z/1060000+phase)
+      const field=ramp(-.56,.75,flank+.29*mass)
+      const crest=ramp(-.22,.92,cos(head+.55*sin(z/473000)+.37*mass))
+      const lee=ramp(-.44,.63,sin(head+.27))
+      const flat=1-ramp(.10,.82,field*crest+.19*lee)
+      const floor=(5900+6400*roll+2900*bank+1130*fold)*v
+      const broad=mix(old,min(old,floor),.85*flat)
+      const duneHeight=min(45000,radius*.105)*(.44+.56*field)
+      return nativeSculpt(old,broad+duneHeight*field*crest*crest*(.18+.48*lee),radius,sculpt)
     }
   }
 }
