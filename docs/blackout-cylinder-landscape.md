@@ -31,6 +31,8 @@ Some provinces have a larger landmark with two routes through it: a fjord around
 
 Beyond the launch fork, look for changes in the shape of the land rather than a fixed path. A staggered island chain gives you gaps to weave through; a long asymmetric ridge has one clear low saddle; a shelf climbs on one flank and opens into lower ground on the other. Broad bays and quiet basins give you time to look through the next turn. At some curves the higher outer shoulder is visible before the turn becomes sharp.
 
+In some wide rain-coast sections, a linked estuary opens from a narrow inlet into a wide bay with a high shore on one side. River country can have a lower passage that bends across the valley before spreading out. Both have a high approach for spotting the lower line. Neither repeats through every zone; the other stretches may remain open or quiet.
+
 Rare long open-water sites still have clear passages. Transfer galleries join the natural zones: a ribbed viaduct, a banked crescent or twin bays. Their supports grow from the wall rather than hanging across the flight path. The transition keeps slopes and shoreline detail instead of flattening everything into a white grid. Look for the broad lower shoulder opposite the high bank and for natural terrain beyond the exit.
 
 ## How the world streams
