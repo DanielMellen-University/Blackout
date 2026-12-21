@@ -1,3 +1,4 @@
+import { habitatCruise,habitatScale } from '../rebuild/habitatDynamics'
 import { expect,it } from 'vitest'
 import { Quaternion,Vector3 } from 'three'
 import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
@@ -20,7 +21,7 @@ it.each([[-3,'banked crescent'],[2,'ribbed viaduct'],[4,'twin bays']] as const)(
       const q=new Quaternion(),forward=new Vector3(0,0,1)
       const f=createTubeFlight(profile,[0,0,0]),flight=createHabitatMotion(profile,f)
       const window=createTubeWindow(profile,field,z,{},2,'follow')
-      const jet=start(15000)
+      const jet=start(habitatCruise)
       jet.x=wrapArc(-profile.twistAt(z)*cylinderRadius)
       jet.y=profile.radiusAt(z)*.74
       jet.z=z
@@ -45,10 +46,10 @@ it.each([[-3,'banked crescent'],[2,'ribbed viaduct'],[4,'twin bays']] as const)(
       expect(entered).toBe(true)
       expect(cleared).toBe(true)
       expect(jet.state).toBe('flying')
-      expect(jet.speed).toBe(15000)
+      expect(jet.speed).toBe(habitatCruise)
       expect(min).toBeGreaterThan(22_000)
       expect(f.orientation(jet,q).multiply(jet.attitude).angleTo(body)).toBeLessThan(.000001)
-      const expected=origin.addScaledVector(dir,jet.time*360000)
+      const expected=origin.addScaledVector(dir,jet.time*habitatCruise*habitatScale)
       expect(f.project(jet,new Vector3()).distanceTo(expected)).toBeLessThan(.0005)
     }
   },16000)
