@@ -24,7 +24,7 @@ Choose **Launch flight** or press Enter. Try [world 13](https://danielmellen-uni
 
 The jet holds its heading and attitude in space after your inputs settle. It does not turn with the cylinder. Steer through bends and transfer galleries by hand. You can fly across the centre without turning or slowing. There is no gravity, auto-level, auto-steering, or automatic braking.
 
-You start at 10,000 m/s on the dial. Nitro can raise that to 15,000 m/s during a five-second burn. The jet keeps its speed after you release a control; hold Space to slow down. A full nitro recharge takes 20 seconds. Map travel runs at 24 times indicated speed, so you cover 240 km per second at cruise and 360 km per second at maximum boost. AGL shows metres above the land or water directly below you.
+The dial reads actual distance travelled per second, calibrated to a 16 m nose-to-tail jet. Cruise reads about 244,586 m/s and maximum boost about 366,879 m/s. These are the simulator's speeds, not real-world aircraft performance. Hold Left Shift for up to five seconds of boost; the jet keeps its speed when you let go. Hold Space to slow down. A full nitro recharge takes 20 seconds. AGL measures straight down to the land or water beneath the jet (toward the wall in the cylinder), not to the closest visible ridge. The readouts do not change how the jet flies.
 
 Use **Customize** to change the pattern and colors. Random choices stay fixed for the flight. **How to play** includes a lower screen detail setting.
 

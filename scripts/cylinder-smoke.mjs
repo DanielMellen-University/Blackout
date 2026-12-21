@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {build,preview} from 'vite'
 import {chromium} from 'playwright-core'
 
+const calibrated=(nominal)=>Math.round(nominal*24*16/15.7)
+
 process.env.NODE_ENV='production'
 await build({logLevel:'error',mode:'production'})
 const server=await preview({preview:{host:'127.0.0.1',port:5310,strictPort:true},logLevel:'error'})
@@ -305,20 +307,22 @@ try{
   await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
   state=await firstFlightFrame()
-  assert(state.live&&state.speed===10000&&state.agl>100)
+  assert(state.live&&state.speed===calibrated(10000)&&state.agl>100)
   assert.equal(state.audio,0,'Default flight should not allocate audio')
   await page.evaluate(()=>window.cylinderSmoke.observe())
   for(let i=0;i<24;i++){
     state=await tick(45)
-    assert(state.live&&state.speed===10000&&state.drive==='Cruise')
+    assert(state.live&&state.speed===calibrated(10000)&&state.drive==='Cruise')
     assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
-  // At 10,000 m/s, 0.54 s of habitat boost adds about 715 m/s.
-  assert(state.live&&state.speed>10700&&state.speed<10725&&state.drive==='Boost',JSON.stringify(state))
+  // After 0.54 game seconds of boost, the controller gains ~715 nominal units/s.
+  assert(state.live&&state.speed>calibrated(10700)&&state.speed<calibrated(10725)&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail.endsWith('World 73'))
+  assert(pause.detail.includes(state.speed+' m/s')&&pause.detail.includes(state.agl+' m AGL'),
+    'Pause and live flight disagree on calibrated measurements')
   const jobsAtPause=await page.evaluate(()=>window.cylinderSmoke.tileJobs)
   if(jobsAtPause){
     await page.waitForFunction(expected=>window.cylinderSmoke.tileReplies.length===expected,jobsAtPause,{polling:20,timeout:10000})
@@ -345,7 +349,7 @@ try{
   await page.keyboard.press('r')
   state=await firstFlightFrame()
   assert.equal(await seedDraws(),drawsBeforeRestart+1,'Rapid R before the first flight frame generated two worlds')
-  assert(state.live&&state.time==='0.00'&&state.speed===10000&&state.agl>100)
+  assert(state.live&&state.time==='0.00'&&state.speed===calibrated(10000)&&state.agl>100)
   if(jobsAtPause){
     assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),beforeRestart,'Expected the previous world to have both prediction slots')
     const newSeeds=await page.evaluate(index=>{
