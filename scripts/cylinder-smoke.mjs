@@ -323,9 +323,7 @@ try{
   assert(state.live&&state.speed>calibrated(10670)&&state.speed<calibrated(10690)&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
-  assert(!pause.live&&pause.detail.endsWith('World 73'))
-  assert(pause.detail.includes(state.speed+' m/s')&&pause.detail.includes(state.agl+' m AGL'),
-    'Pause and live flight disagree on calibrated measurements')
+  assert(!pause.live&&pause.detail==='Seed 73')
   const jobsAtPause=await page.evaluate(()=>window.cylinderSmoke.tileJobs)
   if(jobsAtPause){
     await page.waitForFunction(expected=>window.cylinderSmoke.tileReplies.length===expected,jobsAtPause,{polling:20,timeout:10000})
@@ -364,7 +362,7 @@ try{
     assert.deepEqual(newSeeds,Array(heldOnRestart).fill(616),'Old worker replies did not release slots for the new world')
   }
   await page.keyboard.press('Escape');state=await tick()
-  assert(state.detail.endsWith('World 616'))
+  assert(state.detail==='Seed 616')
   const beforeGuide=state
   await page.setViewportSize({width:480,height:270})
   await page.waitForFunction(()=>document.querySelector('canvas').width===480,null,{polling:25})
@@ -393,11 +391,11 @@ try{
     await deckRecovery.getByText('Waiting for 3D graphics. Your flight is paused.',{exact:true}).waitFor()
     assert(await page.getByRole('button',{name:'Resume flight'}).isDisabled())
     assert(await deckReload.isVisible())
-    assert((await tick(1000)).detail.endsWith('World 616'),'Recovery hid the paused run data')
+    assert((await tick(1000)).detail==='Seed 616','Recovery hid the paused run data')
     await restoreGraphics()
     assert(await deckRecovery.isHidden())
     state=await tick()
-    assert(!state.live&&state.detail.endsWith('World 616'))
+    assert(!state.live&&state.detail==='Seed 616')
     assert.deepEqual(state.canvas,[787,442])
     await page.keyboard.press('Escape');assert((await tick()).live)
 

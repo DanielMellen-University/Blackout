@@ -422,8 +422,6 @@ function stageTubeLaunch(fromLaunch:boolean){
     retry.focus()
   })
 }
-const worldReadout=()=>cylinder?`   ·   World ${world.seed}`:''
-function pauseReadout(){return fmt(p.time)+'   ·   '+speedReading()+' m/s   ·   '+altitudeReading()+' m AGL'+worldReadout()}
 function pauseTerrainWork(){
   // A stopped render loop won't reach move() to clear the queue itself.
   stream?.pause()
@@ -434,7 +432,7 @@ function pause(){
   pauseTerrainWork()
   phase='pause'
   sound.leave()
-  showPanel('Paused',pauseReadout())
+  showPanel('Paused',`Seed ${world.seed}`)
 }
 function home(){
   if(phase!=='ready')pendingHandoff='ready'
@@ -579,7 +577,6 @@ function pose(){
   if(phase!=='ready')jet.animate(p.time,p.burning,cruiseSpeed)
 }
 const rotation=new T.Euler()
-const fmt=(t:number)=>t.toFixed(2)+' s'
 // Keep menu composition independent of the player's three camera rigs.
 const portrait=new T.PerspectiveCamera(35,1,.1,views.camera.far)
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
