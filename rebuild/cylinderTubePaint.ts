@@ -1,9 +1,11 @@
 import { wallKey } from './cylinderTubeLighting'
 import { provinces } from './cylinderTubeLandscape'
 
-// At this distance the shell is completely lost in the same light as the
-// open axis. Use the identical cutoff for CPU culling and the final fade.
+// Keep this exact cutoff for detailed terrain and its streaming budget.
+// The optional render-only shell continues past it.
 export const habitatHorizon=1_560_000
+export const habitatFarBlendStart=1_090_000
+const habitatFarBlendEnd=1_540_000
 export const habitatSky=0xb3ccdb
 const rgb=(hex:number)=>'vec3('+[16,8,0].map(i=>(((hex>>i)&255)/255).toFixed(5)).join(',')+')'
 
@@ -45,6 +47,22 @@ export const habitatFragment=`
     uniform float seaTime;
     uniform bool reduced;
   #endif
+  #ifdef FAR_SHELL
+    uniform sampler2D farBackdrop;
+    uniform vec2 farViewport;
+    vec3 proxyColor(){return texture2D(farBackdrop,gl_FragCoord.xy/farViewport).rgb;}
+  #endif
+  vec4 horizonOutput(vec3 color,float dist,float nearer){
+    float fade=smoothstep(nearer,${habitatHorizon}.,dist);
+    vec3 nearColor=mix(color,${rgb(habitatSky)},fade);
+    #ifdef FAR_SHELL
+      if(dist>${habitatFarBlendStart}.){
+        float blend=smoothstep(${habitatFarBlendStart}.,${habitatFarBlendEnd}.,dist);
+        return vec4(mix(nearColor,proxyColor(),blend),1.);
+      }
+    #endif
+    return vec4(nearColor,1.);
+  }
   float fleck(vec2 uv){return texture2D(grain,uv).r-.5;}
   vec3 galleryLight(vec2 uv,vec3 n,vec3 up,vec3 sun,float height){
     // Recess markers and reflected light on the actual broad wall ribs.
@@ -63,6 +81,11 @@ export const habitatFragment=`
     return mix(light,vec3(.72,.53,.28),access*.46);
   }
   void main(){
+    vec3 view=cameraPosition-point;
+    float dist=length(view);
+    #ifdef FAR_SHELL
+      if(dist>=${habitatFarBlendEnd}.){gl_FragColor=vec4(proxyColor(),1.);return;}
+    #endif
     vec3 up=normalize(upDraft);
     #ifdef WATER
       vec3 n=normalize(rockNormal);
@@ -74,8 +97,6 @@ export const habitatFragment=`
       n-=2.*min(dot(n,up),0.)*up;
       n=normalize(n+up*.0001);
     #endif
-    vec3 view=cameraPosition-point;
-    float dist=length(view);
     view/=max(.01,dist);
     vec3 east=normalize(cross(up,along));
     vec3 sun=normalize(${wallKey[1]}*up+${wallKey[0]}*east+${wallKey[2]}*cross(east,up));
@@ -85,7 +106,7 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>.999){
       vec3 panel=galleryLight(uv,n,up,sun,altitude);
-      gl_FragColor=vec4(mix(panel,${rgb(habitatSky)},smoothstep(1100000.,${habitatHorizon}.,dist)),1.);
+      gl_FragColor=horizonOutput(panel,dist,1100000.);
       return;
     }
     #endif
@@ -208,6 +229,6 @@ export const habitatFragment=`
     #ifndef WATER
     if(connector>0.)color=mix(color,galleryLight(uv,n,up,sun,altitude),connector);
     #endif
-    gl_FragColor=vec4(mix(color,${rgb(habitatSky)},smoothstep(mix(1240000.,990000.,distanceScale),${habitatHorizon}.,dist)),1.);
+    gl_FragColor=horizonOutput(color,dist,mix(1240000.,990000.,distanceScale));
   }
 `
