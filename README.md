@@ -26,7 +26,7 @@ The jet holds its heading and attitude in space after your inputs settle. It doe
 
 Speed and AGL share a fixed display scale based on apparent movement in chase view. In a one-second sample on seed 1, a fixed land point moved 282.17 pixels and the projected jet measured 129.41 pixels nose to tail. Counting each projected jet length as 16 game metres gives about 35 m/s at cruise and 52 m/s at full boost. The dial applies that scale to the 3D path travelled per real second, even when the camera changes. These game metres differ from physical distances in the terrain mesh. On slower frames the simulation advances at most 80 ms per frame, so the dial shows less distance travelled per real second. Hold Left Shift for up to five seconds of boost; the jet keeps its speed when you let go. Hold Space to slow down. A full nitro recharge takes 20 seconds. AGL measures straight down to the land or water beneath the jet (toward the wall in the cylinder), not to the closest visible ridge. The chase camera stays close to the jet even when mountains are hundreds of kilometres away.
 
-Use **Customize** to change the pattern and colors. Random choices stay fixed for the flight. **How to play** includes a lower screen detail setting.
+Use **Customize** to change the pattern and colors. Random choices stay fixed for the flight. **How to play** lists the keyboard and mouse controls.
 
 ## Run locally
 

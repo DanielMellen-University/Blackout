@@ -56,9 +56,8 @@ dialog::backdrop{background:#040915d9}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:1.6em}
 .columns>div>div{border-bottom:1px solid var(--line);font-size:.93em;min-height:2.95em;gap:.32em}
 .columns kbd:last-child{margin-right:.45em}
-#view-quality-line{display:flex;align-items:center;flex-wrap:wrap;gap:.2em .75em;margin:.65em 0}
-#view-quality-line small{color:#c0d5ee}
-#back{margin-left:auto;width:11em}
+
+#back{margin:1em 0 0 auto;width:11em}
 footer{position:fixed;left:2.5vw;right:2.5vw;bottom:3vh;display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:none}
 .box{background:#080f20ee;box-shadow:0 6px 24px #060c212b;border:1px solid #a4caff33;border-radius:10px;padding:.65em 1em}
 strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}

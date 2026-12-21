@@ -80,16 +80,12 @@ export function createFlightMixer(context:BaseAudioContext){
 
 // Nothing is allocated until a player who enabled sound actually flies.
 // Autoplay refusal leaves the game playable and does not break the HUD.
-export function flightSound(button:HTMLButtonElement){
+export function flightSound(){
   const key='blackout.sound.v1'
   let enabled=false
   try{enabled=localStorage.getItem(key)==='on'}catch{}
   let context:AudioContext|undefined,mixer:ReturnType<typeof createFlightMixer>|undefined
   let flying=false,sleep:number|undefined,nextTone=0
-  function caption(){
-    button.setAttribute('aria-pressed',String(enabled))
-    button.textContent=enabled?'Engine & wind · On':'Engine & wind · Off'
-  }
   function mute(){
     mixer?.audible(false)
     if(sleep!==undefined)window.clearTimeout(sleep)
@@ -115,18 +111,14 @@ export function flightSound(button:HTMLButtonElement){
       }).catch(()=>{})
     }catch{
       enabled=false
-      caption()
-    }
+      }
   }
   function toggle(){
     enabled=!enabled
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
-    caption()
     if(enabled)arm()
     else mute()
   }
-  button.addEventListener('click',toggle)
-  caption()
   return {
     enter(){flying=true;arm()},
     leave(){flying=false;mute()},

@@ -54,8 +54,7 @@ function flightAudioFixture(saved:boolean){
   vi.stubGlobal('AudioContext',create)
   vi.stubGlobal('window',{setTimeout,clearTimeout})
   vi.stubGlobal('localStorage',{getItem:()=>saved?'on':null,setItem:vi.fn()})
-  const button={setAttribute:vi.fn(),addEventListener:vi.fn(),textContent:''} as unknown as HTMLButtonElement
-  return {audio,create,sound:flightSound(button)}
+  return {audio,create,sound:flightSound()}
 }
 afterEach(()=>{
   vi.useRealTimers()

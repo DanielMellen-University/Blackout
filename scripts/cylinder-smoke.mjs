@@ -379,19 +379,17 @@ try{
       a.height>0&&a.top>=b.top&&a.bottom<=b.top+guide.clientHeight
   }),'Keyboard focus must start on the visible guide title, not on an offscreen Back button')
   await page.keyboard.press('Tab')
-  assert(await page.locator('#flight-sound').evaluate(button=>document.activeElement===button))
-  await page.keyboard.press('Tab')
-  assert(await page.locator('#view-scale').evaluate(button=>document.activeElement===button))
-  await page.keyboard.press('Enter')
-  assert.deepEqual((await tick()).canvas,[393,221])
+  assert(await page.locator('#back').evaluate(button=>document.activeElement===button))
+  assert.equal(await page.locator('dialog[open] p, #flight-sound, #view-scale').count(),0)
+  assert.deepEqual((await tick()).canvas,[480,270])
   await page.keyboard.press('Escape')
   state=await tick()
   assert(await guideTitle.evaluate(title=>!title.closest('dialog').open))
   assert(!state.live&&state.time===beforeGuide.time&&state.detail===beforeGuide.detail)
   assert(await page.locator('#play').evaluate(button=>document.activeElement===button))
   await page.setViewportSize({width:960,height:540})
-  await page.waitForFunction(()=>document.querySelector('canvas').width===787,null,{polling:25})
-  assert.deepEqual((await tick()).canvas,[787,442])
+  await page.waitForFunction(()=>document.querySelector('canvas').width===960,null,{polling:25})
+  assert.deepEqual((await tick()).canvas,[960,540])
   if(await loseGraphics()){
     await deckRecovery.getByText('Waiting for 3D graphics. Your flight is paused.',{exact:true}).waitFor()
     assert(await page.getByRole('button',{name:'Resume flight'}).isDisabled())
@@ -401,7 +399,7 @@ try{
     assert(await deckRecovery.isHidden())
     state=await tick()
     assert(!state.live&&state.detail==='Seed 616')
-    assert.deepEqual(state.canvas,[787,442])
+    assert.deepEqual(state.canvas,[960,540])
     await page.keyboard.press('Escape');assert((await tick()).live)
 
     await page.goto(server.resolvedUrls.local[0]+'?seed=616',{waitUntil:'domcontentloaded'})
@@ -434,7 +432,7 @@ try{
     assert(state.title==='Terrain impact'&&state.time===contactTime&&state.detail==='616',
       'The impact report must show only the seed, including after graphics recovery')
     assert.equal(await copyWorldButton.count(),0,'Impact must not offer a copy-world action')
-    for(const [width,height,bufferWidth] of [[390,844,319],[1060,360,869],[960,540,787]]){
+    for(const [width,height,bufferWidth] of [[390,844,390],[1060,360,1060],[960,540,960]]){
       await page.setViewportSize({width,height})
       await page.waitForFunction(expected=>document.querySelector('canvas').width===expected,bufferWidth,{polling:25,timeout:15000})
       const resizedImpact=await tick(0)

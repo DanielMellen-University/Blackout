@@ -20,12 +20,9 @@ const isCylinder=variableTube||selection==='constant-cylinder'
 const previewLink=import.meta.env.DEV&&variableTube&&params.get('preview')==='variable-cylinder'
 const place=previewLink?'Variable cylinder preview':'Random World'
 document.title='Blackout · '+place
-const lowQuality=isCylinder&&params.get('quality')==='low'
+const lowQuality=import.meta.env.DEV&&isCylinder&&params.get('quality')==='low'
 const cruiseSpeed=variableTube?habitatCruise:isCylinder?cylinderPace.cruise:cruise
 let requestedWorld=isCylinder?parseCylinderSeed(params.get('seed')):undefined
-const viewScaleKey='blackout.view-scale'
-let reducedPixels=lowQuality
-try{if(isCylinder&&!lowQuality)reducedPixels=localStorage.getItem(viewScaleKey)==='reduced'}catch{/* browsing without storage */}
 
 el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':place
@@ -119,9 +116,9 @@ function queueFrame(){
 let surfaceWidth=-1,surfaceHeight=-1,surfaceRatio=0
 function resize(force=false){
   if(graphicsLost)return
-  const width=innerWidth,height=innerHeight,ratio=Math.min(devicePixelRatio,reducedPixels ? .82 : 1.5)
+  const width=innerWidth,height=innerHeight,ratio=Math.min(devicePixelRatio,lowQuality ? .82 : 1.5)
   if(!force&&width===surfaceWidth&&height===surfaceHeight&&ratio===surfaceRatio)return
-  tubeLoader?.setReduced(reducedPixels)
+  tubeLoader?.setReduced(lowQuality)
   surfaceWidth=width;surfaceHeight=height;surfaceRatio=ratio
   resized=true
   // Setting the ratio and size separately clears the canvas twice.
@@ -245,22 +242,7 @@ let previewWaiting=false,previewPrepared=false,previewAfterGraphics:(()=>void)|n
 let deckReturnTap: {time:number,x:number,y:number}|undefined
 const manual=document.querySelector('dialog')!
 const plan=el('plan'), deck=el('panel'), playButton=el('play')
-const sound=flightSound(el('flight-sound') as HTMLButtonElement)
-const scaleButton=el('view-scale') as HTMLButtonElement
-function scaleLabel(){
-  scaleButton.textContent='Screen detail · '+(reducedPixels?'Reduced':'Standard')
-  scaleButton.setAttribute('aria-pressed',String(reducedPixels))
-}
-if(isCylinder){
-  el('view-quality-line').hidden=false
-  scaleLabel()
-  scaleButton.addEventListener('click',()=>{
-    reducedPixels=!reducedPixels
-    try{localStorage.setItem(viewScaleKey,reducedPixels?'reduced':'standard')}catch{/* session preference still applies */}
-    scaleLabel()
-    resize()
-  })
-}
+const sound=flightSound()
 const objective=variableTube&&!import.meta.env.DEV
   ? 'No gravity or flight assist. You can fly through the centre. When you release boost or brake, the jet keeps its speed.'
   : 'A/D turn left and right. W/S pitch. Q/E roll.'
@@ -275,7 +257,6 @@ if(previewLink){
   }
   el('home').after(exit)
 }
-el('goal').textContent=objective
 const hud=el('hud'), dial=el('dial')
 function hudText(node:HTMLElement){
   let shown:number|string|undefined
@@ -322,12 +303,7 @@ if(tubeLoader&&params.get('previewStats')==='1'){
 const reserve=el('reserve'),showReserve=hudText(reserve)
 const tank=dial.querySelector<HTMLElement>('.liquid')!
 let shownCharge=-1
-if(habitatFlight){
-  reserve.removeAttribute('aria-label')
-  el('goal').textContent+=' Hold Left Shift for up to five seconds of boost. Release to recharge.'
-}else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+metricSpeed(maxBoost)+' m/s. Release to coast.'
-if(habitatFlight)el('goal').textContent+=' Fly each bend by hand.'
-else if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
+if(habitatFlight)reserve.removeAttribute('aria-label')
 
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
 const graphicsRetry=el('graphics-retry'),hangarGraphics=el('hangar-graphics')
