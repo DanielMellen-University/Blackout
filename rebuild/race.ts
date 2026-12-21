@@ -129,6 +129,8 @@ export interface FlightSpace {
   inGrid?(station:number):boolean
   /** Rotation from the current local chart axes to inertial world axes. */
   frameAt?(p:ChartPoint,out:Quaternion):Quaternion
+  /** Position in a fixed terrain frame, independent of the render origin. */
+  project?(p:ChartPoint,out:Vector3):Vector3
   move(p:{x:number,y:number,z:number},x:number,y:number,z:number):void
   offset(p:{x:number,y:number,z:number},point:Vector3):void
 }
@@ -168,7 +170,7 @@ function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:Flight
 // In clear air a single bounded arc replaces dozens of tiny projections.
 // Near terrain, check the same arc at intervals of at most two metres.
 function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQuery,space:FlightSpace,
-  turn:number,pitch:number,roll:number,power:number){
+  turn:number,pitch:number,roll:number,power:number,record:()=>void){
   const count=Math.ceil(seconds*480),dt=seconds/count
   for(let i=0;i<count&&p.state==='flying';i++){
     const before=p.speed
@@ -186,6 +188,7 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
       if(!clear)contact(p,terrain,space,frameFrom,p.hullPose)
       if(p.impact){p.time+=dt*k/n;break}
     }
+    record()
     if(frameFrom&&space.frameAt){
       // Keeping the same *local* clockwork quaternion rotates the
       // aircraft with the shell. Carry all physical axes into the new
@@ -204,9 +207,21 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
 }
 
 export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, seconds: number, terrain: TerrainQuery, space?:FlightSpace) {
+  // Sum completed steps in one terrain frame. Contact probes inside a
+  // habitat step all start at its origin, so record only the final pose.
+  const position=(out:Vector3)=>space?.project?.(p,out)??out.set(p.x,p.y,p.z)
+  const previous=position(new Vector3()),current=new Vector3()
+  let distance=0
+  function record(){
+    distance+=previous.distanceTo(position(current))
+    previous.copy(current)
+  }
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
-  if(space?.model==='habitat')return flyHabitat(p,seconds,terrain,space,
-    axis('KeyA','KeyD'),axis('KeyW','KeyS'),axis('KeyE','KeyQ'),axis('ShiftLeft','Space'))
+  if(space?.model==='habitat'){
+    flyHabitat(p,seconds,terrain,space,
+      axis('KeyA','KeyD'),axis('KeyW','KeyS'),axis('KeyE','KeyQ'),axis('ShiftLeft','Space'),record)
+    return distance
+  }
   // Small steps keep terrain contact independent of display rate.
   // Sweep in at most two-metre steps, even through a long nitro frame.
   const pace=space?.pace
@@ -255,15 +270,18 @@ export function advance(p: ReturnType<typeof start>, keys: ReadonlySet<string>, 
       const clear=terrain.clearsHull?.(p.x,p.y,p.z,reach)
       for(let slice=1;slice<=travelScale;slice++){
         space.move(p,x,y,z)
+        record()
         if(!clear)contact(p,terrain,space)
-        if(p.impact){p.time+=dt*slice/travelScale;return}
+        if(p.impact){p.time+=dt*slice/travelScale;return distance}
       }
       p.time+=dt
     }else{
       if(space)space.move(p,vx*dt,vy*dt,vz*dt)
       else {p.x+=vx*dt;p.y+=vy*dt;p.z+=vz*dt}
+      record()
       p.time+=dt
       contact(p,terrain,space)
     }
   }
+  return distance
 }

@@ -70,7 +70,7 @@ export function createTubeFlight(profile:TubeProfile,origin:TubeVector,travelSca
   }
   const adjusted={x:0,y:0,z:0}
   const flight:FlightSpace={
-    pace:cylinderPace,travelScale,
+    pace:cylinderPace,travelScale,project,
     move(p,x,y,z){invert(localOffset(p,x,y,z),p.z+z,p)},
     offset(p,v){
       invert(localOffset(p,v.x,v.y,v.z),p.z+v.z,adjusted,p.x)

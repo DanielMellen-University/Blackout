@@ -10,6 +10,6 @@ const gridEdge=32000
  * terrain coordinate frame is not a physical force on the aircraft. */
 export function createHabitatMotion(profile:ReturnType<typeof createHabitatProfile>,
   space:ReturnType<typeof createTubeFlight>):FlightSpace{
-  return {model:'habitat',travelScale:habitatScale,move:space.flight.move,offset:space.flight.offset,
+  return {model:'habitat',travelScale:habitatScale,project:space.project,move:space.flight.move,offset:space.flight.offset,
     frameAt:space.orientation,inGrid:z=>profile.gridDistance(z)<=gridEdge}
 }

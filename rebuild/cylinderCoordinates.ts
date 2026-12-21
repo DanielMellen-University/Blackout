@@ -38,6 +38,7 @@ const softCeiling=cylinderCeiling-6200
 export const cylinderPace:FlightPace={cruise:3000,nitroMax:5000,rampSeconds:1}
 export const cylinderFlight:FlightSpace={
   pace:cylinderPace,
+  project:(p,out)=>projectCylinder(out,p.x,p.y,p.z,0,0),
   move(p,x,y,z){
     if(y>0&&p.y>softCeiling){
       const t=Math.max(0,Math.min(1,(cylinderCeiling-p.y)/6200))

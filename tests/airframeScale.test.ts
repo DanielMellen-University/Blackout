@@ -55,3 +55,33 @@ it('uses the existing travel factor for the constant cylinder and none in the cl
   expect(flightMetresPerSecond(constant.speed,cylinderTraversalFlight.travelScale)).toBeCloseTo(worldMetres(constant.z),7)
   expect(flightMetresPerSecond(classic.speed)).toBeCloseTo(worldMetres(classic.z),7)
 })
+
+it('sums a turning path in the terrain frame instead of taking its chord',()=>{
+  const profile=createHabitatProfile(1),space=createTubeFlight(profile,[0,0,0])
+  const motion=createHabitatMotion(profile,space),p=start(habitatCruise)
+  p.z=profile.home;p.y=180000
+  const before=space.project(p,new Vector3())
+  const path=advance(p,new Set(['KeyA']),1,air,motion)
+  expect(path).toBeCloseTo(240000,4)
+  expect(space.project(p,new Vector3()).distanceTo(before)).toBeLessThan(path*.97)
+})
+
+it('measures boost travel through the frame, including each contact sweep only once',()=>{
+  const profile=createHabitatProfile(1),space=createTubeFlight(profile,[0,0,0])
+  const motion=createHabitatMotion(profile,space),p=start(habitatCruise)
+  p.z=profile.home;p.y=180000
+  const before=space.project(p,new Vector3())
+  const path=advance(p,new Set(['ShiftLeft']),.01,{...air,clearsHull:()=>false},motion)
+  expect(path).toBeCloseTo(space.project(p,new Vector3()).distanceTo(before),5)
+  expect(path/p.time).toBeGreaterThan(habitatCruise*24)
+  expect(path/p.time).toBeLessThan(p.speed*24)
+  expect(advance(p,idle,0,air,motion)).toBe(0)
+})
+
+it('reads two real jet lengths in one second as 32 m/s even with travel scaling',()=>{
+  const profile=createHabitatProfile(1),space=createTubeFlight(profile,[0,0,0])
+  const motion=createHabitatMotion(profile,space),p=start(2*airframeWorldLength/motion.travelScale!)
+  p.z=profile.home;p.y=180000
+  const path=advance(p,idle,1,air,motion)
+  expect(worldMetres(path)/p.time).toBeCloseTo(32,5)
+})

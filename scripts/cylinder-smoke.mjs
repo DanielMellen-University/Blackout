@@ -319,8 +319,8 @@ try{
     assert.equal(state.rewritten,0,'Unchanged speed/drive/nitro labels were rewritten')
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
-  // After 0.54 game seconds of boost, the controller gains ~715 nominal units/s.
-  assert(state.live&&state.speed>calibrated(10700)&&state.speed<calibrated(10725)&&state.drive==='Boost',JSON.stringify(state))
+  // After 0.54 game seconds of boost, the last 45 ms average is ~10678 nominal units/s.
+  assert(state.live&&state.speed>calibrated(10670)&&state.speed<calibrated(10690)&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail.endsWith('World 73'))

@@ -306,7 +306,8 @@ ticks[1]!.textContent=String(metricSpeed(dialMax/2))
 ticks[2]!.textContent=String(metricSpeed(dialMax))
 dial.toggleAttribute('data-wide-speed',metricSpeed(dialMax)>=100000)
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
-const speedReading=()=>metricSpeed(p.speed)
+let measuredSpeed=0
+const speedReading=()=>p.time>0?measuredSpeed:metricSpeed(p.speed)
 const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(worldMetres(Math.max(0,clearance)))
 if(tubeLoader&&params.get('previewStats')==='1'){
   const read=tubeLoader.snapshot
@@ -682,7 +683,9 @@ function frame(now:number){
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
   resized=false
   if(phase==='flying'){
-    advance(p,keys,dt,terrain,cylinder?.flight)
+    const started=p.time
+    const path=advance(p,keys,dt,terrain,cylinder?.flight)
+    if(p.time>started)measuredSpeed=Math.round(worldMetres(path)/(p.time-started))
     phase=p.state
     if(p.impact){
       phase='burst'

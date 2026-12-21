@@ -24,7 +24,7 @@ Choose **Launch flight** or press Enter. Try [world 13](https://danielmellen-uni
 
 The jet holds its heading and attitude in space after your inputs settle. It does not turn with the cylinder. Steer through bends and transfer galleries by hand. You can fly across the centre without turning or slowing. There is no gravity, auto-level, auto-steering, or automatic braking.
 
-The dial reads actual distance travelled per second, calibrated to a 16 m nose-to-tail jet. Cruise reads about 244,586 m/s and maximum boost about 366,879 m/s. These are the simulator's speeds, not real-world aircraft performance. Hold Left Shift for up to five seconds of boost; the jet keeps its speed when you let go. Hold Space to slow down. A full nitro recharge takes 20 seconds. AGL measures straight down to the land or water beneath the jet (toward the wall in the cylinder), not to the closest visible ridge. The readouts do not change how the jet flies.
+The dial sums the jet’s path through each simulation step and divides by elapsed simulation time. One nose-to-tail jet length is 16 m. Cruise reads about 244,586 m/s and maximum boost about 366,879 m/s. These are the simulator's speeds, not real-world aircraft performance. Hold Left Shift for up to five seconds of boost; the jet keeps its speed when you let go. Hold Space to slow down. A full nitro recharge takes 20 seconds. AGL measures straight down to the land or water beneath the jet (toward the wall in the cylinder), not to the closest visible ridge. The chase camera stays close to the jet even when mountains are hundreds of kilometres away.
 
 Use **Customize** to change the pattern and colors. Random choices stay fixed for the flight. **How to play** includes a lower screen detail setting.
 
@@ -40,6 +40,8 @@ npm run dev -- --port 5204
 Open http://localhost:5204/. The older terrain and shape flags are local development diagnostics; previously shared public URLs still load their seed in the current cylinder. For a production preview, run `npm run build` followed by `npm run preview -- --port 5204`.
 
 Run `npm test` for the test suite and `npm run cylinder:smoke` for the production browser checks. [Flight routes and capture instructions](docs/blackout-cylinder-landscape.md) include repeatable examples.
+
+Run `node scripts/flight-ruler.mjs` to check the flight instruments in Chromium. The script builds a temporary production bundle with test access and saves screenshots and measurements in `artifacts/terrain/ruler/`.
 
 ## Release
 

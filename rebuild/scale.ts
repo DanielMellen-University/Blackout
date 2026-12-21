@@ -8,8 +8,8 @@ export const airframeMetres = 16
 export const metresPerWorldUnit = airframeMetres / airframeWorldLength
 export function worldMetres(worldUnits:number){return worldUnits*metresPerWorldUnit}
 
-// Flight pacing can cover more world units each second than the
-// controller's nominal speed. Apply that multiplier to speed only.
+// Dial calibration and initial reading before any movement. Measured
+// paths already include the travel multiplier.
 export function flightMetresPerSecond(speed:number,travelScale=1){
   return worldMetres(speed*travelScale)
 }
