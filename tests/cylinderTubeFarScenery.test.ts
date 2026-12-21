@@ -131,3 +131,25 @@ it('keeps the same cross-wall hits with view-dependent packet ordering',async()=
   expect(far.scene.children.find(mesh=>mesh.visible)).toBeDefined()
   unculled.forEach(mesh=>mesh.geometry.dispose());solid.dispose();far.dispose()
 })
+
+it('retains a bounded real wall beyond the mid-distance horizon when a chamber turns',async()=>{
+  const {createChamberHorizon,horizonStep,horizonRings,horizonColumns,outlookHorizon}=await import('../rebuild/habitat/chamberHorizon')
+  const profile=createHabitatProfile(8),layer=createChamberHorizon(profile,level)
+  const eye=new Vector3(...profile.section(0).center)
+  const origin:[number,number,number]=[0,0,0]
+  layer.update(0,origin);layer.mesh.updateMatrixWorld()
+  const sector=9,station=15*horizonStep,angle=sector/horizonColumns*2*Math.PI
+  const point=new Vector3(...tubePoint(profile.section(station),angle,0))
+  const line=point.clone().sub(eye),distance=line.length()
+  expect(distance).toBeGreaterThan(habitatFarHorizon)
+  expect(distance).toBeLessThan(outlookHorizon)
+  const vertex=(horizonRings+15)*horizonColumns+sector
+  const v=new Vector3().fromBufferAttribute(layer.mesh.geometry.getAttribute('position'),vertex)
+  expect(v.add(layer.mesh.position).distanceTo(point)).toBeLessThan(1)
+  expect(layer.mesh.geometry.index!.count/3).toBeLessThan(7500)
+  const hits=()=>new Raycaster(eye,line.clone().normalize(),habitatFarHorizon,outlookHorizon).intersectObject(layer.mesh)
+  expect(hits().some(hit=>Math.abs(hit.distance-distance)<50)).toBe(true)
+  layer.update(horizonStep,origin);layer.mesh.updateMatrixWorld()
+  expect(hits().some(hit=>Math.abs(hit.distance-distance)<50)).toBe(true)
+  layer.dispose()
+})

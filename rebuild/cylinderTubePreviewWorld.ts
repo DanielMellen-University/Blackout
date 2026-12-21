@@ -5,7 +5,8 @@ import { createCylinderTerrain } from './cylinderTerrain'
 import { createTubeLandscape } from './cylinderTubeLandscape'
 import { aircraftLight } from './cylinderTubeLighting'
 import { habitatSky } from './cylinderTubePaint'
-import { createFarBackdrop,habitatFarHorizon } from './cylinderTubeFarScenery'
+import { outlookHorizon } from './habitat/chamberHorizon'
+import { createFarBackdrop } from './cylinderTubeFarScenery'
 import { chooseTubeDeparture } from './cylinderTubeLaunch'
 import { createHabitatProfile,createTubeProfile,tubePoint,type TubeMode } from './cylinderTubeProfile'
 import { createHabitatMotion } from './habitatMotion'
@@ -128,7 +129,7 @@ export function createCylinderWorld(scene:T.Scene,seed=randomSeed(),workers=true
     const far=active.stream.far
     if(far){
       shellLens.copy(farLens,false);shellLens.near=100_000
-      shellLens.far=habitatFarHorizon+2000;shellLens.updateProjectionMatrix()
+      shellLens.far=outlookHorizon+2000;shellLens.updateProjectionMatrix()
     }
     active.stream.select(farLens,far?shellLens:undefined)
     const auto=renderer.autoClear,alpha=renderer.getClearAlpha()

@@ -1,3 +1,4 @@
+import { createChamberHorizon } from './habitat/chamberHorizon'
 import * as T from 'three'
 import { cylinderColumns,cylinderStep } from './cylinderCoordinates'
 import { wallKey } from './cylinderTubeLighting'
@@ -14,7 +15,7 @@ export const habitatFarHorizon=3*habitatHorizon
 const proxyFloor=habitatFarBlendStart-140000
 export const farTileSpan=4*tubeTileSpan
 // Axial samples use the same global grid as the stock 24-row tube tiles.
-export const farColumns=64,farRows=12
+export const farColumns=64,farRows=24
 const sectorCount=8,sectorCols=farColumns/sectorCount,sectorFaces=farRows*sectorCols*6
 const rowStep=Math.round(farTileSpan/cylinderStep/farRows)
 const largestRadius=zoneSizeBands.at(-1)!.max*baselineZoneWidth/2+16000
@@ -34,7 +35,7 @@ const faces=new Uint16Array(farRows*farColumns*6)
 for(let sector=0;sector<sectorCount;sector++)for(let j=0;j<farRows;j++)for(let i=0;i<sectorCols;i++){
   const col=sector*sectorCols+i
   const a=j*farColumns+col,b=j*farColumns+(col+1)%farColumns,c=a+farColumns,d=b+farColumns
-  faces.set([a,c,b,b,c,d],(sector*farRows*sectorCols+j*sectorCols+i)*6)
+  faces.set((j+col)%2?[a,c,d,a,d,b]:[a,c,b,b,c,d],(sector*farRows*sectorCols+j*sectorCols+i)*6)
 }
 const channels=(color:number)=>[color>>>16&255,color>>>8&255,color&255]
 const palette=provinces.map(p=>({soil:channels(p.soil),stone:channels(p.stone),snow:p.snow}))
@@ -80,12 +81,14 @@ export function buildFarTile(profile:TubeProfile,field:TubeSampler,id:number){
     const h=data[v]!,wet=data[v+2]!-h,p=max(0,min(lastProvince,lastProvince*data[v+1]!))
     const k=Math.floor(p),next=palette[min(k+1,lastProvince)]!,prior=palette[k]!,t=p-k
     const stone=smooth(.03,.41,slope)
-    const snow=smooth(.78,1.18,h/amount(prior.snow,next.snow,t))*(1-smooth(.19,.59,slope))
+    const snow=smooth(.86,1.55,h/amount(prior.snow,next.snow,t))*(1-smooth(.16,.63,slope))
     sun.copy(up).multiplyScalar(key.y)
       .addScaledVector(right.fromArray(section.right).multiplyScalar(cos).addScaledVector(left.fromArray(section.down),-sin),key.x)
       .addScaledVector(right.fromArray(section.tangent),key.z)
     const light=.56+.47*max(0,normal.dot(sun))
-    const water=smooth(-250,600,wet),deep=smooth(600,8500,wet)
+    // Subpixel banks on the distant shell should grade into the near coast.
+    const shoreBand=2000+section.radius*.009
+    const water=smooth(-shoreBand,shoreBand,wet),deep=smooth(600,8500,wet)
     for(let axis=0;axis<3;axis++){
       const soil=amount(prior.soil[axis]!,next.soil[axis]!,t)
       const rock=amount(prior.stone[axis]!,next.stone[axis]!,t)
@@ -99,6 +102,8 @@ export function buildFarTile(profile:TubeProfile,field:TubeSampler,id:number){
 
 export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
   const scene=new T.Scene(),frustum=new T.Frustum(),clip=new T.Matrix4(),placed=new T.Box3(),farthest=new T.Vector3()
+  const horizon='byId' in profile?createChamberHorizon(profile,field):null
+  if(horizon)scene.add(horizon.mesh)
   const material=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,
     vertexShader:`
       varying vec3 point,tint;
@@ -118,7 +123,7 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
         // Preserve far-wall contrast into the last band, then match clear
         // color at the exact distance limit instead of exposing a hard edge.
         float air=.26+.22*smoothstep(920000.,4040000.,range)
-          +.52*smoothstep(4480000.,${habitatFarHorizon}.,range);
+          +${horizon?'0.0':'.52'}*smoothstep(4480000.,${habitatFarHorizon}.,range);
         gl_FragColor=vec4(mix(tint,vec3(${sky}),air),1.);
       }`})
   const cap=2*farWindowRadius+1,vertices=(farRows+1)*farColumns,packetCount=cap*sectorCount
@@ -142,7 +147,7 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
   // and nearest-first tiles, without needing separate uploaded meshes.
   for(let slot=0,k=4*packetCount*sectorFaces;slot<cap;slot++)for(let j=0;j<farRows;j++)for(let i=0;i<farColumns;i++){
     const base=slot*vertices+j*farColumns,a=base+i,b=base+(i+1)%farColumns,c=a+farColumns,d=b+farColumns
-    indices.array.set([a,c,b,b,c,d],k);k+=6
+    indices.array.set((j+i)%2?[a,c,d,a,d,b]:[a,c,b,b,c,d],k);k+=6
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',positions);geometry.setAttribute('color',colors)
@@ -244,6 +249,7 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
     }
     mesh.position.set(anchor[0]-origin[0],anchor[1]-origin[1],anchor[2]-origin[2])
     camera.updateMatrixWorld()
+    horizon?.update(station,origin)
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const eye=camera.position
     current.length=0;tileSlots.length=0;occupied.fill(0);visibleBounds.makeEmpty();visible=0
@@ -330,7 +336,7 @@ export function createTubeFarScenery(profile:TubeProfile,field:TubeSampler){
   }
   return {scene,prepare,select,stats:()=>({radius:habitatFarHorizon,resident:entries.size,created,visible,buildMs,batchUpdates,drawnSectors,packing,
     trianglesPerTile:faces.length/3,verticesPerTile:vertices}),
-    dispose(){disposed=true;entries.clear();scene.clear();geometry.dispose();material.dispose()}}
+    dispose(){disposed=true;entries.clear();horizon?.dispose();scene.clear();geometry.dispose();material.dispose()}}
 
 }
 
