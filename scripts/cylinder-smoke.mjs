@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {build,preview} from 'vite'
 import {chromium} from 'playwright-core'
 
-const calibrated=(nominal)=>Math.round(nominal*24*16/15.7)
+const calibrated=(nominal)=>Math.round(nominal/10000*34.887)
 
 process.env.NODE_ENV='production'
 await build({logLevel:'error',mode:'production'})
@@ -310,7 +310,7 @@ try{
   await page.evaluate(()=>{window.cylinderSmoke.holdTiles=true})
   await page.getByRole('button',{name:'Launch flight'}).click()
   state=await firstFlightFrame()
-  assert(state.live&&state.speed===calibrated(10000)&&state.agl>100)
+  assert(state.live&&state.speed===calibrated(10000)&&state.agl>0)
   assert.equal(state.audio,0,'Default flight should not allocate audio')
   await page.evaluate(()=>window.cylinderSmoke.observe())
   for(let i=0;i<24;i++){
@@ -320,7 +320,7 @@ try{
   }
   await page.keyboard.down('Shift');for(let i=0;i<12;i++)state=await tick(45);await page.keyboard.up('Shift')
   // After 0.54 game seconds of boost, the last 45 ms average is ~10678 nominal units/s.
-  assert(state.live&&state.speed>calibrated(10670)&&state.speed<calibrated(10690)&&state.drive==='Boost',JSON.stringify(state))
+  assert(state.live&&state.speed===calibrated(10678)&&state.drive==='Boost',JSON.stringify(state))
   await page.keyboard.press('Escape')
   const pause=await tick()
   assert(!pause.live&&pause.detail==='Seed 73')
@@ -350,7 +350,7 @@ try{
   await page.keyboard.press('r')
   state=await firstFlightFrame()
   assert.equal(await seedDraws(),drawsBeforeRestart+1,'Rapid R before the first flight frame generated two worlds')
-  assert(state.live&&state.time==='0.00'&&state.speed===calibrated(10000)&&state.agl>100)
+  assert(state.live&&state.time==='0.00'&&state.speed===calibrated(10000)&&state.agl>0)
   if(jobsAtPause){
     assert.equal(await page.evaluate(()=>window.cylinderSmoke.tileJobs),beforeRestart,'Expected the previous world to have both prediction slots')
     const newSeeds=await page.evaluate(index=>{

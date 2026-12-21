@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { createRacer } from '../rebuild/racer'
 import { advance,cruise,start } from '../rebuild/race'
 import { createTerrainQuery } from '../rebuild/terrainQuery'
-import { airframeWorldLength,flightMetresPerSecond,worldMetres } from '../rebuild/scale'
+import { apparentAltitude,apparentMetres,airframeWorldLength,flightMetresPerSecond,worldMetres } from '../rebuild/scale'
 import { createHabitatProfile } from '../rebuild/cylinderTubeProfile'
 import { createTubeFlight } from '../rebuild/cylinderTubeFlight'
 import { createHabitatMotion } from '../rebuild/habitatMotion'
@@ -84,4 +84,13 @@ it('reads two real jet lengths in one second as 32 m/s even with travel scaling'
   p.z=profile.home;p.y=180000
   const path=advance(p,idle,1,air,motion)
   expect(worldMetres(path)/p.time).toBeCloseTo(32,5)
+})
+
+it('uses the recorded chase-view scale for both habitat instruments',()=>{
+  expect(apparentMetres(240000)).toBeCloseTo(16*282.167694/129.40855,5)
+  expect(Math.round(apparentMetres(360000))).toBe(52)
+  expect(apparentAltitude(244308*airframeWorldLength/16)).toBe(35)
+  expect(apparentAltitude(182377*airframeWorldLength/16)).toBe(26)
+  expect(apparentAltitude(airframeWorldLength)).toBeGreaterThan(0)
+  expect(apparentAltitude(-1)).toBe(0)
 })

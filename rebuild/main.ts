@@ -6,7 +6,7 @@ import { CameraSystem } from '../src/camera/CameraSystem'
 import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax } from './race.ts'
 import { boostSeconds,habitatCruise,habitatNitro } from './habitatDynamics'
-import { flightMetresPerSecond,worldMetres } from './scale'
+import { apparentAltitude,apparentMetres,worldMetres } from './scale'
 import { selectRebuildWorld } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
@@ -299,7 +299,8 @@ const maxBoost=habitatFlight?habitatNitro:isCylinder?cylinderPace.nitroMax:nitro
 const showAltitude=hudText(el('agl')),showSpeed=hudText(el('velocity'))
 const showDrive=hudText(el('drive')),showStatus=hudText(el('status'))
 const travelScale=cylinder?.flight.travelScale??1
-const metricSpeed=(speed:number)=>Math.round(flightMetresPerSecond(speed,travelScale))
+const displayMetres=habitatFlight?apparentMetres:worldMetres
+const metricSpeed=(speed:number)=>Math.round(displayMetres(speed*travelScale))
 const dialMax=isCylinder?maxBoost:cruise
 const ticks=dial.querySelectorAll('.ticks span')
 ticks[1]!.textContent=String(metricSpeed(dialMax/2))
@@ -308,7 +309,7 @@ dial.toggleAttribute('data-wide-speed',metricSpeed(dialMax)>=100000)
 let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 let measuredSpeed=0
 const speedReading=()=>p.time>0?measuredSpeed:metricSpeed(p.speed)
-const altitudeReading=(clearance=terrain.agl(p.x,p.y,p.z))=>Math.round(worldMetres(Math.max(0,clearance)))
+const altitudeReading=(clearance:number)=>habitatFlight?apparentAltitude(clearance):Math.round(worldMetres(Math.max(0,clearance)))
 if(tubeLoader&&params.get('previewStats')==='1'){
   const read=tubeLoader.snapshot
   Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
@@ -683,7 +684,7 @@ function frame(now:number){
   resized=false
   if(phase==='flying'){
     const path=advance(p,keys,dt,terrain,cylinder?.flight)
-    if(elapsed>0)measuredSpeed=Math.round(worldMetres(path)/elapsed)
+    if(elapsed>0)measuredSpeed=Math.round(displayMetres(path)/elapsed)
     phase=p.state
     if(p.impact){
       phase='burst'

@@ -28,7 +28,8 @@ try{
   page.on('pageerror',console.error)
   await page.goto(server.resolvedUrls.local[0]+'?seed=1',{waitUntil:'commit'})
   await page.waitForFunction(()=>window.audit&&document.querySelector('#loading').hidden,null,{timeout:90000})
-  await page.evaluate(()=>{
+  const displayScale=16*(282.167694/129.408550)/240000
+  await page.evaluate(scale=>{
     // Step the game's normal frame function in simulation time.
     window.requestAnimationFrame=()=>1
     document.querySelector('#play').click()
@@ -107,14 +108,14 @@ try{
         a.previous=null;a.path=0
         a.tick(62.5)
         const dt=p.time-t,reading=+document.querySelector('#velocity').textContent
-        const metres=a.path*16/a.length
+        const metres=a.path*scale
         total+=metres;shown+=reading*dt
         worst=Math.max(worst,Math.abs(reading-metres/dt))
       }
-      return {seconds:p.time-start,path:total,chord:first.distanceTo(a.point())*16/a.length,
+      return {seconds:p.time-start,path:total,chord:first.distanceTo(a.point())*scale,
         hudMean:shown/(p.time-start),hudLast:+document.querySelector('#velocity').textContent,worst,state:p.state}
     }
-  })
+  },displayScale)
   const rows={}
   async function save(label,value){
     console.log(label,value)
@@ -128,7 +129,7 @@ try{
     const row=await page.evaluate(args=>audit.place(...args),[wet,n])
     await save((wet?'water':'land')+'-'+n*16,row)
     assert.equal(row.surface,wet?'water':'land')
-    assert(Math.abs(row.metres-n*16)<.01&&row.hud===n*16)
+    assert(Math.abs(row.metres-n*16)<.01&&row.hud===Number((row.gap*displayScale).toPrecision(2)))
     assert(Math.abs(row.projectionRatio-1)<1e-6&&row.terrainScale.every(s=>Math.abs(s-1)<1e-6))
   }
   for(const [name,key] of [['cruise',''],['turn','KeyA'],['boost','ShiftLeft']]){
