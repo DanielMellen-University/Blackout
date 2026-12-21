@@ -55,11 +55,12 @@ p{color:#d8e6f8;font-size:.96em;font-weight:500;line-height:1.55;margin:1em 0 1.
 dialog{width:min(94vw,43em);max-height:92dvh;background:linear-gradient(135deg,#152842,#081124 75%);border:1px solid var(--line);padding:clamp(18px,3vw,38px);border-radius:16px;color:inherit;overscroll-behavior:contain}
 dialog::backdrop{background:#040915d9}
 #manual{margin:.42em 0 .68em}
-.columns{display:grid;grid-template-columns:1fr 1fr;gap:1.6em}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:.6em 1.6em}
 .columns>div>b{margin-bottom:.55em}
 .columns>div>div{display:grid;grid-template-columns:max(102px,6em) 1fr;align-items:center;gap:.9em;min-height:3em;padding:.42em .25em;border-bottom:1px solid var(--line);font-size:.93em}
 .columns span{display:flex;gap:.35em}
-#back{margin:1em 0 0 auto;width:11em}
+.columns .sound-key{align-self:center}
+#back{justify-self:end;align-self:center;width:11em}
 footer{position:fixed;left:2.5vw;right:2.5vw;bottom:3vh;display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:none}
 .box{background:#080f20ee;box-shadow:0 6px 24px #060c212b;border:1px solid #a4caff33;border-radius:10px;padding:.65em 1em}
 strong{font:700 1.5em/1.1 monospace;letter-spacing:-.04em}
