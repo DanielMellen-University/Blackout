@@ -321,7 +321,7 @@ if(habitatFlight){
   reserve.removeAttribute('aria-label')
   el('goal').textContent+=' Hold Left Shift for up to five seconds of boost. Release to recharge.'
 }else el('goal').textContent+=' Hold Left Shift for unlimited nitro up to '+maxBoost+' m/s. Release to coast.'
-if(habitatFlight)el('goal').textContent+=' Fly each bend by hand. The centre has a small clearance limit.'
+if(habitatFlight)el('goal').textContent+=' Fly each bend by hand.'
 else if(cylinder)el('goal').textContent+=' Follow the inside wall. Climb softens as you approach the centre.'
 
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')

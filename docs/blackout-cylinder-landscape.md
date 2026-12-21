@@ -23,7 +23,7 @@ Each zone picks a climate such as rain coast, river country or deep desert. Thre
 | Wet coast | Follow flooded gaps between headlands; the highest apron is not necessarily the shortest route. |
 | Rolling country | Look for the river or the second saddle rather than hugging the same side of the cylinder. |
 | Large mountains | The main range has a sloping foot, a broad crest and lower gaps. From high above the terrain, plan whether to climb or go around. |
-| Dry country | Long dunes, layered mesas and pale basins each have a different silhouette. |
+| Dry country | Follow a winding wash along a tilted mesa, pick the flats of a salt basin or bank between the broad ends of crescent dune fields. |
 
 The wider glacial chambers have broad outwash fans beside deeper troughs. Highland ranges lean into one flank rather than repeating the same escarpment, and wetter limestone country alternates open shelves and clusters of towers. The tighter chambers keep smaller features and more open gaps. The wider landforms build up after transfer galleries, leaving the established low approaches open.
 

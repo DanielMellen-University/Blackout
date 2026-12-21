@@ -2,7 +2,7 @@ import { catchment,coastAngle,coastline,oceanSurvey } from './habitat/chamberWat
 import type { createHabitatProfile } from './cylinderTubeProfile'
 import { biome,landform,reliefRow } from './habitat/chamberRelief'
 import { climateAt,climateFor,climateProgress } from './habitat/zoneClimate'
-import { reliefScale,zoneLandform } from './habitat/zoneLandforms'
+import { dryTerrainMaterial,reliefScale,zoneLandform } from './habitat/zoneLandforms'
 import { galleryBed,galleryBoundary,galleryPlan,galleryVisibility } from './habitat/transferGallery'
 import { landmarkHeight,landmarkPlan } from './habitat/zoneLandmarks'
 import { departureLandform,departureMaterial,departureRoute,routeRow } from './habitat/departureRoutes'
@@ -247,7 +247,8 @@ export function createTubeLandscape(seed:number,profile:TubeProfile){
     const knee=.77*limit
     const rock=height<knee?max(-13500,height):knee+.23*limit*(1-Math.exp((knee-height)/(.23*limit)))
     out[k]=rock
-    out[k+1]=material
+    out[k+1]=s.climateZone?dryTerrainMaterial(material,rock,s.terrainScale.vertical,
+      s.sculpt*ramp(1610000,2310000,abs(s.departureDistance))):material
     out[k+2]=0
   }
   const sample=new Float32Array(3)
