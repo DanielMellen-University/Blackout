@@ -15,7 +15,7 @@ export function galleryPlan(seed:number,gate:ZoneBoundary){
   const dice=(salt:number)=>hash(gate.id,salt,seed)/2**32
   const kind=Math.floor(dice(941)*galleryNames.length)
   return {name:galleryNames[kind]!,kind,gate,
-    bearing:tau*dice(942),hand:dice(943)<.5?-1:1,spacing:.78+.34*dice(944)}
+    bearing:tau*dice(942),hand:dice(943)<.5?-1:1,spacing:.67+.49*dice(944),arc:.56+.94*dice(945),lean:.16+.53*dice(946)}
 }
 export function galleryBoundary(bay:HabitatZone,z:number){
   const a=abs(z-bay.a.station),b=abs(z-bay.b.station)
@@ -44,7 +44,7 @@ export function galleryBed(plan:GalleryPlan,z:number,angle:number,ground:number,
   if(plan.kind===0){
     // An exposed arc of the old transfer structure, broken open on
     // both sides. The broad seams are bevelled rock, not floating hoops.
-    const flank=ramp(-.18,.82,cos(bearing*3+.18*sin(t*3.4)))
+    const flank=(.25+.75*ramp(-.83,.67,cos(bearing+plan.hand*.64*t)))*ramp(-.18,.82,cos(bearing*3+plan.lean*sin(t*3.4)))
     const stagger=t+hand*.12*sin(bearing)
     ribs=flank*max(.72*ridge(stagger,-.64*plan.spacing,.15),ridge(stagger,0,.20),
       .76*ridge(stagger,.64*plan.spacing,.15))
@@ -53,7 +53,7 @@ export function galleryBed(plan:GalleryPlan,z:number,angle:number,ground:number,
   }else if(plan.kind===1){
     // One inclined, broken bank with a second crescent on the far wall.
     // The broad concave surfaces preserve an open, manually flown core.
-    const twist=bearing-hand*(.72*t+.36*sin(Math.PI*t))
+    const twist=bearing-hand*(plan.arc*t+plan.lean*sin(Math.PI*t))
     const face=ramp(.05,.96,cos(twist)),counter=.55*ramp(.16,.94,-cos(twist-.3))
     ribs=max(face*ridge(t+.16*sin(bearing),.24,.27),counter*ridge(t-.14*sin(bearing),-.36,.30))
     recess=.28*face*(1-ramp(.05,.58,abs(t+.25)))
@@ -62,7 +62,7 @@ export function galleryBed(plan:GalleryPlan,z:number,angle:number,ground:number,
     // Two offset masonry bays. The gap between them keeps the
     // underlying geology rather than imposing a single flat floor.
     const near=ramp(-.28,.93,cos(2*bearing+.26)),far=ramp(-.28,.93,cos(2*bearing-1.16))
-    const skew=hand*.10*sin(bearing)
+    const skew=hand*plan.lean*.37*sin(bearing)
     ribs=max(near*ridge(t+skew,-.47*plan.spacing,.205),far*ridge(t-skew,.47*plan.spacing,.235))
     recess=.34*near*far*(1-ramp(.09,.39,abs(t)))
     form=.11*(near+far)*(1-ramp(.5,.98,abs(t)))
