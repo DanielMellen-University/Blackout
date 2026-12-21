@@ -9,7 +9,8 @@ import binary from '@sparticuz/chromium'
 const quick=process.argv.includes('--quick'),second=process.argv.includes('--webkit')
 const brief=quick||process.argv.includes('--brief')
 const bandsOnly=process.argv.includes('--bands-only'),skipBands=process.argv.includes('--no-bands')
-const massive=process.argv.includes('--massive'),skipShots=process.argv.includes('--no-shots')
+const steady=process.argv.includes('--steady')
+const massive=steady||process.argv.includes('--massive'),skipShots=process.argv.includes('--no-shots')
 const seeds=(process.env.FAR_SEEDS??'13,8,73').split(',').map(Number)
 const [width,height]=(process.env.FAR_VIEWPORT??'960x540').split('x').map(Number)
 const viewport={width,height},outDir=process.env.FAR_DIST??'dist' 
@@ -25,7 +26,8 @@ const baselineServer=process.env.FAR_BASELINE_ROOT?await preview({
   preview:{host:'127.0.0.1',port:+(process.env.FAR_BASELINE_PORT??5375),strictPort:true},logLevel:'error'
 }):null
 const baseline=baselineServer?.resolvedUrls.local[0]??process.env.FAR_BASELINE_URL??origin
-const shots=[],runs=[],ranges=[],massiveViews=[],pairDrift=[]
+const shortBaseline=process.env.FAR_BASELINE_DISTANT!=='on'
+const shots=[],runs=[],ranges=[],massiveViews=[],pairDrift=[],steadyFrames=[]
 let browser
 const percentile=(array,proportion)=>{
   const sorted=[...array].sort((a,b)=>a-b)
@@ -51,7 +53,7 @@ function instrumentFrame(){
     if(probe&&source.includes(marker)&&source.includes('range2>')){
       paintBands++
       source=source.replace(/gl_FragColor=vec4\(mix\(tint,vec3\([^;]+;/,
-        'gl_FragColor=vec4(range<1560000.?vec3(1.,.05,.7):range<3120000.?vec3(.05,1.,.4):range<4500000.?vec3(.05,.3,1.):vec3(1.,.05,.05),1.);')
+        'float probeRange=sqrt(range2);gl_FragColor=vec4(probeRange<1560000.?vec3(1.,.05,.7):probeRange<3120000.?vec3(.05,1.,.4):probeRange<4500000.?vec3(.05,.3,1.):vec3(1.,.05,.05),1.);')
     }
     return shader.call(this,obj,source)
   }
@@ -119,14 +121,14 @@ function instrumentFrame(){
 
 async function massiveMatrix(){
   const poseEquality=[]
-  for(const mode of ['off','on','bands']){
+  for(const [trial,mode] of (steady?['off','on','on','off']:['off','on','bands']).entries()){
     const page=await browser.newPage({viewport,reducedMotion:'reduce'})
     try{
       const errors=[],poses=[]
       page.on('pageerror',e=>errors.push(e.message))
       page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
       await page.addInitScript(instrumentFrame)
-      const parameters='?previewStats=1&seed=8'+(mode==='off'?'&distant=off':mode==='bands'?'&bands=1':'')
+      const parameters='?previewStats=1&seed=8'+(mode==='off'&&shortBaseline?'&distant=off':mode==='bands'?'&bands=1':'')
       await page.goto((mode==='off'?baseline:origin)+parameters,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>{window.farBench.tick(16);return document.querySelector('#loading').hidden},
         null,{polling:20,timeout:60000})
@@ -182,6 +184,29 @@ async function massiveMatrix(){
           else assert(viewChange(ahead,current.worldCamera)>.85,'Camera drag did not change the world view')
           assert.equal(current.phase,'flying')
           assert(current.clearance>0&&Math.abs(current.clearance+current.drawnHeight-current.elevation)<.01)
+          if(steady&&((height==='low'&&name==='forward')||(height==='high'&&name==='ceiling'))){
+            await page.waitForFunction(()=>{
+              window.farBench.tick(0,false)
+              const {window:near,worker}=window.blackoutTubePreview.snapshot()
+              return near.refined===5&&(!worker||
+                worker.inFlight===null&&worker.queued===null&&worker.ready===null)
+            },null,{polling:20,timeout:18000})
+            const samples=await page.evaluate(async()=>{
+              const data=[]
+              for(let i=0;i<46;i++){
+                const mark=window.farBench.tick(0,true,i%8===7)
+                if(i>=6)data.push(mark)
+                if(i%8===7)await new Promise(resolve=>setTimeout(resolve,0))
+              }
+              return data
+            })
+            const row={trial,mode,height,name,callback:stats(samples.map(r=>r.callbacks)),
+              synced:stats(samples.filter((_,i)=>(i+6)%8===7).map(r=>r.finish)),
+              draws:stats(samples.map(r=>r.drawCalls)),triangles:stats(samples.map(r=>r.drawTriangles)),
+              submittedBytes:samples.reduce((a,b)=>a+b.uploads,0),over16ms:samples.filter(r=>r.callbacks>16.667).length}
+            steadyFrames.push(row)
+            console.log('steady',JSON.stringify(row))
+          }
           const file=!skipShots&&(mode!=='bands'||name==='ceiling'||name==='forward')
             ?'8-'+mode+'-'+height+'-'+name+'.png':null
           if(file)await page.screenshot({path:path+'/'+file,timeout:90000})
@@ -202,8 +227,7 @@ async function massiveMatrix(){
       poseEquality.push(poses)
     }finally{await page.close()}
   }
-  assert.deepEqual(poseEquality[1],poseEquality[0],'Visual settings changed flight or contact')
-  assert.deepEqual(poseEquality[2],poseEquality[0],'Distance instrumentation changed flight or contact')
+  for(const pose of poseEquality.slice(1))assert.deepEqual(pose,poseEquality[0],'Variant changed flight or contact')
 }
 
 try{
@@ -213,7 +237,7 @@ try{
   if(massive)await massiveMatrix()
   else for(const seed of seeds){
     const compared=[]
-    const repeat=bandsOnly?0:quick||second?1:2
+    const repeat=bandsOnly?0:quick?1:2
     for(let rep=0;rep<repeat;rep++)for(const kind of rep%2?['on','off']:['off','on']){
       const page=await browser.newPage({viewport,reducedMotion:'reduce'})
       const errors=[]
@@ -227,7 +251,7 @@ try{
         shots.push({file,draws:state.nearDraws,nearTriangles:state.sceneTriangles,far:state.far,...fixedPose(state)})
         return state
       }
-      const url=(kind==='off'?baseline:origin)+'?previewStats=1&seed='+seed+(kind==='off'?'&distant=off':'')
+      const url=(kind==='off'?baseline:origin)+'?previewStats=1&seed='+seed+(kind==='off'&&shortBaseline?'&distant=off':'')
       const start=performance.now()
       await page.goto(url,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>{window.farBench.tick(16);return document.querySelector('#loading').hidden},null,{polling:20,timeout:30000})
@@ -325,13 +349,13 @@ try{
       }
     }
   }
-  const expected=bandsOnly||massive?0:seeds.length*(quick||second?1:2)
+  const expected=bandsOnly||massive?0:seeds.length*(quick?1:2)
   for(const mode of ['off','on'])assert.equal(runs.filter(x=>x.kind===mode).length,expected)
   if(!massive&&!second&&!skipBands){
     assert(ranges.some(r=>r.kind==='on'&&r.bands[2]>30),'No verified wall pixels in the 3,120–4,500 km range')
     assert(ranges.some(r=>r.kind==='on'&&r.bands[3]>10),'No verified wall pixels in the 4,500–4,680 km range')
   }
-  await writeFile(path+'/evidence.json',JSON.stringify({runs,shots,ranges,massiveViews,pairDrift},null,2)+'\n')
+  await writeFile(path+'/evidence.json',JSON.stringify({runs,shots,ranges,massiveViews,pairDrift,steadyFrames},null,2)+'\n')
 }finally{
   await browser?.close()
   for(const host of [server,baselineServer])if(host){
