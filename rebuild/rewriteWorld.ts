@@ -5,6 +5,7 @@ import {start,type FlightSpace} from './race'
 import {apparentMetres} from './scale'
 import {createForkField,forkSeed,type ForkPassage} from './rewriteFork'
 import {buildForkMesh,type ForkRepresentation} from './rewriteForkMesh'
+import {createForkDraw} from './rewriteDraw'
 import {indexForkSurface} from './rewriteContact'
 import type {TerrainQuery} from './terrainQuery'
 
@@ -24,12 +25,28 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
   const field=createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
+  // Mineral bands follow terrain coordinates, including across shell collars.
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nvarying vec3 forkPosition;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\\nforkPosition = position;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\\nvarying vec3 forkPosition;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 p = forkPosition;
+        float bedding = p.y + 0.08*p.x + 9.0*sin(p.z*.007) + 4.0*sin(p.x*.024+p.z*.012);
+        float layer = smoothstep(.28,.76,sin(bedding*.23+.8*sin(bedding*.7)));
+        float stone = smoothstep(.0,.12,diffuseColor.r-diffuseColor.b);
+        float throat = smoothstep(4700.,5550.,p.z)*(1.-smoothstep(-50.,170.,p.x));
+        vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
+        stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
+        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);`)
+  }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
   lamp.position.set(-.5,1,-.6)
   land.add(lamp,new T.HemisphereLight(0xd4e9ff,0xc7997f,1.65))
   land.background=new T.Color(0x242326)
   land.fog=new T.FogExp2(0x383337,.00033)
   let geometry:T.BufferGeometry,contacts:ReturnType<typeof indexForkSurface>
+  let draws:ReturnType<typeof createForkDraw>,submitted=0,drawCalls=0
   let metrics:ReturnType<typeof buildForkMesh>['metrics']
   let worker:Worker|undefined,passage:ForkPassage='entry'
   function down(x:number,y:number,z:number){
@@ -98,7 +115,8 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
       geometry=built.geometry;water=built.water;metrics=built.metrics
     }
     contacts=indexForkSurface(geometry,water)
-    land.add(new T.Mesh(geometry,material))
+    draws=createForkDraw(geometry,material)
+    land.add(draws.group)
     setGroundHeightSampler(floor)
     progress(1,1)
   }
@@ -112,11 +130,12 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
     const auto=renderer.autoClear
     try{
       renderer.autoClear=false;renderer.clear();renderer.render(land,lens)
+      submitted=renderer.info.render.triangles;drawCalls=renderer.info.render.calls
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto}
   }
-  function snapshot(){return {seed:forkSeed,representation,passage,passages,worldPosition:position.toArray(),metrics}}
-  function dispose(){worker?.terminate();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
+  function snapshot(){return {seed:forkSeed,representation,passage,passages,worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws.parts,drawIndexBytes:draws.indexBytes}}
+  function dispose(){worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
   return {world:{seed:forkSeed,terrain,launchY:0,restart},flight,launch,move,draw,floor,prime,
     async prepareRestart(requested:number|undefined,progress:(done:number,total:number)=>void){restart(requested);progress(1,1)},

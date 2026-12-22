@@ -28,6 +28,9 @@ it.each(['blocks','shells'] as const)('%s forms a closed surface with consistent
   const strike=surface.sweep(new Vector3(0,0,3830),new Vector3(0,95,3830),.001)!
   expect(strike.water).toBe(false)
   expect(strike.point.y).toBeCloseTo(51,0)
+  const inside=surface.sweep(new Vector3(0,70,3830),new Vector3(0,80,3830),.001)!
+  expect(inside.fraction).toBe(0)
+  expect(inside.water).toBe(false)
   expect(surface.clear(new Vector3(0,70,1200),60)).toBe(true)
   const edges=new Map<number,number>(), index=geometry.index!.array
   const count=geometry.attributes.position!.count
@@ -35,10 +38,10 @@ it.each(['blocks','shells'] as const)('%s forms a closed surface with consistent
     for(let j=0;j<3;j++){
       const a=index[i+j]!,b=index[i+(j+1)%3]!
       const id=Math.min(a,b)*count+Math.max(a,b)
-      edges.set(id,(edges.get(id)??0)+(a<b?1:-1))
+      edges.set(id,(edges.get(id)??0)+(a<b?1:65536))
     }
   }
   console.info(metrics)
-  expect([...edges.values()].filter(balance=>balance!==0)).toHaveLength(0)
+  expect([...edges.values()].filter(count=>count!==65537)).toHaveLength(0)
   geometry.dispose()
 },180000)

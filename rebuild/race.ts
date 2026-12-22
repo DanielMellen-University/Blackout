@@ -40,7 +40,7 @@ export function start(launchSpeed=cruise) {
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
     inGrid:false,
     command:new Vector3(), brake:0,
-    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean, sample?:number }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean, sample?:number, face?:number }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -123,7 +123,7 @@ export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 type ChartPoint={x:number;y:number;z:number}
 export interface FlightSpace {
   /** Cartesian worlds can sweep the rendered surface over the complete substep. */
-  sweepSphere?(from:Vector3,to:Vector3,radius:number):{fraction:number,point:Vector3,water:boolean}|null
+  sweepSphere?(from:Vector3,to:Vector3,radius:number):{fraction:number,point:Vector3,water:boolean,face?:number}|null
   model?:'habitat'
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
@@ -179,7 +179,7 @@ function flyCartesianStep(p:ReturnType<typeof start>,space:FlightSpace,terrain:T
       sweepTo.copy(offset).applyQuaternion(p.hullPose).add(p).addScaledVector(p.direction,distance)
       const hit=space.sweepSphere!(sweepFrom,sweepTo,radius)
       if(hit&&hit.fraction<=fraction){
-        fraction=hit.fraction;p.impact={point:hit.point,water:hit.water,sample}
+        fraction=hit.fraction;p.impact={point:hit.point,water:hit.water,face:hit.face,sample}
         p.state='impact';p.burning=false
       }
     }

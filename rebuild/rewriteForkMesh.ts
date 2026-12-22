@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
+import { joinForkCollars } from './rewriteSweep'
 import { createForkField } from './rewriteFork'
 
 export type ForkRepresentation = 'blocks' | 'shells'
@@ -6,15 +7,23 @@ const cell = 16
 const corners = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]] as const
 const tetrahedra = [[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6],[0,5,1,6]] as const
 const vertexKey=(x:number,y:number,z:number)=> x+2048*(y+1024*z)
-const shellStart=256,shellEnd=2048
+// Keep local volumes at the wet arch, forks, cavern joins, hairpin apex,
+// terminal caps and steep parts of the broad return. Elsewhere loft rings.
+const sweepWindows=[[-1024,-512],[640,1536],[2688,3328],[4352,4864],[6464,6848]] as const
+const sweepLength=96
+const swept=new Set<number>(),planes=new Set<number>()
+for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
+  for(let s=z;s<z+sweepLength;s+=cell)swept.add(s)
+  planes.add(z);planes.add(z+sweepLength)
+}
 
 /** Both candidates use the same lattice diagonals at volume boundaries.
  * The plain cylinder can be swept directly between its two extracted rings. */
-export function buildForkMesh(representation:ForkRepresentation) {
+export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrder=false) {
   const start=performance.now(), field=createForkField()
   const values=new Map<number,number>()
   const positions:number[]=[], colors:number[]=[], indices:number[]=[], materials:number[]=[]
-  const vertices=new Map<string,number>(), ring=new Map<string,[number,number]>()
+  const vertices=new Map<string,number>(), rings=new Map<number,Map<number,number>>()
   const rock=[.39,.30,.24], sea=[.04,.31,.43]
   function vertex(p:Vector3){
     const key=p.toArray().map(n=>Math.round(n*1e5)).join(',')
@@ -36,10 +45,13 @@ export function buildForkMesh(representation:ForkRepresentation) {
     const y=(positions[a*3+1]!+positions[b*3+1]!+positions[c*3+1]!)/3
     const z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3
     materials.push(Number(field.water(x,y,z)<field.sample(x,y,z)))
-    if(representation==='shells'&&y<256){
+    if(representation==='shells'){
       for(const [i,j] of [[a,b],[b,c],[c,a]] as const){
-        if(positions[i*3+2]===shellStart&&positions[j*3+2]===shellStart)
-          ring.set([Math.min(i,j),Math.max(i,j)].join(','),[i,j])
+        const plane=positions[i*3+2]!
+        if(plane!==positions[j*3+2]||!planes.has(plane))continue
+        let ring=rings.get(plane)
+        if(!ring){ring=new Map();rings.set(plane,ring)}
+        ring.set(i,j)
       }
     }
   }
@@ -72,10 +84,10 @@ export function buildForkMesh(representation:ForkRepresentation) {
     values.set(id,d)
     return d
   }
-  for(const [bx,by,bz] of field.bins){
+  for(const [bx,by,bz] of reverseBlockOrder?field.bins.reverse():field.bins){
     values.clear()
-    if(representation==='shells'&&by<256&&bz>=shellStart&&bz<shellEnd)continue
-    for(let z=bz;z<bz+field.binSize;z+=cell)
+    for(let z=bz;z<bz+field.binSize;z+=cell){
+      if(representation==='shells'&&swept.has(z))continue
       for(let y=by;y<by+field.binSize;y+=cell)
         for(let x=bx;x<bx+field.binSize;x+=cell){
           const first=value(x,y,z)
@@ -90,12 +102,11 @@ export function buildForkMesh(representation:ForkRepresentation) {
           }
           if(positive&&positive<8)polygonize()
         }
+    }
   }
   if(representation==='shells'){
-    const top=(i:number)=>vertex(side.fromArray(positions,i*3).setZ(shellEnd))
-    for(const [a,b] of [...ring.values()]){
-      const c=top(a),d=top(b)
-      face(b,a,c);face(b,c,d)
+    for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
+      joinForkCollars(rings.get(z)!,rings.get(z+sweepLength)!,positions,face)
     }
   }
   const geometry=new BufferGeometry()

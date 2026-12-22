@@ -45,15 +45,15 @@ export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
     let entry=0
     while(entry<=limit){
       const boundary=Math.min(...next)
-      let first=Infinity,material=0
+      let first=Infinity,material=0,face=-1
       for(const id of cells.get(key(coords[0]!,coords[1]!,coords[2]!))??[]){
         const {a,b,c}=readTriangle(id)
         if(ray.intersectTriangle(a,b,c,false,point)){
           const gap=point.distanceTo(p)
-          if(gap<=boundary+1e-7&&gap<first){first=gap;material=water[id]!}
+          if(gap<=boundary+1e-7&&gap<first){first=gap;material=water[id]!;face=id}
         }
       }
-      if(first<Infinity)return {gap:first,water:Boolean(material)}
+      if(first<Infinity)return {gap:first,water:Boolean(material),face}
       for(let i=0;i<3;i++)if(next[i]===boundary){
         coords[i]!+=steps[i]!;next[i]!+=stride[i]!
       }
@@ -66,7 +66,12 @@ export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
   function sweep(from:Vector3,to:Vector3,r:number){
     midpoint.lerpVectors(from,to,.5)
     const length=from.distanceTo(to),reach=length*.5+r
-    let first=Infinity,hit:Vector3|null=null,wet=false
+    let first=Infinity,hit:Vector3|null=null,wet=false,face=-1
+    const initial=below(from)
+    if(initial&&readTriangle(initial.face).getNormal(point).y<0){
+      // An outward crossing below the centre places the start inside rock.
+      return {fraction:0,point:from.clone().addScaledVector(down,initial.gap),water:initial.water,face:initial.face}
+    }
     candidates(midpoint,reach,id=>{
       const tri=readTriangle(id)
       if(tri.closestPointToPoint(midpoint,closest).distanceToSquared(midpoint)>reach*reach)return false
@@ -93,10 +98,10 @@ export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
         if(distance(m)<=r*r)hi=m
         else lo=m
       }
-      if(hi<first){first=hi;distance(hi);hit=closest.clone();wet=Boolean(water[id])}
+      if(hi<first){first=hi;distance(hi);hit=closest.clone();wet=Boolean(water[id]);face=id}
       return false
     })
-    return hit?{fraction:first,point:hit as Vector3,water:wet}:null
+    return hit?{fraction:first,point:hit as Vector3,water:wet,face}:null
   }
   return {below,cast,clear,sweep}
 }
