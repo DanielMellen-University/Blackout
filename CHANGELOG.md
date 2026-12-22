@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.2 - 2026-12-22
+
+- **11.050** The development terrain comparison opens a bounded flight through a wet arch, two returning arms and a common squeeze.
+- The ordinary Launch continues to use the production cylinder.
+
 ## v0.16.1 - 2026-12-21
 
 - **11.049** The habitat jet travels 300 calibrated metres per second at cruise and 500 under full nitro.

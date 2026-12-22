@@ -11,7 +11,7 @@ let browser
 try{
   browser=await chromium.launch({executablePath:await binary.executablePath(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   await mkdir(output,{recursive:true})
-  for(const route of (process.argv.length>2?process.argv.slice(2):['brake-forward','boost-forward','brake-reverse','boost-reverse','over','wing','tail','return','no-brake','late-boost','late-brake'])){
+  for(const route of (process.argv.length>2?process.argv.slice(2):['brake-forward','boost-forward','brake-reverse','boost-reverse','over','wing','tail','water','cruise','return','no-brake','late-boost','late-brake'])){
     const tape=JSON.parse(await readFile('artifacts/terrain/step2-tapes/shells-'+route+'.json','utf8'))
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
     const errors=[]
@@ -46,6 +46,7 @@ try{
     await page.evaluate(()=>{window.inFlight=true})
     const end=tape.latest[0]+1
     const frames=route==='brake-forward'?[0,315,326,350,361,421,570,610,1000,1300,1358,1400,end]:
+      route==='brake-reverse'?[0,325,350,354,496,920,end]:
       route==='over'?[0,328,336,338,340,350,end]:
       route==='wing'||route==='tail'?[0,327,end-1,end]:
       route==='return'?[0,Math.round(end*.4),Math.round(end*.58),end]:
@@ -78,7 +79,7 @@ try{
       samples.push({frame,...state})
       if(route==='brake-forward'||route==='over'||route==='wing'||route==='tail'||frame===frames.at(-1))
         await page.screenshot({path:output+'/'+route+'-'+frame+'.jpg',quality:86})
-      if(route==='brake-forward'&&[315,350,570].includes(frame)){
+      if((route==='brake-forward'&&[315,350,570].includes(frame))||(route==='brake-reverse'&&frame===350)){
         for(let i=0;i<3;i++){
           await page.keyboard.press('c')
           const view=await page.evaluate(()=>{window.tick(0,true);return window.blackoutTubePreview.snapshot().camera})

@@ -45,9 +45,11 @@ Run `npm test` for the test suite and `npm run cylinder:smoke` for the productio
 
 Run `node scripts/flight-ruler.mjs` to check the flight instruments in Chromium. The script builds a temporary production bundle with test access and saves screenshots and measurements in `artifacts/terrain/ruler/`.
 
+The [bounded fork proof](docs/rewrite-fork/README.md) includes the development launch link, geometry comparison and four keyboard traversals.
+
 ## Release
 
-Current release: **v0.16.1** (`High-speed flight`)
-Roadmap chunk: **11.049** · Previous roadmap chunk: **11.048**
+Current release: **v0.16.2** (`High-speed flight`)
+Roadmap chunk: **11.050** · Previous roadmap chunk: **11.049**
 
-Recent changes from **11.049** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+Recent changes from **11.050** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).

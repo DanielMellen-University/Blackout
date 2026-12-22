@@ -23,7 +23,7 @@ try{
   const dt=.04,dir='artifacts/terrain/step2-tapes'
   await mkdir(dir,{recursive:true})
   const variants=process.argv.slice(3)
-  for(const variant of variants.length?variants:['normal','wing','tail','over','no-brake']){
+  for(const variant of variants.length?variants:['normal','over','wing','tail','water','cruise','return','no-brake','late-boost','late-brake']){
   const impact=['wing','tail','water'].includes(variant)
   const brakeAt=variant.startsWith('brake-at-')?Number(variant.slice(9)):4300
   for(const branch of (variant==='normal'?['brake','boost']:['late-boost','cruise'].includes(variant)?['boost']:['brake']))for(const reverse of (variant==='normal'?[false,true]:[false])){
