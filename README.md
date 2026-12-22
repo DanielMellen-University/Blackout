@@ -24,7 +24,7 @@ Choose **Launch flight** or press Enter. Try [world 13](https://danielmellen-uni
 
 The jet holds its heading and attitude in space after your inputs settle. It does not turn with the cylinder. Steer through bends and transfer galleries by hand. You can fly across the centre without turning or slowing. There is no gravity, auto-level, auto-steering, or automatic braking.
 
-The jet launches at about 35 m/s and accelerates automatically to **160 m/s** (10 jet lengths per second). Hold Left Shift for **320 m/s** (20 lengths per second) with no time limit. Release it to coast back toward 160 m/s. Space takes priority over boost. The airbrakes deploy over 0.4 seconds and slow the jet to a minimum of 16 m/s. Release Space to accelerate again.
+The jet launches at about 35 m/s and accelerates automatically to **300 m/s**. Hold Left Shift for **500 m/s** with no time limit. Release it to coast back toward 300 m/s. Space takes priority over boost. The airbrakes deploy over 0.4 seconds and slow the jet to a minimum of 16 m/s. Release Space to accelerate again.
 
 Speed and AGL use the same fixed game scale in every camera. In a one-second launch-speed sample on seed 1, a land point moved 282.17 pixels and the jet measured 129.41 pixels nose to tail. Each projected length counts as 16 game metres. The dial measures the 3D path travelled per real second. Below 12.5 FPS, the simulation advances at most 80 ms per frame, so the dial shows a lower speed. AGL measures radially outward to the land or water directly beneath the jet.
 
@@ -47,7 +47,7 @@ Run `node scripts/flight-ruler.mjs` to check the flight instruments in Chromium.
 
 ## Release
 
-Current release: **v0.16.0** (`High-speed flight`)
-Roadmap chunk: **11.048** · Previous roadmap chunk: **11.047**
+Current release: **v0.16.1** (`High-speed flight`)
+Roadmap chunk: **11.049** · Previous roadmap chunk: **11.048**
 
-Recent changes from **11.048** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+Recent changes from **11.049** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).

@@ -36,7 +36,7 @@ it.each([[1,16],[1.5,24],[2,32]])('reports %s measured aircraft lengths as %s me
   expect(Math.round(flightMetresPerSecond(worldDistance/24,24))).toBe(metres)
 })
 
-it.each([habitatCruise,habitatNitro])('matches one actual habitat second at controller speed %i',speed=>{
+it.each([[habitatCruise,300],[habitatNitro,500]] as const)('measures calibrated displacement in one second at controller speed %i',(speed,metres)=>{
   const profile=createHabitatProfile(73),space=createTubeFlight(profile,[0,0,0])
   const motion=createHabitatMotion(profile,space),p=start(speed)
   p.z=profile.home;p.x=13_000;p.y=37_000
@@ -45,6 +45,7 @@ it.each([habitatCruise,habitatNitro])('matches one actual habitat second at cont
   const after=space.project(p,new Vector3())
   expect(p.time).toBeCloseTo(1,9)
   expect(p.speed).toBe(speed)
+  expect(apparentMetres(before.distanceTo(after))/p.time).toBeCloseTo(metres,5)
   expect(flightMetresPerSecond(speed,motion.travelScale)).toBeCloseTo(worldMetres(before.distanceTo(after)),5)
 })
 
@@ -62,7 +63,7 @@ it('sums a turning path in the terrain frame instead of taking its chord',()=>{
   p.z=profile.home;p.y=180000
   const before=space.project(p,new Vector3())
   const path=advance(p,new Set(['KeyA']),1,air,motion)
-  expect(apparentMetres(path)).toBeCloseTo(160,4)
+  expect(apparentMetres(path)).toBeCloseTo(300,4)
   expect(space.project(p,new Vector3()).distanceTo(before)).toBeLessThan(path*.97)
 })
 
@@ -78,12 +79,12 @@ it('measures boost travel through the frame, including each contact sweep only o
   expect(advance(p,idle,0,air,motion)).toBe(0)
 })
 
-it('covers two apparent jet lengths in 0.2 s at steady cruise',()=>{
+it('covers 60 calibrated metres in 0.2 s at steady cruise',()=>{
   const profile=createHabitatProfile(1),space=createTubeFlight(profile,[0,0,0])
   const motion=createHabitatMotion(profile,space),p=start(habitatCruise)
   p.z=profile.home;p.y=180000
   const path=advance(p,idle,.2,air,motion)
-  expect(apparentMetres(path)).toBeCloseTo(32,5)
+  expect(apparentMetres(path)).toBeCloseTo(60,5)
 })
 
 it('uses the recorded chase-view scale for both habitat instruments',()=>{

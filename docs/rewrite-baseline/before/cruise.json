@@ -1,0 +1,227 @@
+{
+  "fixture": {
+    "name": "cruise",
+    "seed": 140659058,
+    "duration": 1.85,
+    "inputs": []
+  },
+  "readyMs": 3289.7999999970198,
+  "browser": "158.0.8127.0",
+  "viewport": {
+    "width": 960,
+    "height": 540
+  },
+  "summary": {
+    "intervalMs": [
+      511.5,
+      940.5,
+      1522.7
+    ],
+    "callbackMs": [
+      3.1,
+      34,
+      34.8
+    ]
+  },
+  "rows": [
+    {
+      "elapsed": 0.08,
+      "intervalMs": 665.2999999970198,
+      "callbackMs": 34,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.16,
+      "intervalMs": 326,
+      "callbackMs": 4.600000008940697,
+      "speed": 9,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.24,
+      "intervalMs": 207.70000000298023,
+      "callbackMs": 34.79999999701977,
+      "speed": 14,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.32,
+      "intervalMs": 905,
+      "callbackMs": 7.4000000059604645,
+      "speed": 3,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.4,
+      "intervalMs": 445.1000000089407,
+      "callbackMs": 3.0999999940395355,
+      "speed": 7,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.48,
+      "intervalMs": 911.6999999880791,
+      "callbackMs": 2.9000000059604645,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.56,
+      "intervalMs": 459.40000000596046,
+      "callbackMs": 7.4000000059604645,
+      "speed": 7,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.64,
+      "intervalMs": 897.5,
+      "callbackMs": 2.9000000059604645,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.72,
+      "intervalMs": 894.0999999940395,
+      "callbackMs": 8.5,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.8,
+      "intervalMs": 940.5,
+      "callbackMs": 3.1000000089406967,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.88,
+      "intervalMs": 448.70000000298023,
+      "callbackMs": 16.600000008940697,
+      "speed": 8,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 0.96,
+      "intervalMs": 936.6000000089407,
+      "callbackMs": 3,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.04,
+      "intervalMs": 910.8999999910593,
+      "callbackMs": 5.799999997019768,
+      "speed": 4,
+      "altitude": 2.1,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.12,
+      "intervalMs": 437,
+      "callbackMs": 3,
+      "speed": 9,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.2,
+      "intervalMs": 927.9000000059605,
+      "callbackMs": 3,
+      "speed": 4,
+      "altitude": 2.5,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.28,
+      "intervalMs": 452,
+      "callbackMs": 3.5999999940395355,
+      "speed": 9,
+      "altitude": 2.4,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.36,
+      "intervalMs": 1522.7000000029802,
+      "callbackMs": 3.5999999940395355,
+      "speed": 3,
+      "altitude": 1.8,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.44,
+      "intervalMs": 410.29999999701977,
+      "callbackMs": 2.3999999910593033,
+      "speed": 10,
+      "altitude": 1.1,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.52,
+      "intervalMs": 839.2000000029802,
+      "callbackMs": 10.099999994039536,
+      "speed": 5,
+      "altitude": 2.2,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.6,
+      "intervalMs": 480.59999999403954,
+      "callbackMs": 3.0999999940395355,
+      "speed": 9,
+      "altitude": 1.1,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.68,
+      "intervalMs": 933.0999999940395,
+      "callbackMs": 26.900000005960464,
+      "speed": 5,
+      "altitude": 0.96,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.76,
+      "intervalMs": 511.5,
+      "callbackMs": 2.5,
+      "speed": 9,
+      "altitude": 1.1,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.84,
+      "intervalMs": 227.80000001192093,
+      "callbackMs": 2.699999988079071,
+      "speed": 20,
+      "altitude": 1,
+      "drive": "Accel"
+    },
+    {
+      "elapsed": 1.92,
+      "intervalMs": 257.79999999701977,
+      "callbackMs": 1.8999999910593033,
+      "speed": 18,
+      "altitude": 0.98,
+      "drive": "Accel"
+    }
+  ],
+  "applied": [],
+  "done": true,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "buffer": [
+    960,
+    540
+  ]
+}

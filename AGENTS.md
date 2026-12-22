@@ -18,7 +18,7 @@
 ## Locked decisions - explicit user decisions (Oct 24 2026)
 
 - Camera views are final as of 11.009. Third person follows Q/E roll rigidly like first person, every switch opens behind and a bit above the jet, and the middle view distance is 14. Do not change camera views, framing, smoothing or defaults without an explicit user request. Since 11.027 (Daniel, Oct 28) orbit follows the jet's heading with no lag and stays directly behind; chase is rigid at every zoom.
-- The current flight model has unlimited nitro duration with no meter or recharge. Normal top speed is 160 m/s and boosted top speed is 320 m/s on the apparent HUD scale. Speed decays toward cruise after release.
+- The current flight model has unlimited nitro duration with no meter or recharge. Normal top speed is 300 m/s and boosted top speed is 500 m/s on the apparent HUD scale. Speed decays toward cruise after release.
 - Gates are 50% larger (GATE_SIZE_SCALE 1.5 for ring, tube and trigger radius). Keep visual and trigger sizes scaled together.
 - The featured top row is exactly Free flight, Training orbit and Daily challenge. Do not touch UI unless the user asks.
 - LOCKED by Daniel Oct 28 2026: do not add/remove/rename/reorder featured cards unless Daniel explicitly asks. The Flight Plan top row shows only Free flight, Training orbit and Daily challenge, in that order (FEATURED_MISSION_IDS in src/ui/MissionPickerLayout.ts, guarded by tests/missionPickerLayout.test.ts). Other missions such as Contour circuit and Weather approach stay in the course grid.

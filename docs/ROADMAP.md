@@ -6,7 +6,7 @@ The standalone game opens in free flight. The focus is open-world terrain, long 
 
 The default world streams winding terrain through a variable-width O’Neill cylinder. The [flight guide](blackout-cylinder-landscape.md) covers the terrain, seed links and verification routes.
 
-**Phase 5 shipped.** The habitat has a new flight model with 72 km/s ground travel at cruise, uncapped boost, outward gravity and bank-dependent lift. The chase camera smooths rapid turns. Test the two forks on seed 73 and the neck on seed 34.
+The current habitat accelerates to 300 m/s at cruise and caps nitro at 500 m/s on its calibrated distance scale. The development terrain comparison opens with `?terrain=rewrite`.
 
 ## Next passes
 
@@ -20,4 +20,4 @@ Vegetation development stays paused. Blackout and redout effects, flight warning
 
 ## Release baseline
 
-Chunk **11.048** is current for the published game. Previous ship: **11.047**.
+Chunk **11.049** is current for the published game. Previous ship: **11.048**.

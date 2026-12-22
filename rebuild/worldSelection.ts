@@ -7,3 +7,7 @@ export function selectRebuildWorld(terrain:string|null,development=false,oldCapt
   if(terrain==='v2'||terrain==='flat'||oldCapture)return 'archipelago'
   return terrain==='constant'?'constant-cylinder':'variable-cylinder'
 }
+
+export function useRewriteFixture(terrain:string|null,development:boolean,oldCapture=false){
+  return development&&!oldCapture&&terrain==='rewrite'
+}

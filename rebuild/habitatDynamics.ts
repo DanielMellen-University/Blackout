@@ -7,8 +7,8 @@ export const habitatScale=24
 // applies habitatScale once to the mean of the two endpoint speeds.
 const unit=1/apparentMetres(habitatScale)
 export const habitatLaunch=10000
-export const habitatCruise=10*airframeMetres*unit
-export const habitatNitro=20*airframeMetres*unit
+export const habitatCruise=300*unit
+export const habitatNitro=500*unit
 export const habitatMinimum=airframeMetres*unit
 export const levelAfter=3
 type Jet=ReturnType<typeof start>
