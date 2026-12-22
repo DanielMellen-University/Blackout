@@ -1,0 +1,1743 @@
+{
+  "seed": 219,
+  "node": "22.24.0",
+  "geometry": {
+    "blocks": {
+      "normal": {
+        "representation": "blocks",
+        "triangles": 887264,
+        "bufferBytes": 26617848,
+        "buildMs": 5942.176612,
+        "indexMs": 95.24330700000064,
+        "peakRssKiB": 518764,
+        "drawIndexBytes": 10647168,
+        "parts": 155,
+        "faceMaterialBytes": 887264,
+        "signature": {
+          "sum": 105315846,
+          "area": 25946605.4937291,
+          "smallestNormal": 0.9999999522575098,
+          "bounds": [
+            [
+              -412.8364562988281,
+              -216.11428833007812,
+              -1379.930419921875
+            ],
+            [
+              2892.802001953125,
+              1044.95361328125,
+              7251.13427734375
+            ]
+          ]
+        }
+      },
+      "reverseOrder": {
+        "representation": "blocks",
+        "triangles": 887264,
+        "bufferBytes": 26617848,
+        "buildMs": 5663.389587,
+        "indexMs": 115.02713700000004,
+        "peakRssKiB": 520144,
+        "drawIndexBytes": 10647168,
+        "parts": 155,
+        "faceMaterialBytes": 887264,
+        "signature": {
+          "sum": 105315846,
+          "area": 25946605.493724883,
+          "smallestNormal": 0.9999999522575098,
+          "bounds": [
+            [
+              -412.8364562988281,
+              -216.11428833007812,
+              -1379.930419921875
+            ],
+            [
+              2892.802001953125,
+              1044.95361328125,
+              7251.13427734375
+            ]
+          ]
+        }
+      }
+    },
+    "shells": {
+      "normal": {
+        "representation": "shells",
+        "triangles": 699428,
+        "bufferBytes": 20982768,
+        "buildMs": 4067.311457,
+        "indexMs": 73.53134399999999,
+        "peakRssKiB": 430992,
+        "drawIndexBytes": 8393136,
+        "parts": 155,
+        "faceMaterialBytes": 699428,
+        "signature": {
+          "sum": 2709664365,
+          "area": 25944753.46610815,
+          "smallestNormal": 0.9999999522575098,
+          "bounds": [
+            [
+              -412.64105224609375,
+              -216.11428833007812,
+              -1379.930419921875
+            ],
+            [
+              2892.802001953125,
+              1044.95361328125,
+              7251.13427734375
+            ]
+          ]
+        }
+      },
+      "reverseOrder": {
+        "representation": "shells",
+        "triangles": 699428,
+        "bufferBytes": 20982768,
+        "buildMs": 4497.813351,
+        "indexMs": 71.86801899999955,
+        "peakRssKiB": 419388,
+        "drawIndexBytes": 8393136,
+        "parts": 155,
+        "faceMaterialBytes": 699428,
+        "signature": {
+          "sum": 2709664365,
+          "area": 25944753.46610702,
+          "smallestNormal": 0.9999999522575098,
+          "bounds": [
+            [
+              -412.64105224609375,
+              -216.11428833007812,
+              -1379.930419921875
+            ],
+            [
+              2892.802001953125,
+              1044.95361328125,
+              7251.13427734375
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "softwareFramePacing": {
+    "blocks": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "buffer": [
+        1920,
+        1080
+      ],
+      "intervalsMs": [
+        2.8,
+        12.5,
+        1077.2,
+        5.7,
+        17.1,
+        16.8,
+        16.6,
+        16.5,
+        16.9,
+        16.5,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.8,
+        16.3,
+        16.8,
+        16.8,
+        17.0,
+        16.6,
+        16.4,
+        17.0,
+        16.5,
+        16.6,
+        16.7,
+        1843.3,
+        1139.7,
+        809.3,
+        1704.7,
+        894.7,
+        1758.7,
+        725.7,
+        1500.3,
+        820.2,
+        856.5,
+        1620.7,
+        1462.9,
+        1366,
+        645.9,
+        729.1,
+        1580.1,
+        1152.0,
+        901.7,
+        13.4,
+        763.2,
+        871.1,
+        923.5,
+        1525.6,
+        906.7,
+        1700.6,
+        795.2,
+        101.4,
+        643.8,
+        1605.1,
+        808.4,
+        686.9,
+        667.4,
+        70.0,
+        1428.4
+      ],
+      "over16_67ms": 45,
+      "p50_p95_max": [
+        667.3999999985099,
+        1704.7000000029802,
+        1843.2999999970198
+      ],
+      "callbackMs": [
+        1,
+        0.3,
+        0.8,
+        0.9,
+        0.8,
+        0.9,
+        0.9,
+        0.7,
+        1,
+        0.7,
+        0.7,
+        0.9,
+        0.8,
+        0.7,
+        0.8,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1.5,
+        0.9,
+        1,
+        0.7,
+        2,
+        1,
+        1.2,
+        1,
+        1.2,
+        1.4,
+        1.9,
+        1.2,
+        1.3,
+        1,
+        0.9,
+        1.2,
+        0.8,
+        1.1,
+        0.8,
+        1.9,
+        3.5,
+        1.5,
+        0.9,
+        1,
+        0.9,
+        1.3,
+        0.8,
+        0.9,
+        1,
+        0.8,
+        1.2,
+        1.6,
+        0.9,
+        1.1,
+        1,
+        1,
+        0.7,
+        1.6,
+        1,
+        0.7,
+        1.4
+      ],
+      "lastDrawCalls": 16,
+      "lastTriangles": 81942
+    },
+    "shells": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "buffer": [
+        1920,
+        1080
+      ],
+      "intervalsMs": [
+        19.0,
+        6.2,
+        719.7,
+        13.7,
+        16.8,
+        18.2,
+        15.1,
+        16.7,
+        19.3,
+        15.2,
+        15.3,
+        16.7,
+        16.6,
+        16.8,
+        17.3,
+        16.1,
+        16.7,
+        16.7,
+        16.7,
+        17.0,
+        16.3,
+        16.8,
+        16.8,
+        1896.9,
+        806.6,
+        779.4,
+        1636.8,
+        838,
+        1891.7,
+        826.6,
+        1483.0,
+        115.8,
+        1376.5,
+        759.9,
+        1608.4,
+        848.2,
+        1522.5,
+        1520.3,
+        795.1,
+        89.6,
+        761.9,
+        804.6,
+        971.6,
+        833.1,
+        761.1,
+        811.6,
+        889.5,
+        959.8,
+        1805.5,
+        748.5,
+        756.1,
+        103.6,
+        1608.7,
+        807.6,
+        716.4,
+        781.0,
+        783.1,
+        667.3,
+        559.8
+      ],
+      "over16_67ms": 51,
+      "p50_p95_max": [
+        748.5,
+        1805.5,
+        1896.8999999985099
+      ],
+      "callbackMs": [
+        8.3,
+        2.3,
+        2.5,
+        0.9,
+        1,
+        0.6,
+        0.7,
+        0.7,
+        0.7,
+        1.1,
+        1.5,
+        0.6,
+        0.7,
+        0.7,
+        0.6,
+        0.6,
+        0.9,
+        0.5,
+        0.8,
+        0.9,
+        0.9,
+        0.9,
+        1,
+        1.6,
+        1.6,
+        1.4,
+        1.1,
+        1.7,
+        1,
+        1.7,
+        1.4,
+        1.2,
+        0.8,
+        1.2,
+        1,
+        1.6,
+        1.1,
+        1.1,
+        1.1,
+        1.5,
+        0.9,
+        1.1,
+        0.9,
+        0.9,
+        1,
+        1.5,
+        1.4,
+        0.9,
+        1.2,
+        1.3,
+        0.9,
+        1,
+        0.8,
+        1.6,
+        1.1,
+        0.6,
+        1.1,
+        1.2,
+        1.4,
+        1.2
+      ],
+      "lastDrawCalls": 16,
+      "lastTriangles": 74294
+    }
+  },
+  "flights": {
+    "boost-forward": {
+      "tapeSha256": "fe32ccd81fde2270e36779e2697e80214a6415d55d7babc1443c407db362d847",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 329,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3665.536497
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 491.618322
+        },
+        {
+          "frame": 612,
+          "passage": "boost",
+          "xyzMetres": [
+            2609.888249,
+            477.533226,
+            4591.78056
+          ],
+          "directionalAglMetres": 254.147551,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 941,
+          "passage": "exit",
+          "xyzMetres": [
+            185.615411,
+            699.762218,
+            -1018.909504
+          ],
+          "directionalAglMetres": 218.697314,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [
+        {
+          "offset": [
+            5,
+            5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            190.6154110493541,
+            704.7622176392944,
+            -1018.9095042827437
+          ]
+        },
+        {
+          "offset": [
+            -5,
+            -5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            180.6154110493575,
+            694.7622176392945,
+            -1018.9095042827437
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 40,
+          "state": "flying",
+          "end": [
+            185.71652462624198,
+            699.812891939963,
+            -978.909827853784
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 80,
+          "state": "flying",
+          "end": [
+            185.79954897346906,
+            699.8637150586558,
+            -938.9100649719509
+          ]
+        }
+      ]
+    },
+    "boost-reverse": {
+      "tapeSha256": "dafe8fe8e43ac266570180e1962fdeb1ca7df3207161a013dad84c25c295f091",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "exit",
+          "xyzMetres": [
+            180,
+            700,
+            -1050
+          ],
+          "directionalAglMetres": 221.8568,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 335,
+          "passage": "boost",
+          "xyzMetres": [
+            1038.926157,
+            687.013682,
+            2408.490317
+          ],
+          "directionalAglMetres": 227.106002,
+          "speedMps": 497.954354
+        },
+        {
+          "frame": 621,
+          "passage": "boost",
+          "xyzMetres": [
+            894.557047,
+            25.045117,
+            6058.902146
+          ],
+          "directionalAglMetres": 226.396368,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 956,
+          "passage": "entry",
+          "xyzMetres": [
+            -3.660913,
+            2.845691,
+            -268.415382
+          ],
+          "directionalAglMetres": 146.804169,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [
+        {
+          "offset": [
+            5,
+            5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            1.3390873618559973,
+            7.845691278335126,
+            -268.4153816421557
+          ]
+        },
+        {
+          "offset": [
+            -5,
+            -5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            -8.660912638142221,
+            -2.1543087216655645,
+            -268.4153816421557
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 40,
+          "state": "flying",
+          "end": [
+            -18.692291362769833,
+            2.8555035074019806,
+            -222.15998490927
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 80,
+          "state": "flying",
+          "end": [
+            -4.496588399617647,
+            2.5401834319598584,
+            -190.9373160265866
+          ]
+        }
+      ]
+    },
+    "brake-forward": {
+      "tapeSha256": "5cc630ccceb03e503cb0790ee28c7e698867551542a29460455d3498d57bacf3",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 315,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3394.439573
+          ],
+          "directionalAglMetres": 183.756586,
+          "speedMps": 476.509128
+        },
+        {
+          "frame": 326,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3606.734052
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 488.418954
+        },
+        {
+          "frame": 350,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            4084.20699
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 361,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            4304.20699
+          ],
+          "directionalAglMetres": 211.932005,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 421,
+          "passage": "brake",
+          "xyzMetres": [
+            -92.454363,
+            10.306403,
+            5366.45315
+          ],
+          "directionalAglMetres": 149.160335,
+          "speedMps": 392.662419
+        },
+        {
+          "frame": 570,
+          "passage": "brake",
+          "xyzMetres": [
+            -347.116978,
+            160.498077,
+            7053.747013
+          ],
+          "directionalAglMetres": 41.521608,
+          "speedMps": 204.603962
+        },
+        {
+          "frame": 610,
+          "passage": "brake",
+          "xyzMetres": [
+            -179.385688,
+            292.312614,
+            7205.518711
+          ],
+          "directionalAglMetres": 34.494734,
+          "speedMps": 167.198043
+        },
+        {
+          "frame": 1000,
+          "passage": "brake",
+          "xyzMetres": [
+            0.737994,
+            591.189923,
+            4905.99458
+          ],
+          "directionalAglMetres": 101.448016,
+          "speedMps": 197.172788
+        },
+        {
+          "frame": 1300,
+          "passage": "cavern",
+          "xyzMetres": [
+            250.067776,
+            697.685256,
+            1449.243863
+          ],
+          "directionalAglMetres": 315.904165,
+          "speedMps": 488.089977
+        },
+        {
+          "frame": 1358,
+          "passage": "exit",
+          "xyzMetres": [
+            176.589207,
+            705.433535,
+            299.780955
+          ],
+          "directionalAglMetres": 35.197347,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 1400,
+          "passage": "exit",
+          "xyzMetres": [
+            186.157113,
+            703.38459,
+            -540.134019
+          ],
+          "directionalAglMetres": 181.922562,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 1424,
+          "passage": "exit",
+          "xyzMetres": [
+            185.320577,
+            702.269165,
+            -1020.131855
+          ],
+          "directionalAglMetres": 221.309819,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [
+        {
+          "offset": [
+            5,
+            5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            190.32057740947135,
+            707.2691645590603,
+            -1020.1318553187269
+          ]
+        },
+        {
+          "offset": [
+            -5,
+            -5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            180.32057740947175,
+            697.2691645590601,
+            -1020.1318553187269
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 40,
+          "state": "flying",
+          "end": [
+            185.41813239380164,
+            702.3150880626715,
+            -980.1321499156762
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 80,
+          "state": "impact",
+          "end": [
+            -289.7995633003043,
+            213.17477980939955,
+            7221.662979669265
+          ]
+        }
+      ]
+    },
+    "brake-reverse": {
+      "tapeSha256": "27620931d306d57647c165e9df9ca26bbc953e88021081f8a0996d9225b1c149",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "exit",
+          "xyzMetres": [
+            180,
+            700,
+            -1050
+          ],
+          "directionalAglMetres": 221.8568,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 325,
+          "passage": "brake",
+          "xyzMetres": [
+            635.727759,
+            684.561942,
+            2412.094487
+          ],
+          "directionalAglMetres": 191.988612,
+          "speedMps": 487.347852
+        },
+        {
+          "frame": 350,
+          "passage": "brake",
+          "xyzMetres": [
+            372.205481,
+            674.027095,
+            2833.00862
+          ],
+          "directionalAglMetres": 167.229595,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 354,
+          "passage": "brake",
+          "xyzMetres": [
+            330.781738,
+            672.957785,
+            2901.438584
+          ],
+          "directionalAglMetres": 163.087061,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 496,
+          "passage": "brake",
+          "xyzMetres": [
+            2.047122,
+            587.212877,
+            4994.082895
+          ],
+          "directionalAglMetres": 100.869518,
+          "speedMps": 276.958873
+        },
+        {
+          "frame": 920,
+          "passage": "brake",
+          "xyzMetres": [
+            -356.004768,
+            138.92148,
+            6931.057895
+          ],
+          "directionalAglMetres": 49.159706,
+          "speedMps": 107.375239
+        },
+        {
+          "frame": 1416,
+          "passage": "entry",
+          "xyzMetres": [
+            -5.943469,
+            3.92814,
+            -271.532939
+          ],
+          "directionalAglMetres": 145.580723,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [
+        {
+          "offset": [
+            5,
+            5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            -0.9434692614733305,
+            8.928140208635623,
+            -271.53293894196656
+          ]
+        },
+        {
+          "offset": [
+            -5,
+            -5
+          ],
+          "delayMs": 0,
+          "state": "flying",
+          "end": [
+            -10.9434692614743,
+            -1.0718597913650385,
+            -271.53293894196656
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 40,
+          "state": "impact",
+          "end": [
+            79.71964520610746,
+            549.675135890858,
+            5320.092007464942
+          ]
+        },
+        {
+          "offset": [
+            0,
+            0
+          ],
+          "delayMs": 80,
+          "state": "impact",
+          "end": [
+            97.50412531434523,
+            606.0493251819298,
+            4405.429958723391
+          ]
+        }
+      ]
+    },
+    "cruise": {
+      "tapeSha256": "ec25c1ca10a110e4cbc002e3fbe82a47e419ef4694663ae8938ca0c090090bf9",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 547,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3732.487981
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 282.776476
+        },
+        {
+          "frame": 1015,
+          "passage": "boost",
+          "xyzMetres": [
+            2603.156495,
+            479.572365,
+            4585.548453
+          ],
+          "directionalAglMetres": 255.31773,
+          "speedMps": 300.0
+        },
+        {
+          "frame": 1562,
+          "passage": "exit",
+          "xyzMetres": [
+            182.110382,
+            698.015119,
+            -1013.326645
+          ],
+          "directionalAglMetres": 216.556381,
+          "speedMps": 300.0
+        }
+      ],
+      "tolerances": [],
+      "peakMeasuredMps": 300.000000000085
+    },
+    "late-boost": {
+      "tapeSha256": "766cb5e4a71f5a95502ebcbdafd3e213356d3797dbae6c25f0c5e9c97389c002",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 330,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3685.222474
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 492.680134
+        },
+        {
+          "frame": 613,
+          "passage": "boost",
+          "xyzMetres": [
+            2612.70505,
+            473.750104,
+            4613.114399
+          ],
+          "directionalAglMetres": 253.392313,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 943,
+          "passage": "exit",
+          "xyzMetres": [
+            185.473595,
+            699.066951,
+            -1017.456417
+          ],
+          "directionalAglMetres": 217.885523,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": []
+    },
+    "late-brake": {
+      "tapeSha256": "bc76f1feca105d30356e2662b3b4cfe243ce3a2c23419a2ea5b2c86058064968",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 500,
+          "passage": "brake",
+          "xyzMetres": [
+            -326.117792,
+            78.911248,
+            6356.267078
+          ],
+          "directionalAglMetres": 73.149268,
+          "speedMps": 280.569752
+        },
+        {
+          "frame": 930,
+          "passage": "brake",
+          "xyzMetres": [
+            -11.420992,
+            555.879602,
+            5508.087445
+          ],
+          "directionalAglMetres": 89.186922,
+          "speedMps": 197.269083
+        },
+        {
+          "frame": 1430,
+          "passage": "exit",
+          "xyzMetres": [
+            185.612768,
+            702.397973,
+            -1026.446421
+          ],
+          "directionalAglMetres": 222.031355,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": []
+    },
+    "no-brake": {
+      "tapeSha256": "6e8d01e1d1bf1b8048f04c9b72e2e6db4083cb42a42d9b1cfc6fc572ca2bf75d",
+      "terminalPhase": "burst",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 183,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            1295.0829
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 312.335395
+        },
+        {
+          "frame": 339,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            3864.20699
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 522,
+          "passage": "brake",
+          "xyzMetres": [
+            -88.189438,
+            382.670884,
+            7141.151904
+          ],
+          "directionalAglMetres": 63.686811,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [],
+      "firstImpact": {
+        "sample": 9,
+        "point": [
+          -88.18933946347664,
+          382.6711179664018,
+          7141.15291985529
+        ],
+        "water": false
+      },
+      "triangleIndex": 213909,
+      "triangleErrorMetres": null
+    },
+    "over": {
+      "tapeSha256": "9e54774aebc97ab5952718003d329eeffd005697d586a56e40b4a988deb8e2d4",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 328,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            119.822448,
+            3633.208158
+          ],
+          "directionalAglMetres": 224.822448,
+          "speedMps": 490.554189
+        },
+        {
+          "frame": 336,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            142.249693,
+            3789.763618
+          ],
+          "directionalAglMetres": 247.249693,
+          "speedMps": 499.002232
+        },
+        {
+          "frame": 338,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            143.461027,
+            3829.72126
+          ],
+          "directionalAglMetres": 58.461027,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 340,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            142.814812,
+            3869.712849
+          ],
+          "directionalAglMetres": 247.814812,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 350,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            116.645287,
+            4067.738885
+          ],
+          "directionalAglMetres": 221.645287,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 1428,
+          "passage": "exit",
+          "xyzMetres": [
+            185.303581,
+            702.655715,
+            -1026.729211
+          ],
+          "directionalAglMetres": 222.327203,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": []
+    },
+    "return": {
+      "tapeSha256": "3d85bbfc925d3c324490de51a4e93f8958990da08327500a55b539755433eb35",
+      "terminalPhase": "flying",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 1698,
+          "passage": "exit",
+          "xyzMetres": [
+            180.841657,
+            700.27181,
+            -99.097894
+          ],
+          "directionalAglMetres": 84.424962,
+          "speedMps": 91.842198
+        },
+        {
+          "frame": 2462,
+          "passage": "cavern",
+          "xyzMetres": [
+            229.300078,
+            699.477845,
+            1320.67666
+          ],
+          "directionalAglMetres": 280.515295,
+          "speedMps": 91.911912
+        },
+        {
+          "frame": 4245,
+          "passage": "entry",
+          "xyzMetres": [
+            14.45059,
+            -4.189085,
+            -277.219269
+          ],
+          "directionalAglMetres": 130.773623,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": []
+    },
+    "tail": {
+      "tapeSha256": "1ca51cb59aec888bd930bc317d07cbe8d9321981558aa0c8b3723998c6a8c11b",
+      "terminalPhase": "burst",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 327,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            34.014556,
+            3625.2307
+          ],
+          "directionalAglMetres": 139.014556,
+          "speedMps": 489.487733
+        },
+        {
+          "frame": 338,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            50.609098,
+            3842.512729
+          ],
+          "directionalAglMetres": 155.609098,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 339,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            51.199605,
+            3850.244588
+          ],
+          "directionalAglMetres": 156.199605,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [],
+      "peakMeasuredMps": 499.999999999868,
+      "firstImpact": {
+        "sample": 11,
+        "point": [
+          -0.00039344602601783197,
+          51.19990162617822,
+          3850.2437080088625
+        ],
+        "water": false
+      },
+      "triangleIndex": 112055,
+      "triangleErrorMetres": 1.0842021724855044e-19
+    },
+    "water": {
+      "tapeSha256": "6d0c2e59ab54182c1c2e7cb3afbd9b860428c7623ac0de70b8d4e507f76bcf26",
+      "terminalPhase": "burst",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 118,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            603.221488
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 218.666367
+        },
+        {
+          "frame": 219,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            1780.08736
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 360.846312
+        },
+        {
+          "frame": 337,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            -104.999783,
+            3801.437796
+          ],
+          "directionalAglMetres": 0.000217,
+          "speedMps": 499.263839
+        }
+      ],
+      "tolerances": [],
+      "peakMeasuredMps": 498.47848614230514,
+      "firstImpact": {
+        "sample": 3,
+        "point": [
+          0,
+          -105,
+          3801.4389798116786
+        ],
+        "water": true
+      },
+      "triangleIndex": 96701,
+      "triangleErrorMetres": 0
+    },
+    "wing": {
+      "tapeSha256": "f74ea7f25760e627f6c4b6992e0e8fa585bbbd005b19f68b50f005ffaee8a062",
+      "terminalPhase": "burst",
+      "workerMessages": {
+        "beforeLaunch": 1,
+        "whileFlying": 0
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 327,
+          "passage": "entry",
+          "xyzMetres": [
+            0.5471,
+            34.561653,
+            3625.187906
+          ],
+          "directionalAglMetres": 139.561653,
+          "speedMps": 489.487733
+        },
+        {
+          "frame": 337,
+          "passage": "entry",
+          "xyzMetres": [
+            2.106262,
+            50.305846,
+            3822.46932
+          ],
+          "directionalAglMetres": 155.305846,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 338,
+          "passage": "entry",
+          "xyzMetres": [
+            2.203388,
+            51.316047,
+            3835.111127
+          ],
+          "directionalAglMetres": 156.316047,
+          "speedMps": 500.0
+        }
+      ],
+      "tolerances": [],
+      "peakMeasuredMps": 499.5240089647758,
+      "firstImpact": {
+        "sample": 14,
+        "point": [
+          2.2037875636267716,
+          51.31685682308635,
+          3835.110598668321
+        ],
+        "water": false
+      },
+      "triangleIndex": 106171,
+      "triangleErrorMetres": 4.440892098500626e-16
+    }
+  },
+  "brakeOnsetTrials": {
+    "brake-at-5300": {
+      "firstBrakeFrame": 412,
+      "cleared": true,
+      "final": [
+        1175,
+        2048,
+        2068,
+        [
+          185.75628628915268,
+          704.7849042358181,
+          -995.5338189308324
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-4700": {
+      "firstBrakeFrame": 381,
+      "cleared": true,
+      "final": [
+        1317,
+        2049,
+        2068,
+        [
+          185.97938704580665,
+          703.5666845211334,
+          -1007.3948824677929
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-6100": {
+      "firstBrakeFrame": 454,
+      "cleared": true,
+      "final": [
+        1035,
+        2048,
+        2068,
+        [
+          185.94260043499608,
+          705.3227760733724,
+          -1000.8331365039817
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-6700": {
+      "firstBrakeFrame": 484,
+      "cleared": true,
+      "final": [
+        964,
+        2049,
+        2068,
+        [
+          185.59579661205802,
+          703.4985178094029,
+          -1008.4810269237105
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-6300": {
+      "firstBrakeFrame": 464,
+      "cleared": true,
+      "final": [
+        1004,
+        2047,
+        2068,
+        [
+          185.4676016524246,
+          702.2029455806717,
+          -992.3041960363569
+        ],
+        "flying"
+      ],
+      "browserReplay": [
+        {
+          "frame": 0,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            0
+          ],
+          "directionalAglMetres": 145.0,
+          "speedMps": 34.887054
+        },
+        {
+          "frame": 352,
+          "passage": "entry",
+          "xyzMetres": [
+            0,
+            0,
+            4124.20699
+          ],
+          "directionalAglMetres": 105.0,
+          "speedMps": 500.0
+        },
+        {
+          "frame": 653,
+          "passage": "brake",
+          "xyzMetres": [
+            -9.381135,
+            559.435624,
+            5482.434434
+          ],
+          "directionalAglMetres": 91.642146,
+          "speedMps": 373.187988
+        },
+        {
+          "frame": 1005,
+          "passage": "exit",
+          "xyzMetres": [
+            185.370044,
+            702.1603,
+            -1012.303909
+          ],
+          "directionalAglMetres": 220.558418,
+          "speedMps": 500.0
+        }
+      ]
+    },
+    "brake-at-6500": {
+      "firstBrakeFrame": 474,
+      "cleared": false,
+      "final": [
+        514,
+        967,
+        2068,
+        [
+          -233.55253040451277,
+          252.6583740796113,
+          7184.083443849791
+        ],
+        "impact"
+      ]
+    },
+    "brake-at-5900": {
+      "firstBrakeFrame": 443,
+      "cleared": true,
+      "final": [
+        1078,
+        2047,
+        2068,
+        [
+          185.6797741924812,
+          705.185528472278,
+          -992.560389238971
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-5600": {
+      "firstBrakeFrame": 428,
+      "cleared": true,
+      "final": [
+        1125,
+        2048,
+        2068,
+        [
+          185.6799438424549,
+          704.0334946394278,
+          -994.8084015550269
+        ],
+        "flying"
+      ]
+    },
+    "brake-at-5000": {
+      "firstBrakeFrame": 396,
+      "cleared": true,
+      "final": [
+        1236,
+        2048,
+        2068,
+        [
+          185.8220275329709,
+          702.2954819000196,
+          -996.3903615521367
+        ],
+        "flying"
+      ]
+    }
+  },
+  "pairedBrowserReplays": {
+    "brake-forward": {
+      "worldCamera": 0,
+      "worldPosition": 0,
+      "worldAttitude": 0
+    },
+    "boost-reverse": {
+      "worldCamera": 0,
+      "worldPosition": 0,
+      "worldAttitude": 0
+    }
+  },
+  "rayComparison": {
+    "count": 1905,
+    "p95Metres": 0.21842040156337816,
+    "maxMetres": 2.8712262642682163,
+    "materialMismatches": 0
+  }
+}

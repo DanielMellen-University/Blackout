@@ -40,7 +40,7 @@ export function start(launchSpeed=cruise) {
     attitude: new Quaternion(), hullPose: new Quaternion(), lean: 0, releaseLean: 0, releaseAge: 0, direction: new Vector3(0,0,1),
     inGrid:false,
     command:new Vector3(), brake:0,
-    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
+    levelDelay: Infinity, steer: 0, pitchRate: 0, rollRate: 0, speed: launchSpeed, impact: null as null | { point: Vector3, water: boolean, sample?:number, face?:number }, burning: false, time: 0, state: 'flying' as 'flying' | 'impact' }
 }
 
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), nose = new Vector3(0,0,1)
@@ -122,6 +122,8 @@ const hullReach=Math.max(...hull.map(({offset,radius})=>offset.length()+radius))
 export interface FlightPace {cruise:number,nitroMax:number,rampSeconds:number}
 type ChartPoint={x:number;y:number;z:number}
 export interface FlightSpace {
+  /** Cartesian worlds can sweep the rendered surface over the complete substep. */
+  sweepSphere?(from:Vector3,to:Vector3,radius:number):{fraction:number,point:Vector3,water:boolean,face?:number}|null
   model?:'habitat'
   pace?:FlightPace
   /** World translation per simulated metre at the indicated airspeed. */
@@ -167,6 +169,25 @@ function contact(p:ReturnType<typeof start>, terrain:TerrainQuery, space?:Flight
   }
 }
 
+const beforePose=new Quaternion(),sweepFrom=new Vector3(),sweepTo=new Vector3()
+function flyCartesianStep(p:ReturnType<typeof start>,space:FlightSpace,terrain:TerrainQuery,distance:number){
+  let fraction=1
+  if(!terrain.clearsHull?.(p.x,p.y,p.z,distance+hullReach)){
+    for(let sample=0;sample<hull.length;sample++){
+      const {offset,radius}=hull[sample]!
+      sweepFrom.copy(offset).applyQuaternion(beforePose).add(p)
+      sweepTo.copy(offset).applyQuaternion(p.hullPose).add(p).addScaledVector(p.direction,distance)
+      const hit=space.sweepSphere!(sweepFrom,sweepTo,radius)
+      if(hit&&hit.fraction<=fraction){
+        fraction=hit.fraction;p.impact={point:hit.point,water:hit.water,face:hit.face,sample}
+        p.state='impact';p.burning=false
+      }
+    }
+  }
+  space.move(p,p.direction.x*distance*fraction,p.direction.y*distance*fraction,p.direction.z*distance*fraction)
+  return fraction
+}
+
 // In clear air a single bounded arc replaces dozens of tiny projections.
 // Near terrain, check the same arc at intervals of at most two metres.
 function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQuery,space:FlightSpace,
@@ -175,8 +196,14 @@ function flyHabitat(p:ReturnType<typeof start>,seconds:number,terrain:TerrainQue
   for(let i=0;i<count&&p.state==='flying';i++){
     const before=p.speed
     p.inGrid=space.inGrid?.(p.z)??false
+    if(space.sweepSphere)beforePose.copy(p.hullPose)
     stepHabitat(p,turn,pitch,roll,power,dt)
     const distance=.5*(before+p.speed)*dt*space.travelScale!
+    if(space.sweepSphere){
+      p.time+=dt*flyCartesianStep(p,space,terrain,distance)
+      record()
+      continue
+    }
     const {x,y,z}=p
     const frameFrom=space.frameAt?.(p,fromFrame)
     // At full boost a step can span several thousand world units.

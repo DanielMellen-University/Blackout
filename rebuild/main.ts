@@ -29,7 +29,7 @@ el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':place
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
-type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
+type CylinderModule=typeof import('./rewriteWorld')|typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
 const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(rewriteTube?import('./rewriteWorld'):
   variableTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
 void pendingCylinder?.catch(()=>{})
@@ -300,7 +300,7 @@ if(tubeLoader&&params.get('previewStats')==='1'){
     worldSpeed:p.speed*(tubeLoader.flight.travelScale??1),time:p.time,direction:p.direction.toArray(),
     worldAttitude:(tubeLoader.flight.frameAt?.(p,new T.Quaternion())??new T.Quaternion()).multiply(p.attitude).toArray(),
     worldCamera:(tubeLoader.flight.frameAt?.(p,new T.Quaternion())??new T.Quaternion()).multiply(views.camera.quaternion).toArray(),
-    impact:p.impact?{height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
+    impact:p.impact?{...(rewriteTube?{sample:p.impact.sample,face:p.impact.face,point:p.impact.point.toArray()}:{}),height:p.impact.point.y,drawnHeight:terrain.surface(p.impact.point.x,p.impact.point.z),water:p.impact.water}:null})}})
 }
 const graphicsNotice=el('graphics-notice'),graphicsMessage=el('graphics-message')
 const graphicsRetry=el('graphics-retry'),hangarGraphics=el('hangar-graphics')
