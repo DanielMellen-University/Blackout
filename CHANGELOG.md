@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.1 - 2026-12-21
+
+- **11.049** The habitat jet travels 300 calibrated metres per second at cruise and 500 under full nitro.
+- Recorded three repeatable flight baselines and added a development-only terrain comparison URL.
+
 ## v0.16.0 - 2026-12-15
 
 - **11.048** High-speed flight. The habitat jet now covers 72 km/s at cruise and steers with progressive taps, quick reversals and momentum.
