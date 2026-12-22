@@ -27,9 +27,9 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
   const material=new T.MeshLambertMaterial({vertexColors:true})
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nvarying vec3 forkPosition;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\\nforkPosition = position;')
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\\nvarying vec3 forkPosition;')
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = position;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p = forkPosition;
         float bedding = p.y + 0.08*p.x + 9.0*sin(p.z*.007) + 4.0*sin(p.x*.024+p.z*.012);
