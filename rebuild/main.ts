@@ -7,13 +7,14 @@ import { createRacer } from './racer.ts'
 import { advance, start, cruise, nitroMax } from './race.ts'
 import { habitatCruise,habitatNitro } from './habitatDynamics'
 import { apparentAltitude,apparentMetres,worldMetres } from './scale'
-import { selectRebuildWorld } from './worldSelection'
+import { selectRebuildWorld, useRewriteFixture } from './worldSelection'
 
 import { cylinderNearRange, cylinderPace, cylinderRadius, parseCylinderSeed } from './cylinderCoordinates'
 const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
 const selection=selectRebuildWorld(params.get('terrain'),import.meta.env.DEV,oldCapture)
+const rewriteTube=import.meta.env.DEV&&useRewriteFixture(params.get('terrain'),import.meta.env.DEV,oldCapture)
 const variableTube=selection==='variable-cylinder'
 const isCylinder=variableTube||selection==='constant-cylinder'
 // Keep existing shared preview links usable without a special build mode.
@@ -29,7 +30,8 @@ el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
 type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
-const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(variableTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
+const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(rewriteTube?import('./rewriteWorld'):
+  variableTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
 void pendingCylinder?.catch(()=>{})
 await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
 const canvas = document.querySelector('canvas')!
