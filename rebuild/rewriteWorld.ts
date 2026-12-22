@@ -1,3 +1,128 @@
-// Step 1 compares identical adapters. Step 2 replaces this development entry
-// with the bounded fork while the production world stays independently selectable.
-export { createCylinderWorld } from './cylinderTubePreviewWorld'
+import * as T from 'three'
+import {setGroundHeightSampler} from '../src/world/ground'
+import {habitatLaunch,habitatScale} from './habitatDynamics'
+import {start,type FlightSpace} from './race'
+import {apparentMetres} from './scale'
+import {createForkField,forkSeed,type ForkPassage} from './rewriteFork'
+import {buildForkMesh,type ForkRepresentation} from './rewriteForkMesh'
+import {indexForkSurface} from './rewriteContact'
+import type {TerrainQuery} from './terrainQuery'
+
+const metres=apparentMetres(1)
+const passages:ForkPassage[]=['entry','brake','boost','cavern','exit']
+const adjacent:Record<ForkPassage,ForkPassage[]>={
+  entry:['brake','boost'],brake:['entry','cavern','boost'],boost:['entry','cavern','brake'],
+  cavern:['brake','boost','exit'],exit:['cavern']
+}
+
+/** The ordinary Launch and keyboard integrator use Cartesian world units.
+ * Only terrain vertices and the terrain-only lens use calibrated metres. */
+export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_low=false){
+  const params=new URLSearchParams(location.search)
+  const reverse=params.get('forkStart')==='recovery'
+  const representation:ForkRepresentation=params.get('forkMesh')==='blocks'?'blocks':'shells'
+  const field=createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
+  const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
+  const material=new T.MeshLambertMaterial({vertexColors:true})
+  const lamp=new T.DirectionalLight(0xffe0bf,1.8)
+  lamp.position.set(-.5,1,-.6)
+  land.add(lamp,new T.HemisphereLight(0xd4e9ff,0xc7997f,1.65))
+  land.background=new T.Color(0x242326)
+  land.fog=new T.FogExp2(0x383337,.00033)
+  let geometry:T.BufferGeometry,contacts:ReturnType<typeof indexForkSurface>
+  let metrics:ReturnType<typeof buildForkMesh>['metrics']
+  let worker:Worker|undefined,passage:ForkPassage='entry'
+  function down(x:number,y:number,z:number){
+    return contacts.below(probe.set(x*metres,y*metres,z*metres))
+  }
+  const reference=new T.Vector3()
+  function altitude(x:number,y:number,z:number){
+    probe.set(x*metres,y*metres,z*metres)
+    // Smoothly carry cylinder-radial down into the basin's fixed down.
+    // At the cylinder axis the reference stays vertical.
+    const ramp=(value:number)=>{const t=Math.min(1,Math.max(0,value));return t*t*(3-2*t)}
+    const blend=passage==='entry'?ramp((3200-probe.z)/650)*ramp(Math.hypot(probe.x,probe.y)/24):0
+    const angle=Math.atan2(probe.x,-probe.y)*blend
+    reference.set(Math.sin(angle),-Math.cos(angle),0)
+    return (contacts.cast(probe,reference)?.gap??0)/metres
+  }
+  const floor=(x:number,z:number)=>-(contacts.below(probe.set(position.x+x*metres,position.y,position.z+z*metres))?.gap??0)/metres
+  const terrain:TerrainQuery={
+    height:(x,z)=>position.y/metres+floor(x-position.x/metres,z-position.z/metres),
+    surface:(x,z)=>terrain.height(x,z),
+    isWater:(x,z)=>down(x,position.y/metres,z)?.water??false,
+    agl:altitude,
+    sampleMany(pairs,out){for(let i=0;i<pairs.length;i+=2)out[i/2]=terrain.height(pairs[i]!,pairs[i+1]!)},
+    clearsHull:(x,y,z,r)=>contacts.clear(probe.set(x*metres,y*metres,z*metres),r*metres)
+  }
+  const flight:FlightSpace={model:'habitat',travelScale:habitatScale,
+    move(p,x,y,z){p.x+=x;p.y+=y;p.z+=z},
+    offset(p,v){v.x+=p.x;v.y+=p.y;v.z+=p.z},
+    project:(p,out)=>out.set(p.x,p.y,p.z),frameAt:(_p,q)=>q.identity(),
+    sweepSphere(a,b,r){
+      const hit=contacts.sweep(probe.copy(a).multiplyScalar(metres),end.copy(b).multiplyScalar(metres),r*metres)
+      if(hit)hit.point.divideScalar(metres)
+      return hit
+    }}
+  function restart(_requested?:number){passage=reverse?'exit':'entry';position.set(reverse?180:0,reverse?700:0,reverse?-1050:0)}
+  function launch(){
+    const pilot=start(habitatLaunch)
+    restart();pilot.x=position.x/metres;pilot.y=position.y/metres;pilot.z=position.z/metres
+    return pilot
+  }
+  function move(x:number,y:number,z:number,_time?:number,_vx?:number,_vz?:number){
+    position.set(x*metres,y*metres,z*metres)
+    const room=(id:ForkPassage)=>field.sample(position.x,position.y,position.z,id)
+    if(room(passage)<0){
+      const next=adjacent[passage].find(id=>room(id)>0)
+      if(next)passage=next
+    }
+  }
+  async function prime(progress:(done:number,total:number)=>void){
+    progress(0,1)
+    let water:Uint8Array
+    if(workers){
+      const builder=new Worker(new URL('./rewriteFork.worker.ts',import.meta.url),{type:'module'})
+      worker=builder
+      try{
+        const reply=await new Promise<MessageEvent>((resolve,reject)=>{
+          builder.onmessage=resolve;builder.onerror=reject;builder.postMessage(representation)
+        })
+        const data=reply.data
+        geometry=new T.BufferGeometry()
+        for(const key of ['position','normal','color'])geometry.setAttribute(key,new T.BufferAttribute(data[key],3))
+        geometry.setIndex(new T.BufferAttribute(data.index,1));water=data.water;metrics=data.metrics
+      }finally{builder.terminate();worker=undefined}
+    }else{
+      const built=buildForkMesh(representation)
+      geometry=built.geometry;water=built.water;metrics=built.metrics
+    }
+    contacts=indexForkSurface(geometry,water)
+    land.add(new T.Mesh(geometry,material))
+    setGroundHeightSampler(floor)
+    progress(1,1)
+  }
+  function draw(renderer:T.WebGLRenderer,view:T.PerspectiveCamera){
+    lens.copy(view,false)
+    view.getWorldPosition(lens.position).multiplyScalar(metres).add(position)
+    view.getWorldQuaternion(lens.quaternion)
+    // Rebase and scale depth for the terrain pass; leave the aircraft lens intact.
+    lens.near=Math.max(.001,Math.min(.5,(contacts.below(lens.position)?.gap??.01)*.2))
+    lens.far=14000;lens.updateProjectionMatrix()
+    const auto=renderer.autoClear
+    try{
+      renderer.autoClear=false;renderer.clear();renderer.render(land,lens)
+      renderer.clearDepth();renderer.render(scene,view)
+    }finally{renderer.autoClear=auto}
+  }
+  function snapshot(){return {seed:forkSeed,representation,passage,passages,worldPosition:position.toArray(),metrics}}
+  function dispose(){worker?.terminate();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
+  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
+  return {world:{seed:forkSeed,terrain,launchY:0,restart},flight,launch,move,draw,floor,prime,
+    async prepareRestart(requested:number|undefined,progress:(done:number,total:number)=>void){restart(requested);progress(1,1)},
+    crashAt(hit:NonNullable<ReturnType<typeof start>['impact']>){
+      return {point:hit.point.clone().addScaledVector(position,-1/metres),water:hit.water}
+    },
+    shadeJet(_c:number,_x:number,_z:number,key:T.Vector4){key.set(0,0,0,-1)},
+    snapshot,stats:snapshot,setReduced(_value:boolean){},pauseStreaming(){},dispose}
+}

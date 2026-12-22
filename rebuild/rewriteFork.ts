@@ -6,7 +6,7 @@ export type ForkPassage = 'entry' | 'brake' | 'boost' | 'cavern' | 'exit'
 export const forkSeed = 219
 const junction: Station = [0, 0, 5100, 190]
 const reunion: Station = [690, 690, 2200, 210]
-const routes: Record<ForkPassage, readonly Station[]> = {
+export const forkStations: Record<ForkPassage, readonly Station[]> = {
   entry: [[0,0,-400,145], [0,0,2900,145], [0,0,3850,225], junction],
   brake: [junction, [-230,40,5750,100], [-355,130,6860,54], [-320,190,7140,35],
     [-222,265,7220,32], [-118,340,7150,36], [-60,446,6780,60],
@@ -22,7 +22,7 @@ const binSize = 256, margin = 80
 const key = (x:number,y:number,z:number) => x + 64*(y + 64*z)
 export function createForkField() {
   const bins = new Map<number,Segment[]>()
-  for (const [name,stations] of Object.entries(routes)) {
+  for (const [name,stations] of Object.entries(forkStations)) {
     const passage = name as ForkPassage
     const curve = new CatmullRomCurve3(stations.map(([x,y,z]) => new Vector3(x,y,z)))
     let a = curve.getPoint(0), radius = stations[0]![3]

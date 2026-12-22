@@ -1,4 +1,6 @@
 import { expect,it } from 'vitest'
+import { Vector3 } from 'three'
+import { indexForkSurface } from '../rebuild/rewriteContact'
 import { createForkField } from '../rebuild/rewriteFork'
 import { buildForkMesh } from '../rebuild/rewriteForkMesh'
 
@@ -15,7 +17,18 @@ it('separates the stacked return, arch crown and local basin from navigable air'
 })
 
 it.each(['blocks','shells'] as const)('%s forms a closed surface with consistently joined edges',representation=>{
-  const {geometry,metrics}=buildForkMesh(representation)
+  const {geometry,metrics,water}=buildForkMesh(representation)
+  const surface=indexForkSurface(geometry,water)
+  const deck=surface.below(new Vector3(0,125,3830))!
+  expect(deck.water).toBe(false)
+  expect(deck.gap).toBeCloseTo(40,0)
+  const basin=surface.below(new Vector3(0,0,3830))!
+  expect(basin.water).toBe(true)
+  expect(basin.gap).toBeCloseTo(105,1)
+  const strike=surface.sweep(new Vector3(0,0,3830),new Vector3(0,95,3830),.001)!
+  expect(strike.water).toBe(false)
+  expect(strike.point.y).toBeCloseTo(51,0)
+  expect(surface.clear(new Vector3(0,70,1200),60)).toBe(true)
   const edges=new Map<number,number>(), index=geometry.index!.array
   const count=geometry.attributes.position!.count
   for(let i=0;i<index.length;i+=3){

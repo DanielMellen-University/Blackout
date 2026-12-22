@@ -29,7 +29,7 @@ el('stage').textContent='Preparing '+place
 el('flight-world-label').textContent=previewLink?'Variable cylinder · preview':place
 // Fetch the selected world while the loading screen paints and WebGL
 // starts. The ordinary loading handler still owns any failure after that.
-type CylinderModule=typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
+type CylinderModule=typeof import('./rewriteWorld')|typeof import('./cylinderWorld')|typeof import('./cylinderTubePreviewWorld')
 const pendingCylinder:Promise<CylinderModule>|null=isCylinder?(rewriteTube?import('./rewriteWorld'):
   variableTube?import('./cylinderTubePreviewWorld'):import('./cylinderWorld')):null
 void pendingCylinder?.catch(()=>{})
