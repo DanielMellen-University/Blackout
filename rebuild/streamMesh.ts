@@ -3,6 +3,7 @@ import { colorRegionalMesh } from './regionalMesh'
 import { regionLength } from './regionalOpening'
 import { buildRegionalShells } from './rewriteForkMesh'
 import { streamBlockLength } from './streamBlock'
+import { streamTurns } from './streamTurns'
 import { streamRegion } from './streamRegion'
 
 /** Polygonize only cells owned by this slab. Neighbor arms contribute to the
@@ -18,6 +19,8 @@ export function streamMesh(seed: number, block: number) {
     regions.push(...part.regions)
     passages.push(...part.passages)
   }
+  const turns = streamTurns(seed, lo, hi)
+  passages.push(...turns)
   const field = regionalField({ regions, passages })
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
   const windows: [number, number][] = []
@@ -28,7 +31,7 @@ export function streamMesh(seed: number, block: number) {
       const end = Math.floor((origin + offset + 1056) / 32) * 32
       for (let z = start; z + 96 <= end; z += 128) {
         // Both source rings need an adjacent volume cell in this slab.
-        if (z > lo && z + 96 < hi) windows.push([z, z + 96])
+        if (!turns.length && z > lo && z + 96 < hi) windows.push([z, z + 96])
       }
     }
   }
