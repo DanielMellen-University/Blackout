@@ -1,0 +1,10 @@
+Reserve paired regional approaches at each junction
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=1
+ Test Files  72 passed (72)
+      Tests  433 passed (433)
+   Duration  203.85s (tests 95%, import 3%, transform 2%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 657ms
