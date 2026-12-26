@@ -17,3 +17,15 @@ it('rejects blocked arms, missing distant exits and mismatched collars', () => {
   world.passages.pop()
   expect(validateRegionalNetwork(world).some(p=>p.startsWith('No onward route'))).toBe(true)
 })
+
+it('rejects a geometrically impossible turn despite paired collar coordinates and graph degree', () => {
+  const world = boundedNetwork(219), arm = world.passages[0]!, original = arm.station
+  arm.station = t => {
+    const station = original(t)
+    station.center.x += 1800*Math.sin(Math.PI*t)
+    return station
+  }
+  const problems=validateRegionalNetwork(world)
+  expect(problems.some(p=>p.startsWith('Unflyable opening turn'))).toBe(true)
+  expect(problems.some(p=>p.startsWith('Mismatched collar'))).toBe(false)
+})

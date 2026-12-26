@@ -21,6 +21,18 @@ export function validateRegionalNetwork(network: RegionalNetwork) {
       }
     }
   }
+  const byId = new Map(network.passages.map(p=>[p.id,p]))
+  for (const incoming of network.passages) for(const node of incoming.ends) {
+    const atEnd = incoming.ends[1]===node
+    const approach = incoming.station(atEnd?1:0).center.sub(incoming.station(atEnd?.999:.001).center).normalize()
+    for(const next of graph.get(arrivalKey({passage:incoming.id,node})) ?? []) {
+      const outgoing = byId.get(next.passage)!
+      const startsHere = outgoing.ends[0]===node
+      const departure = outgoing.station(startsHere?.001:.999).center.sub(outgoing.station(startsHere?0:1).center).normalize()
+      if(approach.dot(departure)<Math.cos(Math.PI/12))
+        problems.push('Unflyable opening turn '+incoming.id+' to '+outgoing.id)
+    }
+  }
   for (const side of ['back','front']) {
     const turn = network.passages.find(p => p.id === 'return/'+side)
     const exits = new Set(turn?.ends.map(node=>arrivalKey({passage:turn.id,node})))
