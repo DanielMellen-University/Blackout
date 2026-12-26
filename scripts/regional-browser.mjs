@@ -10,7 +10,7 @@ let browser
 try{
   browser=await chromium.launch({executablePath:await binary.executablePath(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   await mkdir(output,{recursive:true})
-  for(const route of (process.argv.length>2?process.argv.slice(2):['upper-forward','lower-forward','upper-reverse','lower-reverse','impact'])){
+  for(const route of (process.argv.length>2?process.argv.slice(2):['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact'])){
     const tape=JSON.parse(await readFile('artifacts/terrain/step3-tapes/'+route+'.json','utf8'))
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
     const errors=[]
@@ -78,11 +78,12 @@ try{
     if(!tape.contact){
       const endError=Math.hypot(...final.worldPosition.map((v,i)=>v-tape.end[i]))
       assert(endError<.01,route+' diverged from the keyboard tape by '+endError+' m')
-      assert.equal(final.passage,reverse?'-1/back/lower':'1/front/lower')
-      const lane=route.split('-')[0]
+      assert.equal(final.passage,route==='loop'?'1/back/lower':reverse?'-1/back/lower':'1/front/lower')
+      const lane=route==='loop'?'lower':route.split('-')[0]
       const crossings=['-1/back/lower/mouth','-1/front/'+lane+'/mouth',
         'regional-v1/219/-1/0/'+lane,'0/back/'+lane+'/mouth','0/front/'+lane+'/mouth',
         'regional-v1/219/0/1/'+lane,'1/back/'+lane+'/mouth','1/front/lower/mouth']
+      if(route==='loop')crossings.push('regional-v1/219/1/2/lower','regional-v1/219/1/2/upper','1/front/upper/mouth','1/back/lower/mouth')
       assert.deepEqual(final.crossed,reverse?crossings.reverse():crossings)
     }
     const workers=await page.evaluate(()=>window.workerMessages)

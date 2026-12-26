@@ -22,7 +22,7 @@ try {
     }}
   const out='artifacts/terrain/step3-tapes'
   await mkdir(out,{recursive:true})
-  for(const name of ['upper-forward','lower-forward','upper-reverse','lower-reverse','impact']) {
+  for(const name of ['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact']) {
     const lane=name.startsWith('upper')?'upper':'lower', reverse=name.endsWith('reverse')
     const points=[]
     for(const id of [-1,0,1]) for(const side of ['back','front']){
@@ -30,9 +30,17 @@ try {
       const passage=network.passages.find(p=>p.id===[id,side,route].join('/'))
       for(let j=0;j<=400;j++){
         const t=side==='back'?1-j/400:j/400
-        if(((id===-1&&side==='back')||(id===1&&side==='front')) && t>.9500001)continue
+        if(((id===-1&&side==='back')||(id===1&&side==='front'&&name!=='loop')) && t>.9500001)continue
         points.push(passage.station(t).center)
       }
+    }
+    if(name==='loop'){
+      const turn=network.passages.find(p=>p.id==='return/front')
+      for(let j=1;j<=300;j++) points.push(turn.station(1-j/300).center)
+      const upper=network.passages.find(p=>p.id==='1/front/upper')
+      for(let j=1;j<=400;j++) points.push(upper.station(1-j/400).center)
+      const onward=network.passages.find(p=>p.id==='1/back/lower')
+      for(let j=1;j<=370;j++) points.push(onward.station(j/400).center)
     }
     if(reverse)points.reverse()
     function pilot(offset=0){
