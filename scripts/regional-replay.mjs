@@ -22,7 +22,10 @@ try {
     }}
   const out='artifacts/terrain/step3-tapes'
   await mkdir(out,{recursive:true})
-  for(const name of ['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact']) {
+  const routes=['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact','wing','tail']
+  for(const name of (process.argv.length>2?process.argv.slice(2):routes)) {
+    assert(routes.includes(name))
+    const intendedImpact=['impact','wing','tail'].includes(name)
     const lane=name.startsWith('upper')?'upper':'lower', reverse=name.endsWith('reverse')
     const points=[]
     for(const id of [-1,0,1]) for(const side of ['back','front']){
@@ -42,6 +45,10 @@ try {
       const onward=network.passages.find(p=>p.id==='1/back/lower')
       for(let j=1;j<=370;j++) points.push(onward.station(j/400).center)
     }
+    if(name==='tail')for(const point of points){
+      const climb=Math.max(0,(point.z+5500)*.075)
+      point.y+=climb;point.x-=.3*climb
+    }
     if(reverse)points.reverse()
     function pilot(offset=0){
       const p=start(habitatLaunch)
@@ -52,6 +59,10 @@ try {
     const p=pilot(), dt=.04, tape=[], samples=[]
     let previous='', cursor=0, frame=0, peak=0, minimumAGL=Infinity, distance=0
     let contact=null
+    // A ball at the midpoint, enlarged by half the step distance, encloses
+    // every translated 16 m aircraft bound along the straight step segment.
+    const clearanceRadius=50
+    let clearSegments=0
     for(;frame<3500;frame++){
       const position=new Vector3(p.x*m,p.y*m,p.z*m)
       while(cursor+1<points.length && points[cursor+1].distanceToSquared(position)<=points[cursor].distanceToSquared(position))cursor++
@@ -66,7 +77,11 @@ try {
       if(yaw<-.028)keys.add('KeyD')
       if(pitch>.025)keys.add('KeyW')
       if(pitch<-.025)keys.add('KeyS')
-      if(lane==='upper')keys.add('ShiftLeft')
+      if(lane==='upper'||name==='tail')keys.add('ShiftLeft')
+      if(name==='wing'){
+        keys.clear();keys.add('ShiftLeft')
+        if(frame>=100&&frame<103)keys.add('KeyW')
+      }
       if(name==='impact'&&frame>140){keys.clear();keys.add('KeyS')}
       const cmd=[...keys].sort().join(' ')
       if(previous!==cmd){previous=cmd;tape.push([frame,cmd])}
@@ -75,6 +90,13 @@ try {
       minimumAGL=Math.min(minimumAGL,agl)
       if(frame%20===0)samples.push({frame,distance,position:position.toArray(),speed,agl})
       const travel=m*advance(p,keys,dt,terrain,flight)
+      if(!intendedImpact){
+        const next=new Vector3(p.x*m,p.y*m,p.z*m)
+        const midpoint=position.clone().lerp(next,.5)
+        assert(contacts.clear(midpoint,clearanceRadius+position.distanceTo(next)/2),
+          name+' lost its 50 m clearance ball at frame '+frame)
+        clearSegments++
+      }
       distance+=travel
       if(!p.impact)peak=Math.max(peak,travel/dt)
       if(p.impact){
@@ -87,8 +109,12 @@ try {
         break
       }
     }
-    assert.equal(!!contact,name==='impact',name+' '+JSON.stringify({frame,cursor,contact}))
-    if(contact)assert(contact.error<1e-6)
+    assert.equal(!!contact,intendedImpact,name+' '+JSON.stringify({frame,cursor,contact}))
+    if(contact){
+      assert(contact.error<1e-6)
+      if(name==='wing')assert.equal(contact.sample,9)
+      if(name==='tail')assert.equal(contact.sample,11)
+    }
     else {assert(cursor>=points.length-10);assert(Math.abs(peak-(lane==='upper'?500:300))<.01)}
     const playback=[]
     for(const [offset,delay] of [[0,0],[5,0],[-5,0],[0,1],[0,2]]){
@@ -103,7 +129,7 @@ try {
       playback.push({offset,delayMs:delay*40,state:replay.state,endError:error})
       if(!offset&&!delay){assert(error<1e-7);assert.equal(replay.state,p.state)}
     }
-    const result={name,dt,frame,distance,peak,minimumAGL,tape,samples,contact,playback,
+    const result={name,dt,frame,distance,clearSegments,clearanceRadius:intendedImpact?null:clearanceRadius,peak,minimumAGL,tape,samples,contact,playback,
       end:[p.x*m,p.y*m,p.z*m],metrics:mesh.metrics}
     await writeFile(out+'/'+name+'.json',JSON.stringify(result))
     console.log(name,frame,Math.round(distance),peak,minimumAGL,playback.map(t=>t.state))

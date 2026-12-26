@@ -10,7 +10,7 @@ let browser
 try{
   browser=await chromium.launch({executablePath:await binary.executablePath(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   await mkdir(output,{recursive:true})
-  for(const route of (process.argv.length>2?process.argv.slice(2):['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact'])){
+  for(const route of (process.argv.length>2?process.argv.slice(2):['upper-forward','lower-forward','upper-reverse','lower-reverse','loop','impact','wing','tail'])){
     const tape=JSON.parse(await readFile('artifacts/terrain/step3-tapes/'+route+'.json','utf8'))
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
     const errors=[]
@@ -49,7 +49,7 @@ try{
     const nearest=z=>tape.samples.reduce((a,b)=>Math.abs(a.position[2]-z)<=Math.abs(b.position[2]-z)?a:b)
     const approach=nearest(firstJunction-600*direction), mouth=nearest(firstJunction+1950*direction)
     const frames=[...new Set([0,...[.18,.33,.50,.66,.83].map(f=>Math.round(f*end)),end,
-      ...(tape.contact?[]:[approach.frame,nearest(firstJunction).frame,mouth.frame])])].sort((a,b)=>a-b)
+      ...(tape.contact?[end-1]:[approach.frame,nearest(firstJunction).frame,mouth.frame])])].sort((a,b)=>a-b)
     let cursor=0
     const samples=[]
     for(const frame of frames){
