@@ -7,13 +7,14 @@ import {chromium} from 'playwright-core'
 import binary from '@sparticuz/chromium'
 const server=await createServer({server:{port:5364,strictPort:true,host:'127.0.0.1',hmr:false}})
 await server.listen()
-const output='artifacts/terrain/step2-profile'
+const regional=process.argv[2]==='regional'
+const output=regional?'artifacts/terrain/step3-profile':'artifacts/terrain/step2-profile'
 let browser
 try{
-  const tape=JSON.parse(await readFile('artifacts/terrain/step2-tapes/shells-brake-forward.json','utf8')).tape
+  const tape=JSON.parse(await readFile(regional?'artifacts/terrain/step3-tapes/upper-forward.json':'artifacts/terrain/step2-tapes/shells-brake-forward.json','utf8')).tape
   await mkdir(output,{recursive:true})
   browser=await chromium.launch({executablePath:await binary.executablePath(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const representation of ['blocks','shells']){
+  for(const representation of (regional?['regional']:['blocks','shells'])){
     const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1})
     const errors=[]
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -54,7 +55,7 @@ try{
         return {rows,renderer:gl.getParameter(info.UNMASKED_RENDERER_WEBGL),buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],state:window.blackoutTubePreview.snapshot()}
       }
     },tape)
-    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&previewStats=1&seed=219&forkMesh='+representation,{waitUntil:'domcontentloaded'})
+    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&previewStats=1&seed=219&'+(regional?'network=regional':'forkMesh='+representation),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{window.tick(16,false);return document.querySelector('#loading').hidden},null,{polling:25,timeout:90000})
     await page.locator('#play').click({force:true})
     const report=await page.evaluate(()=>window.profile())
