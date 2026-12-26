@@ -2,6 +2,9 @@ import { expect, it } from 'vitest'
 import { arrivalGraph, arrivalKey } from '../rebuild/regionalArrivals'
 import { boundedNetwork } from '../rebuild/regionalNetwork'
 import { trappedArrivals } from '../rebuild/regionalReachability'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('requires an escape from a cycle, including its approach states', () => {
   const [a,b,c,exit] = ['a','b','c','exit'].map(passage=>({passage,node:'node'}))

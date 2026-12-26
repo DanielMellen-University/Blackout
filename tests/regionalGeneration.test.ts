@@ -2,6 +2,9 @@ import { expect, it } from 'vitest'
 import { regionContract } from '../rebuild/regionalContract'
 import { generateRegionalNetwork } from '../rebuild/regionalGeneration'
 import { validateRegionalNetwork } from '../rebuild/regionalValidation'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('bounds relief repairs and rebuilds identical validated passages after eviction', () => {
   const attempts = new Set<number>()

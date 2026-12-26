@@ -3,6 +3,9 @@ import { regionContract, type RegionContract } from '../rebuild/regionalContract
 import { collectRegions } from '../rebuild/regionalWorkers'
 import { generateRegionalNetwork } from '../rebuild/regionalGeneration'
 import { arrivalGraph } from '../rebuild/regionalArrivals'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('rebuilds identical arrivals and surfaces after shuffled requests and worker completions', async () => {
   async function reload(order:number[],completion:number[]) {

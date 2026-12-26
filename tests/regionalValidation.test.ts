@@ -2,6 +2,9 @@ import { arrivalGraph } from '../rebuild/regionalArrivals'
 import { expect, it } from 'vitest'
 import { boundedNetwork } from '../rebuild/regionalNetwork'
 import { validateRegionalNetwork } from '../rebuild/regionalValidation'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('rejects blocked arms, missing distant exits and mismatched collars', () => {
   const world = boundedNetwork(219)

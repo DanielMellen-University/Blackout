@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { regionContract } from '../rebuild/regionalContract'
 import { armStation } from '../rebuild/regionalPath'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('carries every curved arm smoothly between its junction and shared collar', () => {
   const contract = regionContract(219, 0)

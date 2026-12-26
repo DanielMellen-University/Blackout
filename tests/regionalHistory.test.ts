@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { passageHistory } from '../rebuild/regionalHistory'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('retains overlapping passage identity using only connected gate crossings', () => {
   const center = new Vector3(), a = new Vector3(0,0,-2), b = new Vector3(0,0,2)

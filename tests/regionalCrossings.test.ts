@@ -2,6 +2,9 @@ import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { boundedNetwork } from '../rebuild/regionalNetwork'
 import { regionalGates, traceCrossings } from '../rebuild/regionalCrossings'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('crosses only finite apertures and reports the opposite transition on return', () => {
   const gates = regionalGates(boundedNetwork(219))

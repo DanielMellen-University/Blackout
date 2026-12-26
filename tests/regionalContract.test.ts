@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
 import { regionContract } from '../rebuild/regionalContract'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('reserves four distinct arms and matches both boundary ports on reload', () => {
   const middle = regionContract(219, 0)

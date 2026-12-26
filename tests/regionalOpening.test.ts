@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { regionLength, sharedOpening } from '../rebuild/regionalOpening'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 describe('shared regional collars', () => {
   it('reconstructs identical geometry from either neighboring region', () => {

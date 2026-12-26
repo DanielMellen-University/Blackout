@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { boundedNetwork } from '../rebuild/regionalNetwork'
 import { arrivalGraph, arrivalKey } from '../rebuild/regionalArrivals'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('permits both forward choices and only the matched passage across each collar', () => {
   const network = boundedNetwork(219), graph = arrivalGraph(network)

@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { regionContract, regionSides } from '../rebuild/regionalContract'
 import { returnStation } from '../rebuild/regionalReturn'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('closes each end outside the region with matched entry and departure tangents', () => {
   const region = regionContract(-15, -2)

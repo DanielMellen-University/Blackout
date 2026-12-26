@@ -7,6 +7,9 @@ import { regionContract } from '../rebuild/regionalContract'
 import { generateRegionalNetwork } from '../rebuild/regionalGeneration'
 import { regionalMesh } from '../rebuild/regionalMesh'
 import { indexForkSurface } from '../rebuild/rewriteContact'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('queries the rendered regional walls through junctions and reconnected collars', () => {
   const network = generateRegionalNetwork([regionContract(219,0)])

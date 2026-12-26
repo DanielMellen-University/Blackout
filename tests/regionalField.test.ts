@@ -2,6 +2,9 @@ import { expect, it } from 'vitest'
 import { regionContract } from '../rebuild/regionalContract'
 import { generateRegionalNetwork } from '../rebuild/regionalGeneration'
 import { regionalField } from '../rebuild/regionalField'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('keeps the connected centerlines clear while retaining stone between distinct openings', () => {
   const world = generateRegionalNetwork([regionContract(219,0)])

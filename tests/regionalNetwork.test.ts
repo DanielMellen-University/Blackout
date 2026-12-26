@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { assembleRegions, boundedNetwork } from '../rebuild/regionalNetwork'
 import { regionContract } from '../rebuild/regionalContract'
+import { reportRegionalTestFile } from './helpers/regionalCiProof'
+
+reportRegionalTestFile(import.meta.url)
 
 it('joins three slabs and both end turns independently of request order', () => {
   const ordered = boundedNetwork(219)
