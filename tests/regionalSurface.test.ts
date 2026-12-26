@@ -1,3 +1,5 @@
+import { fitRegionalApertures } from '../rebuild/regionalApertures'
+import { regionalGates, traceCrossings } from '../rebuild/regionalCrossings'
 import { arrivalKey, arrivalGraph } from '../rebuild/regionalArrivals'
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
@@ -11,6 +13,20 @@ it('queries the rendered regional walls through junctions and reconnected collar
   const mesh = regionalMesh(network)
   const contacts = indexForkSurface(mesh.geometry,mesh.water)
   const positions=mesh.geometry.attributes.position!, index=mesh.geometry.index!
+  const gates = regionalGates(network)
+  fitRegionalApertures(gates,mesh.geometry)
+  let outsideNominalDisc=0
+  for(const gate of gates) for(const direction of [new Vector3(1,0,0),new Vector3(-1,0,0)]) {
+    const wall=contacts.cast(gate.center,direction)!
+    const inside=gate.center.clone().addScaledVector(direction,wall.gap-1)
+    const outside=gate.center.clone().addScaledVector(direction,wall.gap+1)
+    const step=new Vector3(0,0,1)
+    const crosses=(p:Vector3)=>traceCrossings([gate],p.clone().sub(step),p.clone().add(step)).length
+    expect(crosses(inside)).toBe(1)
+    expect(crosses(outside)).toBe(0)
+    if(wall.gap-1>gate.radius)outsideNominalDisc++
+  }
+  expect(outsideNominalDisc).toBeGreaterThan(0)
   expect(mesh.metrics.representation).toBe('shells')
   const edges=new Map<number,number>()
   for(let face=0;face<index.count;face+=3) for(let corner=0;corner<3;corner++){

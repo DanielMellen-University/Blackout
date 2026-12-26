@@ -1,7 +1,8 @@
 import type { Vector3 } from 'three'
 import type { RegionalNetwork } from './regionalNetwork'
 
-export type Crossing = { id: string, center: Vector3, radius: number, below: string, above: string }
+export type SectionEdge = [number,number,number,number]
+export type Crossing = { id: string, center: Vector3, radius: number, below: string, above: string, section?: SectionEdge[] }
 
 /** The central confluence has its own identity. Gates sit beyond the
  * overlap, where each upper/lower aperture is visibly separate. */
@@ -28,8 +29,14 @@ export function traceCrossings(gates: readonly Crossing[], from: Vector3, to: Ve
   return gates.flatMap(gate => {
     const t = (gate.center.z-from.z)/(to.z-from.z)
     if (forward ? t<=0 || t>1 : t<0 || t>=1) return []
-    const x = from.x+(to.x-from.x)*t-gate.center.x, y = from.y+(to.y-from.y)*t-gate.center.y
-    if (x*x+y*y>gate.radius*gate.radius) return []
+    const x = from.x+(to.x-from.x)*t, y = from.y+(to.y-from.y)*t
+    if (gate.section) {
+      let inside=false
+      for(const [ax,ay,bx,by] of gate.section) {
+        if((ay>y)!==(by>y) && x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside
+      }
+      if(!inside)return []
+    } else if ((x-gate.center.x)**2+(y-gate.center.y)**2>gate.radius**2) return []
     return [{ id:gate.id, t, from:forward?gate.below:gate.above, to:forward?gate.above:gate.below }]
   }).sort((a,b)=>a.t-b.t || a.id.localeCompare(b.id))
 }

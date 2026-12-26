@@ -11,6 +11,7 @@ import type {TerrainQuery} from './terrainQuery'
 
 import { regionContract } from './regionalContract'
 import { generateRegionalNetwork } from './regionalGeneration'
+import { fitRegionalApertures } from './regionalApertures'
 import { regionalGates } from './regionalCrossings'
 import { passageHistory } from './regionalHistory'
 import { collectRegions, requestRegion } from './regionalWorkers'
@@ -147,6 +148,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
       const built=network?regionalMesh(network):buildForkMesh(representation)
       geometry=built.geometry;water=built.water;metrics=built.metrics
     }
+    if(network)fitRegionalApertures(gates,geometry)
     contacts=indexForkSurface(geometry,water)
     draws=createForkDraw(geometry,material)
     land.add(draws.group)
