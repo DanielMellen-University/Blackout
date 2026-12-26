@@ -1,0 +1,10 @@
+Validate shared geometry and both distant continuations
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  78 passed (78)
+      Tests  440 passed (440)
+   Duration  63.34s (tests 94%, import 3%, transform 3%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 862ms

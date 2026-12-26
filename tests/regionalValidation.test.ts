@@ -1,0 +1,19 @@
+import { expect, it } from 'vitest'
+import { boundedNetwork } from '../rebuild/regionalNetwork'
+import { validateRegionalNetwork } from '../rebuild/regionalValidation'
+
+it('rejects blocked arms, missing distant exits and mismatched collars', () => {
+  const world = boundedNetwork(219)
+  expect(validateRegionalNetwork(world)).toEqual([])
+  const arm = world.passages[0]!, original = arm.station
+  arm.station = t => ({...original(t), radius: t===.5 ? 0 : original(t).radius})
+  expect(validateRegionalNetwork(world)).toContain('Insufficient flight clearance '+arm.id)
+  arm.station = t => {
+    const station = original(t)
+    station.center.x += 15
+    return station
+  }
+  expect(validateRegionalNetwork(world).some(p=>p.startsWith('Mismatched collar'))).toBe(true)
+  world.passages.pop()
+  expect(validateRegionalNetwork(world).some(p=>p.startsWith('No onward route'))).toBe(true)
+})
