@@ -3,6 +3,13 @@ import { joinForkCollars } from './rewriteSweep'
 import { createForkField } from './rewriteFork'
 
 export type ForkRepresentation = 'blocks' | 'shells'
+type TerrainField = {
+  sample(x:number,y:number,z:number):number
+  water(x:number,y:number,z:number):number
+  bins: ReadonlyArray<readonly [number,number,number]>
+  binSize:number
+}
+type SweepWindows = ReadonlyArray<readonly [number,number]>
 const cell = 16
 const corners = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]] as const
 const tetrahedra = [[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6],[0,5,1,6]] as const
@@ -11,16 +18,23 @@ const vertexKey=(x:number,y:number,z:number)=> x+2048*(y+1024*z)
 // terminal caps and steep parts of the broad return. Elsewhere loft rings.
 const sweepWindows=[[-1024,-512],[640,1536],[2688,3328],[4352,4864],[6464,6848]] as const
 const sweepLength=96
-const swept=new Set<number>(),planes=new Set<number>()
-for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
-  for(let s=z;s<z+sweepLength;s+=cell)swept.add(s)
-  planes.add(z);planes.add(z+sweepLength)
-}
-
 /** Both candidates use the same lattice diagonals at volume boundaries.
  * The plain cylinder can be swept directly between its two extracted rings. */
 export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrder=false) {
-  const start=performance.now(), field=createForkField()
+  return buildTerrainMesh(createForkField(),representation,cell,reverseBlockOrder,sweepWindows)
+}
+
+export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false) {
+  return buildTerrainMesh(field,'shells',32,reverseBlockOrder,windows)
+}
+
+function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows) {
+  const swept=new Set<number>(),planes=new Set<number>()
+  for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
+    for(let s=z;s<z+sweepLength;s+=cell)swept.add(s)
+    planes.add(z);planes.add(z+sweepLength)
+  }
+  const start=performance.now()
   const values=new Map<number,number>()
   const positions:number[]=[], colors:number[]=[], indices:number[]=[], materials:number[]=[]
   const vertices=new Map<string,number>(), rings=new Map<number,Map<number,number>>()
@@ -84,7 +98,7 @@ export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrde
     values.set(id,d)
     return d
   }
-  for(const [bx,by,bz] of reverseBlockOrder?field.bins.reverse():field.bins){
+  for(const [bx,by,bz] of reverseBlockOrder?[...field.bins].reverse():field.bins){
     values.clear()
     for(let z=bz;z<bz+field.binSize;z+=cell){
       if(representation==='shells'&&swept.has(z))continue

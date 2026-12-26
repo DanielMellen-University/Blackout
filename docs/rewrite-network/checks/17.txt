@@ -1,0 +1,10 @@
+Prepare the complete regional surface in workers before Launch
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  84 passed (84)
+      Tests  446 passed (446)
+   Duration  65.56s (tests 93%, import 4%, transform 3%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 390ms

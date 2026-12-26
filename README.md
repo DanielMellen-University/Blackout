@@ -49,7 +49,7 @@ The [bounded fork proof](docs/rewrite-fork/README.md) includes the development l
 
 ## Release
 
-Current release: **v0.16.2** (`High-speed flight`)
-Roadmap chunk: **11.050** · Previous roadmap chunk: **11.049**
+Current release: **v0.16.3** (`High-speed flight`)
+Roadmap chunk: **11.051** · Previous roadmap chunk: **11.050**
 
-Recent changes from **11.050** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+Recent changes from **11.051** are in the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).

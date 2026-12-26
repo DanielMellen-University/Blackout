@@ -1,0 +1,10 @@
+Repair seeded relief within a bounded candidate budget
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  79 passed (79)
+      Tests  441 passed (441)
+   Duration  74.89s (tests 93%, import 4%, transform 2%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 799ms

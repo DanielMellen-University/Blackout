@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.16.3 - 2026-12-25
+
+- **11.051** The development regional fixture joins three seeded regions with paired openings, split passages and two return loops.
+
 ## v0.16.2 - 2026-12-22
 
 - **11.050** The development terrain comparison opens a bounded flight through a wet arch, two returning arms and a common squeeze.

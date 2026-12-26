@@ -9,6 +9,14 @@ import {createForkDraw} from './rewriteDraw'
 import {indexForkSurface} from './rewriteContact'
 import type {TerrainQuery} from './terrainQuery'
 
+import { regionContract } from './regionalContract'
+import { generateRegionalNetwork } from './regionalGeneration'
+import { fitRegionalApertures } from './regionalApertures'
+import { regionalGates } from './regionalCrossings'
+import { passageHistory } from './regionalHistory'
+import { collectRegions, requestRegion } from './regionalWorkers'
+import { regionalMesh } from './regionalMesh'
+
 const metres=apparentMetres(1)
 const passages:ForkPassage[]=['entry','brake','boost','cavern','exit']
 const adjacent:Record<ForkPassage,ForkPassage[]>={
@@ -18,11 +26,21 @@ const adjacent:Record<ForkPassage,ForkPassage[]>={
 
 /** The ordinary Launch and keyboard integrator use Cartesian world units.
  * Only terrain vertices and the terrain-only lens use calibrated metres. */
-export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_low=false){
+export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=true,_low=false){
   const params=new URLSearchParams(location.search)
+  const regional=params.get('network')==='regional'
+  const seed=regional?(requestedSeed??forkSeed):forkSeed
+  const contracts=regional?[-1,0,1].map(id=>regionContract(seed,id)):null
+  const network=contracts?generateRegionalNetwork(contracts):null
+  const gates=network?regionalGates(network):[]
+  const returning=regional&&params.get('regionalStart')==='reverse'
+  const startRegion=returning?1:-1
+  const launchArm=network?.passages.find(p=>p.id===startRegion+'/'+(returning?'front':'back')+'/lower')
+  const launchPoint=launchArm?.station(.95).center
+  let history=passageHistory(gates,launchArm?.id??'')
   const reverse=params.get('forkStart')==='recovery'
   const representation:ForkRepresentation=params.get('forkMesh')==='blocks'?'blocks':'shells'
-  const field=createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
+  const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   // Mineral bands follow terrain coordinates, including across shell collars.
@@ -58,7 +76,7 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
     // Smoothly carry cylinder-radial down into the basin's fixed down.
     // At the cylinder axis the reference stays vertical.
     const ramp=(value:number)=>{const t=Math.min(1,Math.max(0,value));return t*t*(3-2*t)}
-    const blend=passage==='entry'?ramp((3200-probe.z)/650)*ramp(Math.hypot(probe.x,probe.y)/24):0
+    const blend=!regional&&passage==='entry'?ramp((3200-probe.z)/650)*ramp(Math.hypot(probe.x,probe.y)/24):0
     const angle=Math.atan2(probe.x,-probe.y)*blend
     reference.set(Math.sin(angle),-Math.cos(angle),0)
     return (contacts.cast(probe,reference)?.gap??0)/metres
@@ -81,13 +99,28 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
       if(hit)hit.point.divideScalar(metres)
       return hit
     }}
-  function restart(_requested?:number){passage=reverse?'exit':'entry';position.set(reverse?180:0,reverse?700:0,reverse?-1050:0)}
+  function restart(_requested?:number){
+    if(launchPoint && launchArm){
+      position.copy(launchPoint);history=passageHistory(gates,launchArm.id)
+    }else{
+      passage=reverse?'exit':'entry';position.set(reverse?180:0,reverse?700:0,reverse?-1050:0)
+    }
+  }
   function launch(){
     const pilot=start(habitatLaunch)
     restart();pilot.x=position.x/metres;pilot.y=position.y/metres;pilot.z=position.z/metres
+    if(returning){
+      pilot.attitude.setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)
+      pilot.hullPose.copy(pilot.attitude);pilot.direction.set(0,0,-1)
+    }
     return pilot
   }
   function move(x:number,y:number,z:number,_time?:number,_vx?:number,_vz?:number){
+    if(!field){
+      probe.set(x*metres,y*metres,z*metres)
+      history.move(position,probe);position.copy(probe)
+      return
+    }
     position.set(x*metres,y*metres,z*metres)
     const room=(id:ForkPassage)=>field.sample(position.x,position.y,position.z,id)
     if(room(passage)<0){
@@ -99,11 +132,12 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
     progress(0,1)
     let water:Uint8Array
     if(workers){
+      const request=network?await collectRegions(seed,[-1,0,1],requestRegion):representation
       const builder=new Worker(new URL('./rewriteFork.worker.ts',import.meta.url),{type:'module'})
       worker=builder
       try{
         const reply=await new Promise<MessageEvent>((resolve,reject)=>{
-          builder.onmessage=resolve;builder.onerror=reject;builder.postMessage(representation)
+          builder.onmessage=resolve;builder.onerror=reject;builder.postMessage(request)
         })
         const data=reply.data
         geometry=new T.BufferGeometry()
@@ -111,9 +145,10 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
         geometry.setIndex(new T.BufferAttribute(data.index,1));water=data.water;metrics=data.metrics
       }finally{builder.terminate();worker=undefined}
     }else{
-      const built=buildForkMesh(representation)
+      const built=network?regionalMesh(network):buildForkMesh(representation)
       geometry=built.geometry;water=built.water;metrics=built.metrics
     }
+    if(network)fitRegionalApertures(gates,geometry)
     contacts=indexForkSurface(geometry,water)
     draws=createForkDraw(geometry,material)
     land.add(draws.group)
@@ -134,10 +169,11 @@ export function createCylinderWorld(scene:T.Scene,_seed?:number,workers=true,_lo
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto}
   }
-  function snapshot(){return {seed:forkSeed,representation,passage,passages,worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws.parts,drawIndexBytes:draws.indexBytes}}
+  function snapshot(){return {seed,representation:network?'regional':representation,passage,passages,
+    ...(network?{...history.snapshot(),passages:network.passages.map(p=>p.id),repairAttempt:network.attempt}:{}),worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws.parts,drawIndexBytes:draws.indexBytes}}
   function dispose(){worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
-  return {world:{seed:forkSeed,terrain,launchY:0,restart},flight,launch,move,draw,floor,prime,
+  return {world:{seed,terrain,launchY:0,restart},flight,launch,move,draw,floor,prime,
     async prepareRestart(requested:number|undefined,progress:(done:number,total:number)=>void){restart(requested);progress(1,1)},
     crashAt(hit:NonNullable<ReturnType<typeof start>['impact']>){
       return {point:hit.point.clone().addScaledVector(position,-1/metres),water:hit.water}

@@ -1,0 +1,10 @@
+Track overlapping passages by connected opening history
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  81 passed (81)
+      Tests  443 passed (443)
+   Duration  65.36s (tests 91%, import 5%, transform 3%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 654ms

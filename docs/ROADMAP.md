@@ -8,6 +8,8 @@ The default world streams winding terrain through a variable-width O’Neill cyl
 
 The current habitat accelerates to 300 m/s at cruise and caps nitro at 500 m/s on its calibrated distance scale. The development terrain comparison opens a fixed enclosed fork with `?terrain=rewrite`. [Step 2 evidence](rewrite-fork/README.md) records both arms, the shared squeeze and flight in both directions.
 
+Step 3 adds a bounded three-region network to the development comparison. The upper and lower passages reconnect, with a return loop outside each end region. **(done, #88)**
+
 ## Next passes
 
 **Phase 6 — Lighting, atmosphere and water.** Improve depth cues at speed, especially when leaving a narrow bend for a giant chamber. Keep ridgelines, water and skylights easy to distinguish across climates.
@@ -20,4 +22,4 @@ Vegetation development stays paused. Blackout and redout effects, flight warning
 
 ## Release baseline
 
-Chunk **11.050** is current for the published game. Previous ship: **11.049**.
+Chunk **11.051** is current for the published game. Previous ship: **11.050**.
