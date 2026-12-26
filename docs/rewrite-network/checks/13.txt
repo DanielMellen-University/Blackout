@@ -1,0 +1,10 @@
+Extract regional rock surfaces with distinct branch strata
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  82 passed (82)
+      Tests  444 passed (444)
+   Duration  93.36s (tests 92%, import 4%, transform 3%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 794ms
