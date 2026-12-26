@@ -1,3 +1,4 @@
+import { arrivalGraph } from '../rebuild/regionalArrivals'
 import { expect, it } from 'vitest'
 import { boundedNetwork } from '../rebuild/regionalNetwork'
 import { validateRegionalNetwork } from '../rebuild/regionalValidation'
@@ -28,4 +29,17 @@ it('rejects a geometrically impossible turn despite paired collar coordinates an
   const problems=validateRegionalNetwork(world)
   expect(problems.some(p=>p.startsWith('Unflyable opening turn'))).toBe(true)
   expect(problems.some(p=>p.startsWith('Mismatched collar'))).toBe(false)
+})
+
+it('rejects an intact symbolic cycle when rock closes both approaches to the distant exit', () => {
+  const world=boundedNetwork(219)
+  const before=arrivalGraph(world)
+  for(const lane of ['upper','lower']){
+    const arm=world.passages.find(p=>p.id==='1/back/'+lane)!
+    const original=arm.station
+    arm.station=t=>({...original(t),radius:t===.5?0:original(t).radius})
+  }
+  expect(arrivalGraph(world)).toEqual(before)
+  const problems=validateRegionalNetwork(world)
+  expect(problems).toContain('No onward route to front from '+JSON.stringify(['-1/back/lower','junction/-1']))
 })
