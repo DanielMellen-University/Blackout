@@ -1,0 +1,10 @@
+Reject arrival cycles without reachable onward routes
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  77 passed (77)
+      Tests  439 passed (439)
+   Duration  68.81s (tests 93%, import 4%, transform 3%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 781ms
