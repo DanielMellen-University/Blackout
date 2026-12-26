@@ -8,7 +8,7 @@ The default world streams winding terrain through a variable-width O’Neill cyl
 
 The current habitat accelerates to 300 m/s at cruise and caps nitro at 500 m/s on its calibrated distance scale. The development terrain comparison opens a fixed enclosed fork with `?terrain=rewrite`. [Step 2 evidence](rewrite-fork/README.md) records both arms, the shared squeeze and flight in both directions.
 
-Step 3 adds a bounded three-region network to the development comparison. The upper and lower passages reconnect, with a return loop outside each end region.
+Step 3 adds a bounded three-region network to the development comparison. The upper and lower passages reconnect, with a return loop outside each end region. **(done, #88)**
 
 ## Next passes
 
