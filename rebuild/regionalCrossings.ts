@@ -2,7 +2,7 @@ import type { Vector3 } from 'three'
 import type { RegionalNetwork } from './regionalNetwork'
 
 export type SectionEdge = [number,number,number,number]
-export type Crossing = { id: string, center: Vector3, radius: number, below: string, above: string, section?: SectionEdge[] }
+export type Crossing = { id: string, axis?: 'x' | 'z', center: Vector3, radius: number, below: string, above: string, section?: SectionEdge[] }
 
 /** The central confluence has its own identity. Gates sit beyond the
  * overlap, where each upper/lower aperture is visibly separate. */
@@ -24,19 +24,21 @@ export function regionalGates(network: RegionalNetwork) {
 }
 
 export function traceCrossings(gates: readonly Crossing[], from: Vector3, to: Vector3) {
-  if (from.z === to.z) return []
-  const forward = to.z > from.z
   return gates.flatMap(gate => {
-    const t = (gate.center.z-from.z)/(to.z-from.z)
+    const axis = gate.axis ?? 'z'
+    if (from[axis] === to[axis]) return []
+    const forward = to[axis] > from[axis]
+    const t = (gate.center[axis]-from[axis])/(to[axis]-from[axis])
     if (forward ? t<=0 || t>1 : t<0 || t>=1) return []
-    const x = from.x+(to.x-from.x)*t, y = from.y+(to.y-from.y)*t
+    const across = axis === 'z' ? 'x' : 'z'
+    const x = from[across]+(to[across]-from[across])*t, y = from.y+(to.y-from.y)*t
     if (gate.section) {
       let inside=false
       for(const [ax,ay,bx,by] of gate.section) {
         if((ay>y)!==(by>y) && x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside
       }
       if(!inside)return []
-    } else if ((x-gate.center.x)**2+(y-gate.center.y)**2>gate.radius**2) return []
+    } else if ((x-gate.center[across])**2+(y-gate.center.y)**2>gate.radius**2) return []
     return [{ id:gate.id, t, from:forward?gate.below:gate.above, to:forward?gate.above:gate.below }]
   }).sort((a,b)=>a.t-b.t || a.id.localeCompare(b.id))
 }
