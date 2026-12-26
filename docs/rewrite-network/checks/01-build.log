@@ -1,0 +1,55 @@
+(node:623) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> blackout@0.16.2 build
+> npm run version:check && npm run typecheck && vite build
+
+(node:636) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> blackout@0.16.2 version:check
+> node scripts/check-version.mjs
+
+(node:649) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Version check passed: v0.16.2
+(node:657) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> blackout@0.16.2 typecheck
+> tsc --noEmit
+
+(node:678) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+vite v8.2.1 building client environment for production...
+[2Ktransforming...✓ 91 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     5.45 kB │ gzip:   1.92 kB
+dist/assets/terrainWorker-3SMsQa0u.js              10.56 kB
+dist/assets/cylinderWorker-X5hSoAav.js             10.70 kB
+dist/assets/cylinderTubeTileWorker-DT05aK2E.js    134.37 kB
+dist/assets/index-k3_oOil6.css                     11.12 kB │ gzip:   3.82 kB
+dist/assets/terrainQuery-CDYE8erL.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/ground-DX4PaTWp.js                      0.90 kB │ gzip:   0.45 kB
+dist/assets/terrainNoise-CZzsFrrY.js                1.28 kB │ gzip:   0.69 kB
+dist/assets/flightWorld-NUs23kmZ.js                 3.48 kB │ gzip:   1.90 kB
+dist/assets/inlet-mQDIDlLn.js                       4.43 kB │ gzip:   2.49 kB
+dist/assets/surfaces-2lJoCH6p.js                    5.48 kB │ gzip:   2.34 kB
+dist/assets/cylinderCoordinates-C7hqfC3J.js         8.35 kB │ gzip:   3.74 kB
+dist/assets/cylinderWorld-C9rUw_U-.js              11.83 kB │ gzip:   5.53 kB
+dist/assets/archipelagoArt-B32yYUE1.js             32.31 kB │ gzip:  14.74 kB
+dist/assets/cylinderPaint-Ck93Zj_a.js              46.30 kB │ gzip:  19.69 kB
+dist/assets/cylinderTubePreviewWorld-Bqt3yeEC.js   89.95 kB │ gzip:  39.16 kB
+dist/assets/index-C1mNItli.js                     102.03 kB │ gzip:  35.79 kB
+dist/assets/three-CQu1dQYe.js                     530.32 kB │ gzip: 132.00 kB
+
+✓ built in 1.05s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
