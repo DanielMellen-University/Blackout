@@ -13,6 +13,7 @@ import { regionContract } from './regionalContract'
 import { generateRegionalNetwork } from './regionalGeneration'
 import { regionalGates } from './regionalCrossings'
 import { passageHistory } from './regionalHistory'
+import { collectRegions, requestRegion } from './regionalWorkers'
 import { regionalMesh } from './regionalMesh'
 
 const metres=apparentMetres(1)
@@ -129,12 +130,13 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   async function prime(progress:(done:number,total:number)=>void){
     progress(0,1)
     let water:Uint8Array
-    if(workers&&!network){
+    if(workers){
+      const request=network?await collectRegions(seed,[-1,0,1],requestRegion):representation
       const builder=new Worker(new URL('./rewriteFork.worker.ts',import.meta.url),{type:'module'})
       worker=builder
       try{
         const reply=await new Promise<MessageEvent>((resolve,reject)=>{
-          builder.onmessage=resolve;builder.onerror=reject;builder.postMessage(representation)
+          builder.onmessage=resolve;builder.onerror=reject;builder.postMessage(request)
         })
         const data=reply.data
         geometry=new T.BufferGeometry()
