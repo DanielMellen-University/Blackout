@@ -11,6 +11,10 @@ export function regionalMesh(world: RegionalNetwork, reverseBlocks=false) {
       [32*Math.ceil((z+lo!)/32),32*Math.floor((z+hi!)/32)] as const)
   })
   const mesh = buildRegionalShells(regionalField(world),windows,reverseBlocks)
+  return colorRegionalMesh(mesh)
+}
+
+export function colorRegionalMesh(mesh: ReturnType<typeof buildRegionalShells>) {
   const points = mesh.geometry.attributes.position!, colors = mesh.geometry.attributes.color!
   for (let i=0; i<points.count; i++) {
     const x=points.getX(i), y=points.getY(i), z=points.getZ(i)
