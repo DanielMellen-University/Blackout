@@ -45,7 +45,11 @@ try{
     await page.getByRole('button',{name:/^Launch flight/}).click({force:true})
     await page.evaluate(()=>{window.inFlight=true})
     const end=tape.frame
-    const frames=[0,...[.18,.33,.50,.66,.83].map(f=>Math.round(f*end)),end]
+    const firstJunction=reverse?9000:-3000, direction=reverse?-1:1
+    const nearest=z=>tape.samples.reduce((a,b)=>Math.abs(a.position[2]-z)<=Math.abs(b.position[2]-z)?a:b)
+    const approach=nearest(firstJunction-600*direction), mouth=nearest(firstJunction+1950*direction)
+    const frames=[...new Set([0,...[.18,.33,.50,.66,.83].map(f=>Math.round(f*end)),end,
+      ...(tape.contact?[]:[approach.frame,nearest(firstJunction).frame,mouth.frame])])].sort((a,b)=>a-b)
     let cursor=0
     const samples=[]
     for(const frame of frames){
@@ -71,6 +75,11 @@ try{
         assert.equal(state.impact.sample,tape.contact.sample)
         assert.equal(state.impact.face,tape.contact.face)
       }
+      const reference=tape.samples.find(sample=>sample.frame===frame)
+      if(reference && !tape.contact){
+        const metresPerUnit=(282.167694/129.408550)*16/240000
+        assert(Math.abs(state.clearance*metresPerUnit-reference.agl)<.02)
+      }
       samples.push({frame,...state})
       await page.screenshot({path:output+'/'+route+'-'+frame+'.jpg',quality:86})
     }
@@ -89,6 +98,8 @@ try{
     const workers=await page.evaluate(()=>window.workerMessages)
     assert.deepEqual(workers,{beforeLaunch:4,whileFlying:0})
     final.workerMessages=workers
+    if(!tape.contact)final.approach={fromFrame:approach.frame,toFrame:mouth.frame,
+      distance:mouth.distance-approach.distance,seconds:(mouth.frame-approach.frame)*tape.dt}
     assert.deepEqual(errors,[])
     await writeFile(output+'/'+route+'.json',JSON.stringify(samples,null,2))
     console.log(route,final.phase,final.passage,final.worldPosition)
