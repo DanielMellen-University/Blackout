@@ -1,0 +1,10 @@
+Connect the outer collars with continuous return passages
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  74 passed (74)
+      Tests  435 passed (435)
+   Duration  64.52s (tests 94%, import 3%, transform 2%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 1.94s
