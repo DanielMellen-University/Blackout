@@ -1,0 +1,10 @@
+Match tangent and curvature at regional arm endpoints
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=1
+ Test Files  73 passed (73)
+      Tests  434 passed (434)
+   Duration  290.52s (tests 93%, import 5%, transform 2%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 1.15s
