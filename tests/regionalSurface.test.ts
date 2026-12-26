@@ -11,6 +11,14 @@ it('queries the rendered regional walls through junctions and reconnected collar
   const mesh = regionalMesh(network)
   const contacts = indexForkSurface(mesh.geometry,mesh.water)
   const positions=mesh.geometry.attributes.position!, index=mesh.geometry.index!
+  expect(mesh.metrics.representation).toBe('shells')
+  const edges=new Map<number,number>()
+  for(let face=0;face<index.count;face+=3) for(let corner=0;corner<3;corner++){
+    const a=index.getX(face+corner), b=index.getX(face+(corner+1)%3)
+    const key=Math.min(a,b)*positions.count+Math.max(a,b)
+    edges.set(key,(edges.get(key)??0)+(a<b?1:65536))
+  }
+  expect([...edges.values()].every(count=>count===65537)).toBe(true)
   for(const passage of network.passages) for(const t of [0,.35,.65,1]) {
     const {center,radius}=passage.station(t)
     expect(contacts.clear(center,8)).toBe(true)

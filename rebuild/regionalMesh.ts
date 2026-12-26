@@ -1,9 +1,16 @@
+import { regionLength } from './regionalOpening'
 import { regionalField } from './regionalField'
 import type { RegionalNetwork } from './regionalNetwork'
-import { buildRegionalVolume } from './rewriteForkMesh'
+import { buildRegionalShells } from './rewriteForkMesh'
 
 export function regionalMesh(world: RegionalNetwork, reverseBlocks=false) {
-  const mesh = buildRegionalVolume(regionalField(world),reverseBlocks)
+  // Loft disjoint approaches, keeping junctions, boundary planes and end turns volumetric.
+  const windows = world.regions.flatMap(({region}) => {
+    const z = region*regionLength
+    return [[384,1440],[regionLength-1440,regionLength-384]].map(([lo,hi]) =>
+      [32*Math.ceil((z+lo!)/32),32*Math.floor((z+hi!)/32)] as const)
+  })
+  const mesh = buildRegionalShells(regionalField(world),windows,reverseBlocks)
   const points = mesh.geometry.attributes.position!, colors = mesh.geometry.attributes.color!
   for (let i=0; i<points.count; i++) {
     const x=points.getX(i), y=points.getY(i), z=points.getZ(i)
