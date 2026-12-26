@@ -1,3 +1,4 @@
+import { arrivalKey, arrivalGraph } from '../rebuild/regionalArrivals'
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { regionContract } from '../rebuild/regionalContract'
@@ -23,3 +24,23 @@ it('queries the rendered regional walls through junctions and reconnected collar
     expect(Math.abs(floor.sub(a).dot(normal))).toBeLessThan(1e-5)
   }
 },30000)
+
+it('finds clear onward lines from every arrival after shuffled regional publication', () => {
+  const ids=[1,-1,0], network=generateRegionalNetwork(ids.map(id=>regionContract(219,id)))
+  const mesh=regionalMesh(network,true), surface=indexForkSurface(mesh.geometry,mesh.water)
+  const graph=arrivalGraph(network)
+  const arrivals=network.passages.flatMap(arm=>arm.ends.map(node=>({arm,node}))).reverse()
+  let maneuvers=0
+  for(const {arm,node} of arrivals) for(const next of graph.get(arrivalKey({passage:arm.id,node}))!) {
+    const outgoing=network.passages.find(p=>p.id===next.passage)!
+    const atStart=outgoing.ends[0]===node
+    for(let i=0;i<=32;i++) {
+      const center=outgoing.station(atStart?i/32:1-i/32).center
+      expect(surface.clear(center,8)).toBe(true)
+      expect(surface.below(center)?.gap).toBeGreaterThan(145)
+    }
+    maneuvers++
+  }
+  expect(arrivals.length).toBe(28)
+  expect(maneuvers).toBe(40)
+},45000)
