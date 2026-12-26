@@ -1,0 +1,10 @@
+Trace directional crossings through physical regional openings
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  80 passed (80)
+      Tests  442 passed (442)
+   Duration  53.99s (tests 94%, import 3%, transform 2%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 588ms
