@@ -1,0 +1,10 @@
+Enumerate flyable departures for each regional arrival
+Node v22.24.0
+npm test -- --reporter=dot --maxWorkers=4 --testTimeout=20000
+ Test Files  76 passed (76)
+      Tests  437 passed (437)
+   Duration  72.52s (tests 93%, import 4%, transform 4%)
+npm run build
+Version check passed: v0.16.2
+> tsc --noEmit
+✓ built in 1.33s
