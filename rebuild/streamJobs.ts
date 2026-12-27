@@ -60,10 +60,23 @@ export function streamJobs(seed: number, revision: number, limits: StreamJobLimi
       readyBytes, peakActive, peakReady, peakPacketBytes, completed, peakDeliveryMs, stale, failed }) }
 }
 
-export const startStreamWorker: Start = (request, accept, fail) => {
-  const worker = new Worker(new URL('./streamMesh.worker.ts', import.meta.url), { type: 'module' })
-  worker.onmessage = event => { worker.terminate(); accept(event.data) }
-  worker.onmessageerror = worker.onerror = () => { worker.terminate(); fail() }
-  worker.postMessage(request)
-  return () => worker.terminate()
+export function streamWorkerPool() {
+  const idle: Worker[] = []
+  const start: Start = (request, accept, fail) => {
+    const worker = idle.pop() ?? new Worker(new URL('./streamMesh.worker.ts', import.meta.url), {type:'module'})
+    let settled = false
+    function cancel() {
+      if (settled) return
+      settled = true
+      worker.terminate()
+    }
+    worker.onmessage = event => {
+      if (!settled) { settled = true; idle.push(worker) }
+      accept(event.data)
+    }
+    worker.onmessageerror = worker.onerror = () => { cancel(); fail() }
+    worker.postMessage(request)
+    return cancel
+  }
+  return { start, clear() { for (const worker of idle.splice(0)) worker.terminate() } }
 }

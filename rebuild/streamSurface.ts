@@ -44,6 +44,14 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
   const vertices = packet.position.byteLength + packet.normal.byteLength + packet.color.byteLength
   const cpuBytes = apertureBytes + packetBytes(packet) + contacts.cellBytes + draws.indexBytes
   const gpuBytes = vertices + draws.indexBytes
+  let digest:string|undefined
+  function signature(){
+    if(digest)return digest
+    let hash=2166136261
+    for(const array of [packet.position,packet.normal,packet.color,packet.index,packet.water])
+      for(const byte of new Uint8Array(array.buffer,array.byteOffset,array.byteLength))hash=Math.imul(hash^byte,16777619)
+    return digest=(hash>>>0).toString(16).padStart(8,'0')
+  }
   let disposed = false
   function dispose() {
     if (disposed) return
@@ -53,6 +61,6 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
     geometry.dispose()
     draws.group.clear()
   }
-  return { block: packet.block, key: packet.key, geometry, contacts, gates, draws, dispose,
+  return { block: packet.block, key: packet.key, serial:packet.serial,signature, geometry, contacts, gates, draws, dispose,
     apertureBytes, cpuBytes, gpuBytes, bytes: cpuBytes + gpuBytes, triangles: packet.water.length }
 }

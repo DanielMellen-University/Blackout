@@ -48,7 +48,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
-  const stream=streaming?streamRuntime(seed,land,material,workers):null
+  const stream=streaming?streamRuntime(seed,land,material,workers,params.get('streamReference')==='1'?14000:6500,params.get('streamReference')==='1'):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
     if(stream){
