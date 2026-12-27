@@ -15,7 +15,7 @@ export function streamJobs(seed: number, revision: number, limits: StreamJobLimi
     if (active.has(block) || ready.has(block) || active.size >= limits.workers ||
         (active.size + 1) * limits.packet > limits.active ||
         readyBytes + (active.size + 1) * limits.packet > limits.ready) return false
-    const job = { seed, revision, epoch, serial: ++serial, block }
+    const job = { seed, revision, epoch, serial: ++serial, block, maxPacketBytes: limits.packet }
     const pending: Pending = { request: job, cancel: () => {} }
     active.set(block, pending)
     peakActive = Math.max(peakActive, active.size * limits.packet)

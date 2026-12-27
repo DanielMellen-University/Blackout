@@ -2,7 +2,7 @@ import type { Vector3 } from 'three'
 import type { RegionalNetwork } from './regionalNetwork'
 
 export type SectionEdge = [number,number,number,number]
-export type Crossing = { id: string, axis?: 'x' | 'z', center: Vector3, radius: number, below: string, above: string, section?: SectionEdge[] }
+export type Crossing = { id: string, axis?: 'x' | 'z', center: Vector3, radius: number, below: string, above: string, section?: SectionEdge[], packedSection?: Float64Array }
 
 /** The central confluence has its own identity. Gates sit beyond the
  * overlap, where each upper/lower aperture is visibly separate. */
@@ -32,7 +32,15 @@ export function traceCrossings(gates: readonly Crossing[], from: Vector3, to: Ve
     if (forward ? t<=0 || t>1 : t<0 || t>=1) return []
     const across = axis === 'z' ? 'x' : 'z'
     const x = from[across]+(to[across]-from[across])*t, y = from.y+(to.y-from.y)*t
-    if (gate.section) {
+    if (gate.packedSection) {
+      let inside=false
+      const edges=gate.packedSection
+      for(let i=0;i<edges.length;i+=4){
+        const ax=edges[i]!, ay=edges[i+1]!, bx=edges[i+2]!, by=edges[i+3]!
+        if((ay>y)!==(by>y) && x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside
+      }
+      if(!inside)return []
+    } else if (gate.section) {
       let inside=false
       for(const [ax,ay,bx,by] of gate.section) {
         if((ay>y)!==(by>y) && x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside

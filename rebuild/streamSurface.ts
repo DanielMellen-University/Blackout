@@ -13,10 +13,17 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
   const geometry = unpackStreamMesh(packet)
   const gates = streamGates(packet.seed, packet.block)
   fitRegionalApertures(gates.filter(gate => !gate.axis), geometry)
+  let apertureBytes = 0
+  for (const gate of gates) {
+    if (!gate.section) continue
+    gate.packedSection = Float64Array.from(gate.section.flat())
+    apertureBytes += gate.packedSection.byteLength
+    delete gate.section
+  }
   const contacts = indexForkSurface(geometry, packet.water, true)
   const draws = createForkDraw(geometry, material)
   const vertices = packet.position.byteLength + packet.normal.byteLength + packet.color.byteLength
-  const cpuBytes = packetBytes(packet) + contacts.cellBytes + draws.indexBytes
+  const cpuBytes = apertureBytes + packetBytes(packet) + contacts.cellBytes + draws.indexBytes
   const gpuBytes = vertices + draws.indexBytes
   let disposed = false
   function dispose() {
@@ -28,5 +35,5 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
     draws.group.clear()
   }
   return { block: packet.block, key: packet.key, geometry, contacts, gates, draws, dispose,
-    cpuBytes, gpuBytes, bytes: cpuBytes + gpuBytes, triangles: packet.water.length }
+    apertureBytes, cpuBytes, gpuBytes, bytes: cpuBytes + gpuBytes, triangles: packet.water.length }
 }

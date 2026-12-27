@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry } from 'three'
 import type { streamMesh } from './streamMesh'
 import { streamBlockKey } from './streamBlock'
 
-export type StreamRequest = { seed: number, block: number, revision: number, epoch: number, serial: number }
+export type StreamRequest = { seed: number, block: number, revision: number, epoch: number, serial: number, maxPacketBytes?: number }
 export type StreamPacket = ReturnType<typeof packStreamMesh>
 
 export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof streamMesh>) {
