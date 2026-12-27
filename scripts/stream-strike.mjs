@@ -48,10 +48,12 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&network=regional&seed=219&previewStats=1')
   await page.waitForFunction(()=>{window.tick(16,false);return !!window.blackoutTubePreview},null,{polling:25,timeout:120000})
   await page.locator('#play').click({force:true});await page.keyboard.down('Shift')
+  const out='docs/rewrite-streaming';await mkdir(out+'/views',{recursive:true})
   for(let i=0;i<frame;i++){
     if(i===100)await page.keyboard.down('w')
     if(i===103)await page.keyboard.up('w')
-    await page.evaluate(draw=>window.tick(40,draw),i===frame-1)
+    await page.evaluate(draw=>window.tick(40,draw),i>=frame-2)
+    if(i===frame-2)await page.screenshot({path:out+'/views/wing-approach.jpg',quality:88})
   }
   const s=await page.evaluate(()=>window.blackoutTubePreview.snapshot())
   assert.equal(s.phase,'burst');assert.equal(s.impact.sample,pilot.impact.sample);assert.equal(s.impact.face,face)
@@ -59,7 +61,6 @@ try{
   const result={frame,block,face,sample:s.impact.sample,reference:point.toArray(),browser:actual.toArray(),
     error:actual.distanceTo(point),triangleError:tri.closestPointToPoint(actual,new Vector3()).distanceTo(actual)}
   assert(result.error<.025&&result.triangleError<.025)
-  const out='docs/rewrite-streaming';await mkdir(out+'/views',{recursive:true})
   await page.screenshot({path:out+'/views/wing-contact.jpg',quality:88})
   await writeFile(out+'/wing-contact.json',JSON.stringify(result,null,2))
   console.log(result)

@@ -11,8 +11,9 @@ await server.listen()
 let browser
 try{
   browser=await chromium.launch({executablePath:await binary.executablePath(),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const scenario of process.argv.slice(2).length?process.argv.slice(2):['boost-middle','reference','cruise-circuit','late-switch','boost-turn']){
-    const reference=scenario==='reference',name=reference?'boost-middle':scenario
+  for(const scenario of process.argv.slice(2).length?process.argv.slice(2):['boost-middle','reference','cruise-circuit','late-switch','boost-turn','return-reference']){
+    const reference=scenario==='reference'||scenario==='return-reference'
+    const name=scenario==='return-reference'?'boost-turn':reference?'boost-middle':scenario
     const tape=JSON.parse(await readFile('artifacts/terrain/step4-tapes/'+name+'.json','utf8'))
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1}),errors=[]
     page.on('pageerror',e=>errors.push(e.message))

@@ -5,7 +5,7 @@ export function streamDetail() {
   let radius = 0
   return {
     update(visibleReady: boolean, underPressure: boolean) {
-      const target = underPressure ? 1000 : visibleReady ? 3200 : radius
+      const target = underPressure ? Math.min(radius, 1000) : visibleReady ? 3200 : radius
       radius += Math.max(-250, Math.min(250, target - radius))
       return radius
     }

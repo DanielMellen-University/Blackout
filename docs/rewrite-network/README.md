@@ -1,6 +1,6 @@
 # Bounded regional flight network
 
-Start the development server with `npm run dev -- --port 5358`. Open [the regional network](http://localhost:5358/?terrain=rewrite&network=regional&seed=219) and choose **Launch flight**. Use [the reverse start](http://localhost:5358/?terrain=rewrite&network=regional&seed=219&regionalStart=reverse) to approach from the other end. Both selectors belong to the existing development-only rewrite entry. The [Step 2 fork](../rewrite-fork/README.md) keeps its original URL. The ordinary production Launch opens the cylinder.
+Start the development server with `npm run dev -- --port 5358`. Open [the regional network](http://localhost:5358/?terrain=rewrite&network=bounded&seed=219) and choose **Launch flight**. Use [the reverse start](http://localhost:5358/?terrain=rewrite&network=bounded&seed=219&regionalStart=reverse) to approach from the other end. Both selectors belong to the existing development-only rewrite entry. The [Step 2 fork](../rewrite-fork/README.md) keeps its original URL. The ordinary production Launch opens the cylinder.
 
 ## Connections and validation
 

@@ -6,6 +6,7 @@ reportRegionalTestFile(import.meta.url)
 
 it('introduces nearby fine bands only after visible coverage and recedes gradually under pressure', () => {
   const detail = streamDetail()
+  expect(detail.update(false, true)).toBe(0)
   expect(detail.update(false, false)).toBe(0)
   expect(detail.update(true, false)).toBe(250)
   expect(detail.update(false, false)).toBe(250)
