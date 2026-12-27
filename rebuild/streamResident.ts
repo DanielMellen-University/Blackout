@@ -30,7 +30,11 @@ export function streamResident<T extends Resident>(limit: number) {
     peakBytes = Math.max(peakBytes, bytes); peakTriangles = Math.max(peakTriangles, triangles)
     return true
   }
+  function trimOutside(wanted: ReadonlySet<number>, recentLimit: number) {
+    const outside = [...records.values()].filter(record => !wanted.has(record.block))
+    for (const record of outside.slice(0, Math.max(0, outside.length - recentLimit))) remove(record)
+  }
   function clear() { for (const record of records.values()) remove(record) }
-  return { records: records as ReadonlyMap<number, T>, touch, admit, clear,
+  return { records: records as ReadonlyMap<number, T>, touch, admit, trimOutside, clear,
     stats: () => ({ bytes, triangles, evictions, peakBytes, peakTriangles, records: records.size }) }
 }

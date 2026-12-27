@@ -10,7 +10,7 @@ export type StreamJobLimits = { workers: number, packet: number, active: number,
 export function streamJobs(seed: number, revision: number, limits: StreamJobLimits, start: Start) {
   const active = new Map<number, Pending>(), ready = new Map<number, StreamPacket>()
   let epoch = 0, serial = 0, readyBytes = 0, stale = 0, failed = 0
-  let peakActive = 0, peakReady = 0
+  let peakActive = 0, peakReady = 0, peakPacketBytes = 0, completed = 0, peakDeliveryMs = 0
   function request(block: number) {
     if (active.has(block) || ready.has(block) || active.size >= limits.workers ||
         (active.size + 1) * limits.packet > limits.active ||
@@ -19,6 +19,7 @@ export function streamJobs(seed: number, revision: number, limits: StreamJobLimi
     const pending: Pending = { request: job, cancel: () => {} }
     active.set(block, pending)
     peakActive = Math.max(peakActive, active.size * limits.packet)
+    const launched = Date.now()
     const current = () => active.get(block) === pending
     const fail = () => { if (current()) { active.delete(block); failed++ } }
     const accept = (packet: StreamPacket) => {
@@ -29,6 +30,9 @@ export function streamJobs(seed: number, revision: number, limits: StreamJobLimi
       const bytes = packetBytes(packet)
       if (bytes > limits.packet) { fail(); return }
       active.delete(block)
+      completed++
+      peakPacketBytes = Math.max(peakPacketBytes, bytes)
+      peakDeliveryMs = Math.max(peakDeliveryMs, Date.now() - launched)
       ready.set(block, packet)
       readyBytes += bytes
       peakReady = Math.max(peakReady, readyBytes)
@@ -53,7 +57,7 @@ export function streamJobs(seed: number, revision: number, limits: StreamJobLimi
   return { request, take, discard, reset,
     get blocks() { return [...active.keys(), ...ready.keys()] },
     stats: () => ({ epoch, activeJobs: active.size, activeBytes: active.size * limits.packet,
-      readyBytes, peakActive, peakReady, stale, failed }) }
+      readyBytes, peakActive, peakReady, peakPacketBytes, completed, peakDeliveryMs, stale, failed }) }
 }
 
 export const startStreamWorker: Start = (request, accept, fail) => {

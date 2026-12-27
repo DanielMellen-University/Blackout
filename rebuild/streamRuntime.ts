@@ -22,19 +22,34 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   let peakBuildMs = 0, peakInstallMs = 0, synchronousLoads = 0, installs = 0
   let lastZ = NaN, lastVelocity = 0, lastPlan = streamDemand(0, 0, 2000, visibility)
   let pinned = new Set<number>()
+  let uploads = 0, uploadedBytes = 0
   function install(packet: StreamPacket) {
-    const start = performance.now()
+    const start = Date.now()
     const surface = streamSurface(packet, material)
     if (!cache.admit(surface, pinned)) return false
+    const waitForUpload = new Set<import('three').BufferAttribute>()
+    for (const part of surface.draws.group.children) {
+      const geometry = (part as import('three').Mesh).geometry
+      for (const attribute of [...Object.values(geometry.attributes), geometry.index]) {
+        if (!attribute || !('onUpload' in attribute) || waitForUpload.has(attribute)) continue
+        waitForUpload.add(attribute)
+        attribute.onUpload(function() {
+          if (!waitForUpload.delete(attribute)) return
+          uploadedBytes += attribute.array.byteLength
+          uploads++
+          attribute.onUpload(() => {})
+        })
+      }
+    }
     land.add(surface.draws.group)
     peakBuildMs = Math.max(peakBuildMs, packet.buildMs)
-    peakInstallMs = Math.max(peakInstallMs, performance.now() - start)
+    peakInstallMs = Math.max(peakInstallMs, Date.now() - start)
     installs++
     return true
   }
   function plan(z: number) {
     const velocity = Number.isFinite(lastZ) && z !== lastZ ? Math.sign(z - lastZ) : lastVelocity
-    const latency = Math.min(4500, Math.max(2000, 2 * (peakBuildMs + peakInstallMs)))
+    const latency = Math.min(4500, Math.max(2000, 2 * (Math.max(peakBuildMs, jobs.stats().peakDeliveryMs) + peakInstallMs)))
     lastPlan = streamDemand(z, velocity, latency, visibility)
     lastVelocity = velocity; lastZ = z
     pinned = new Set(lastPlan.filter(d => d.contact).map(d => d.block))
@@ -42,6 +57,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   function tick(z: number, uploadLimit = 1) {
     plan(z)
     const wanted = new Set(lastPlan.map(d => d.block))
+    cache.trimOutside(wanted, 4)
     for (const block of jobs.blocks) if (!wanted.has(block)) jobs.discard(block)
     for (const { block } of lastPlan) {
       if (cache.records.has(block)) continue
@@ -71,9 +87,9 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   async function prime(z: number, progress: (done: number, total: number) => void) {
     tick(z, 2)
     const initial = lastPlan.map(d => d.block)
-    const start = performance.now()
+    const start = Date.now()
     while (!initial.every(block => cache.records.has(block))) {
-      if (performance.now() - start > 120000) throw new Error('Streaming preload timed out')
+      if (Date.now() - start > 120000) throw new Error('Streaming preload timed out')
       tick(z, 2)
       progress(initial.filter(block => cache.records.has(block)).length, initial.length)
       await new Promise(resolve => setTimeout(resolve, 4))
@@ -83,5 +99,5 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   function reset() { jobs.reset(); cache.clear(); lastZ = NaN; lastVelocity = 0 }
   return { tick, beforeMovement, prime, reset, contact, records: cache.records,
     stats: () => ({ ...jobs.stats(), resident: cache.stats(), limits: { ...limits, resident: 144 * mib },
-      peakBuildMs, peakInstallMs, synchronousLoads, installs, pinned: [...pinned] }) }
+      peakBuildMs, peakInstallMs, uploadedBytes, uploads, synchronousLoads, installs, pinned: [...pinned] }) }
 }

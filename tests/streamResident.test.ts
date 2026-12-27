@@ -16,6 +16,8 @@ it('keeps reversal history by recency, pins exits, and disposes rejected or evic
   expect([...cache.records.keys()]).toEqual([1, 0, 3])
   for (let i = 5; i < 200; i++) cache.admit(make(i), pinned)
   expect(cache.stats()).toMatchObject({ bytes: 30, peakBytes: 30, records: 3, peakTriangles: 6 })
+  cache.trimOutside(new Set([1]), 1)
+  expect([...cache.records.keys()]).toEqual([1, 199])
   cache.clear()
   expect(cache.stats().bytes).toBe(0)
 })
