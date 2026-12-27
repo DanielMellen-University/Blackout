@@ -4,7 +4,7 @@ import { regionLength } from './regionalOpening'
 import { buildRegionalShells } from './rewriteForkMesh'
 import { streamBlockLength } from './streamBlock'
 import { streamTurns } from './streamTurns'
-import { streamRegion } from './streamRegion'
+import { streamArms } from './streamArms'
 
 /** Polygonize only cells owned by this slab. Neighbor arms contribute to the
  * field on either side of a shared plane, so the plane is never capped. */
@@ -15,7 +15,7 @@ export function streamMesh(seed: number, block: number) {
   const last = Math.floor((hi + 512) / regionLength)
   const regions = [], passages = []
   for (let id = first; id <= last; id++) {
-    const part = streamRegion(seed, id)
+    const part = streamArms(seed, id)
     regions.push(...part.regions)
     passages.push(...part.passages)
   }
@@ -31,7 +31,7 @@ export function streamMesh(seed: number, block: number) {
       const end = Math.floor((origin + offset + 1056) / 32) * 32
       for (let z = start; z + 96 <= end; z += 128) {
         // Both source rings need an adjacent volume cell in this slab.
-        if (!turns.length && z > lo && z + 96 < hi) windows.push([z, z + 96])
+        if (!passages.some(p => p.lane === 'middle') && !turns.length && z > lo && z + 96 < hi) windows.push([z, z + 96])
       }
     }
   }

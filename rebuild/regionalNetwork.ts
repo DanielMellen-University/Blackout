@@ -6,7 +6,7 @@ export type Passage = {
   id: string
   ends: readonly [string, string]
   station: (t: number) => PathStation
-  lane: 'upper' | 'lower' | 'return'
+  lane: 'upper' | 'lower' | 'middle' | 'return'
 }
 
 export function assembleRegions(contracts: readonly RegionContract[]) {

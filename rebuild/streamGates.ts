@@ -1,5 +1,5 @@
 import { regionLength } from './regionalOpening'
-import { streamRegion } from './streamRegion'
+import { streamArms } from './streamArms'
 import { streamBlockLength } from './streamBlock'
 import { streamTurns } from './streamTurns'
 import type { Crossing } from './regionalCrossings'
@@ -8,7 +8,7 @@ export function streamGates(seed: number, block: number) {
   const lo = block * streamBlockLength, hi = lo + streamBlockLength
   const gates: Crossing[] = []
   for (let id = Math.floor(lo / regionLength); id <= Math.floor(hi / regionLength); id++) {
-    const region = streamRegion(seed, id)
+    const region = streamArms(seed, id)
     for (const arm of region.passages) {
       const front = arm.id.includes('/front/')
       const near = arm.station(.65), hub = 'junction/' + id
