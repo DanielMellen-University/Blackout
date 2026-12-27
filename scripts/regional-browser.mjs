@@ -40,7 +40,7 @@ try{
       }
     })
     const reverse=route.endsWith('reverse')
-    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&network=regional&previewStats=1&seed=219'+(reverse?'&regionalStart=reverse':''),{waitUntil:'domcontentloaded'})
+    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&network=bounded&previewStats=1&seed=219'+(reverse?'&regionalStart=reverse':''),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{window.tick(16,false);return document.querySelector('#loading').hidden},null,{polling:25,timeout:90000})
     await page.getByRole('button',{name:/^Launch flight/}).click({force:true})
     await page.evaluate(()=>{window.inFlight=true})

@@ -55,7 +55,7 @@ try{
         return {rows,renderer:gl.getParameter(info.UNMASKED_RENDERER_WEBGL),buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],state:window.blackoutTubePreview.snapshot()}
       }
     },tape)
-    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&previewStats=1&seed=219&'+(regional?'network=regional':'forkMesh='+representation),{waitUntil:'domcontentloaded'})
+    await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&previewStats=1&seed=219&'+(regional?'network=bounded':'forkMesh='+representation),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{window.tick(16,false);return document.querySelector('#loading').hidden},null,{polling:25,timeout:90000})
     await page.locator('#play').click({force:true})
     const report=await page.evaluate(()=>window.profile())
