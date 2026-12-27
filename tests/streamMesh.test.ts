@@ -7,9 +7,10 @@ reportRegionalTestFile(import.meta.url)
 
 function slice(geometry: BufferGeometry, plane: number) {
   const points = geometry.getAttribute('position')
+  const normals = geometry.getAttribute('normal')
   const coordinates = []
   for (let i = 0; i < points.count; i++) {
-    if (points.getZ(i) === plane) coordinates.push([points.getX(i), points.getY(i)].join('/'))
+    if (points.getZ(i) === plane) coordinates.push([points.getX(i), points.getY(i), normals.getX(i), normals.getY(i), normals.getZ(i)].join('/'))
   }
   return coordinates.sort()
 }

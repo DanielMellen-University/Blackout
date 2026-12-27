@@ -1,5 +1,6 @@
 import { MeshLambertMaterial, Scene } from 'three'
 import { streamBlockAt } from './streamBlock'
+import { streamDetail } from './streamDetail'
 import { streamDemand } from './streamDemand'
 import { streamJobs, startStreamWorker } from './streamJobs'
 import { streamMesh } from './streamMesh'
@@ -20,6 +21,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   const cache = streamResident<StreamSurface>(144 * mib)
   const contact = streamContact(block => cache.records.get(block))
   let peakBuildMs = 0, peakInstallMs = 0, synchronousLoads = 0, installs = 0
+  const detail = streamDetail(), fineRadius = { value: 0 }, observerZ = { value: 0 }
   let lastZ = NaN, lastVelocity = 0, lastPlan = streamDemand(0, 0, 2000, visibility)
   let pinned = new Set<number>()
   let uploads = 0, uploadedBytes = 0
@@ -68,6 +70,8 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
       jobs.request(block)
     }
     cache.touch(streamBlockAt(z))
+    observerZ.value = z
+    fineRadius.value = detail.update(lastPlan.every(d => cache.records.has(d.block)), cache.stats().bytes > 136 * mib)
   }
   function beforeMovement(z: number) {
     // The 80 ms physics ceiling permits 40 m at maximum nitro. Another
@@ -97,7 +101,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
     progress(initial.length, initial.length)
   }
   function reset() { jobs.reset(); cache.clear(); lastZ = NaN; lastVelocity = 0 }
-  return { tick, beforeMovement, prime, reset, contact, records: cache.records,
+  return { fineRadius, observerZ, tick, beforeMovement, prime, reset, contact, records: cache.records,
     stats: () => ({ ...jobs.stats(), resident: cache.stats(), limits: { ...limits, resident: 144 * mib },
       peakBuildMs, peakInstallMs, uploadedBytes, uploads, synchronousLoads, installs, pinned: [...pinned] }) }
 }

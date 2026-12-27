@@ -51,8 +51,13 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const stream=streaming?streamRuntime(seed,land,material,workers):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
+    if(stream){
+      shader.uniforms.streamObserverZ=stream.observerZ
+      shader.uniforms.streamFineRadius=stream.fineRadius
+    }
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = position;')
+    if(stream)shader.fragmentShader='uniform float streamObserverZ;\nuniform float streamFineRadius;\n'+shader.fragmentShader
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p = forkPosition;
@@ -62,6 +67,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
         float throat = smoothstep(4700.,5550.,p.z)*(1.-smoothstep(-50.,170.,p.x));
         vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
         stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
+        ${stream?'stone *= 1.-smoothstep(max(0.,streamFineRadius-800.),max(1.,streamFineRadius),abs(p.z-streamObserverZ));':''}
         diffuseColor.rgb *= mix(vec3(1.),stratum,stone);`)
   }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)

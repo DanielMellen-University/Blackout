@@ -35,5 +35,17 @@ export function streamMesh(seed: number, block: number) {
       }
     }
   }
-  return colorRegionalMesh(buildRegionalShells({ ...field, bins }, windows))
+  const mesh = colorRegionalMesh(buildRegionalShells({ ...field, bins }, windows))
+  const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
+  for (let i = 0; i < positions.count; i++) {
+    const z = positions.getZ(i)
+    if (z !== lo && z !== hi) continue
+    const x = positions.getX(i), y = positions.getY(i)
+    const dx = field.sample(x + 1, y, z) - field.sample(x - 1, y, z)
+    const dy = field.sample(x, y + 1, z) - field.sample(x, y - 1, z)
+    const dz = field.sample(x, y, z + 1) - field.sample(x, y, z - 1)
+    const length = Math.hypot(dx, dy, dz)
+    if (length) normals.setXYZ(i, dx / length, dy / length, dz / length)
+  }
+  return mesh
 }
