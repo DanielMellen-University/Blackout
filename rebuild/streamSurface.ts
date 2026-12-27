@@ -1,4 +1,4 @@
-import { MeshLambertMaterial } from 'three'
+import { MeshLambertMaterial, Vector3 } from 'three'
 import { streamGates } from './streamGates'
 import { fitRegionalApertures } from './regionalApertures'
 import { indexForkSurface } from './rewriteContact'
@@ -12,7 +12,10 @@ export type StreamSurface = ReturnType<typeof streamSurface>
 export function streamSurface(packet: StreamPacket, material: MeshLambertMaterial) {
   const geometry = unpackStreamMesh(packet)
   const gates = streamGates(packet.seed, packet.block)
-  fitRegionalApertures(gates.filter(gate => !gate.axis), geometry)
+  const axialGates = gates.filter(gate => !gate.axis)
+  for (const gate of axialGates) gate.center.z -= packet.originZ
+  fitRegionalApertures(axialGates, geometry)
+  for (const gate of axialGates) gate.center.z += packet.originZ
   let apertureBytes = 0
   for (const gate of gates) {
     if (!gate.section) continue
@@ -20,8 +23,24 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
     apertureBytes += gate.packedSection.byteLength
     delete gate.section
   }
-  const contacts = indexForkSurface(geometry, packet.water, true)
+  const local = indexForkSurface(geometry, packet.water, true)
+  const a = new Vector3(), b = new Vector3()
+  function relative(point: Vector3, target: Vector3) {
+    target.copy(point); target.z -= packet.originZ
+    return target
+  }
+  const contacts = {
+    cellBytes: local.cellBytes,
+    below: (p: Vector3) => local.below(relative(p, a)),
+    clear: (p: Vector3, r: number) => local.clear(relative(p, a), r),
+    sweep(from: Vector3, to: Vector3, radius: number) {
+      const hit = local.sweep(relative(from, a), relative(to, b), radius)
+      if (hit) hit.point.z += packet.originZ
+      return hit
+    }
+  }
   const draws = createForkDraw(geometry, material)
+  draws.group.position.z = packet.originZ
   const vertices = packet.position.byteLength + packet.normal.byteLength + packet.color.byteLength
   const cpuBytes = apertureBytes + packetBytes(packet) + contacts.cellBytes + draws.indexBytes
   const gpuBytes = vertices + draws.indexBytes

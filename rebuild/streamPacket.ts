@@ -9,7 +9,7 @@ export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof 
   const { geometry, water, metrics } = built
   const attributes = geometry.attributes
   return {
-    ...request, key: streamBlockKey(request.seed, request.block, 'surface', request.revision),
+    ...request, originZ: built.originZ, key: streamBlockKey(request.seed, request.block, 'surface', request.revision),
     position: attributes.position!.array as Float32Array,
     normal: attributes.normal!.array as Float32Array,
     color: attributes.color!.array as Float32Array,

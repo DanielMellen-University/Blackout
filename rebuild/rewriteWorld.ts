@@ -56,7 +56,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
       shader.uniforms.streamFineRadius=stream.fineRadius
     }
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = position;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = (modelMatrix * vec4(position, 1.)).xyz;')
     if(stream)shader.fragmentShader='uniform float streamObserverZ;\nuniform float streamFineRadius;\n'+shader.fragmentShader
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <color_fragment>',`#include <color_fragment>

@@ -16,7 +16,7 @@ const revision = 1
 export function streamRuntime(seed: number, land: Scene, material: MeshLambertMaterial,
   workers = true, visibility = 6500) {
   const jobs = streamJobs(seed, revision, limits, workers ? startStreamWorker : (job, accept) => {
-    accept(packStreamMesh(job, streamMesh(seed, job.block))); return () => {}
+    accept(packStreamMesh(job, streamMesh(seed, job.block, true))); return () => {}
   })
   const cache = streamResident<StreamSurface>(144 * mib)
   const contact = streamContact(block => cache.records.get(block))
@@ -83,7 +83,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
         jobs.discard(block)
         synchronousLoads++
         packet = packStreamMesh({ seed, block, revision, epoch: jobs.stats().epoch, serial: 0 },
-          streamMesh(seed, block))
+          streamMesh(seed, block, true))
       }
       if (!install(packet)) throw new Error('Contact working set exceeds resident budget')
     }

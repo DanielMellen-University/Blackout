@@ -11,7 +11,7 @@ it('rejects late, duplicate and failed workers, releasing slots for retries', ()
   const jobs = streamJobs(219, 1, { workers: 2, active: 400, ready: 400, packet: 200 },
     (request: StreamRequest, accept, fail) => {
       const empty = new Float32Array(3)
-      const packet: StreamPacket = { ...request, key: streamBlockKey(219, request.block, 'surface', 1),
+      const packet: StreamPacket = { ...request, originZ: 0, key: streamBlockKey(219, request.block, 'surface', 1),
         position: empty, normal: empty.slice(), color: empty.slice(), index: new Uint16Array(3),
         water: new Uint8Array(1), buildMs: 1 }
       deliveries.push(() => accept(packet)); failures.push(fail)

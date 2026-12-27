@@ -8,7 +8,7 @@ import { streamArms } from './streamArms'
 
 /** Polygonize only cells owned by this slab. Neighbor arms contribute to the
  * field on either side of a shared plane, so the plane is never capped. */
-export function streamMesh(seed: number, block: number) {
+export function streamMesh(seed: number, block: number, local = false) {
   const lo = block * streamBlockLength, hi = lo + streamBlockLength
   // The widest station is 365 m. Include its support and the 128 m field margin.
   const first = Math.floor((lo - 512) / regionLength)
@@ -35,10 +35,15 @@ export function streamMesh(seed: number, block: number) {
       }
     }
   }
-  const mesh = colorRegionalMesh(buildRegionalShells({ ...field, bins }, windows))
+  const originZ = local ? lo : 0
+  const relativeBins = bins.map(([x,y,z]): [number,number,number] => [x,y,z-originZ])
+  const relativeWindows = windows.map(([a,b]): [number,number] => [a-originZ,b-originZ])
+  const shifted = { ...field, bins: relativeBins,
+    sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
+  const mesh = colorRegionalMesh(buildRegionalShells(shifted, relativeWindows), originZ)
   const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
   for (let i = 0; i < positions.count; i++) {
-    const z = positions.getZ(i)
+    const z = positions.getZ(i) + originZ
     if (z !== lo && z !== hi) continue
     const x = positions.getX(i), y = positions.getY(i)
     const dx = field.sample(x + 1, y, z) - field.sample(x - 1, y, z)
@@ -47,5 +52,5 @@ export function streamMesh(seed: number, block: number) {
     const length = Math.hypot(dx, dy, dz)
     if (length) normals.setXYZ(i, dx / length, dy / length, dz / length)
   }
-  return mesh
+  return { ...mesh, originZ }
 }
