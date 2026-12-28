@@ -1,10 +1,12 @@
 import { BufferGeometry, Ray, Triangle, Vector3 } from 'three'
 
+import { packStreamCells } from './streamCells'
+
 const block=64
 const key=(x:number,y:number,z:number)=>x+128*(y+64*z)
-export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
+export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array, packed = false){
   const points=geometry.attributes.position!, index=geometry.index!.array
-  const cells=new Map<number,number[]>(), triangle=new Triangle(), point=new Vector3(), closest=new Vector3()
+  const table=new Map<number,number[]>(), triangle=new Triangle(), point=new Vector3(), closest=new Vector3()
   function readTriangle(i:number){
     triangle.a.fromBufferAttribute(points,index[i*3]!)
     triangle.b.fromBufferAttribute(points,index[i*3+1]!)
@@ -16,11 +18,14 @@ export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
     for(let z=Math.floor(Math.min(a.z,b.z,c.z)/block);z<=Math.floor(Math.max(a.z,b.z,c.z)/block);z++)
       for(let y=Math.floor(Math.min(a.y,b.y,c.y)/block);y<=Math.floor(Math.max(a.y,b.y,c.y)/block);y++)
         for(let x=Math.floor(Math.min(a.x,b.x,c.x)/block);x<=Math.floor(Math.max(a.x,b.x,c.x)/block);x++){
-          const id=key(x,y,z),list=cells.get(id)
+          const id=key(x,y,z),list=table.get(id)
           if(list)list.push(i)
-          else cells.set(id,[i])
+          else table.set(id,[i])
         }
   }
+  const packedCells = packed ? packStreamCells(table) : undefined
+  const cells = packedCells ?? table
+  if (packedCells) table.clear()
   function candidates(p:Vector3,r:number,visit:(id:number)=>boolean){
     for(let z=Math.floor((p.z-r)/block);z<=Math.floor((p.z+r)/block);z++)
       for(let y=Math.floor((p.y-r)/block);y<=Math.floor((p.y+r)/block);y++)
@@ -103,5 +108,5 @@ export function indexForkSurface(geometry:BufferGeometry, water:Uint8Array){
     })
     return hit?{fraction:first,point:hit as Vector3,water:wet,face}:null
   }
-  return {below,cast,clear,sweep}
+  return {below,cast,clear,sweep,cellBytes:packedCells?.bytes ?? 0}
 }

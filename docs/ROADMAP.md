@@ -10,6 +10,8 @@ The current habitat accelerates to 300 m/s at cruise and caps nitro at 500 m/s o
 
 Step 3 adds a bounded three-region network to the development comparison. The upper and lower passages reconnect, with a return loop outside each end region. **(done, #88)**
 
+Step 4 streams the open-ended regional network with bounded terrain and worker storage, collision-ready reachable exits and verified delayed-worker return circuits at actual 300/500 m/s. [Streaming evidence](rewrite-streaming/README.md) records the measured budgets and unverified Iris Xe frame pacing. **(done, #90)**
+
 ## Next passes
 
 **Phase 6 — Lighting, atmosphere and water.** Improve depth cues at speed, especially when leaving a narrow bend for a giant chamber. Keep ridgelines, water and skylights easy to distinguish across climates.

@@ -15,6 +15,8 @@ import { fitRegionalApertures } from './regionalApertures'
 import { regionalGates } from './regionalCrossings'
 import { passageHistory } from './regionalHistory'
 import { collectRegions, requestRegion } from './regionalWorkers'
+import { streamRuntime } from './streamRuntime'
+import { streamRegion } from './streamRegion'
 import { regionalMesh } from './regionalMesh'
 
 const metres=apparentMetres(1)
@@ -28,25 +30,34 @@ const adjacent:Record<ForkPassage,ForkPassage[]>={
  * Only terrain vertices and the terrain-only lens use calibrated metres. */
 export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=true,_low=false){
   const params=new URLSearchParams(location.search)
-  const regional=params.get('network')==='regional'
+  const streaming=params.get('network')==='regional'
+  const regional=streaming || params.get('network')==='bounded'
   const seed=regional?(requestedSeed??forkSeed):forkSeed
-  const contracts=regional?[-1,0,1].map(id=>regionContract(seed,id)):null
+  const contracts=regional && !streaming?[-1,0,1].map(id=>regionContract(seed,id)):null
   const network=contracts?generateRegionalNetwork(contracts):null
   const gates=network?regionalGates(network):[]
   const returning=regional&&params.get('regionalStart')==='reverse'
   const startRegion=returning?1:-1
-  const launchArm=network?.passages.find(p=>p.id===startRegion+'/'+(returning?'front':'back')+'/lower')
+  const launchNetwork=streaming?streamRegion(seed,startRegion):network
+  const launchArm=launchNetwork?.passages.find(p=>p.id===startRegion+'/'+(returning?'front':'back')+'/lower')
   const launchPoint=launchArm?.station(.95).center
-  let history=passageHistory(gates,launchArm?.id??'')
+  const currentGates=()=>stream ? [...new Map([...stream.records.values()].flatMap(s=>s.gates.map(g=>[g.id,g] as const))).values()] : gates
+  let history=passageHistory(currentGates,launchArm?.id??'')
   const reverse=params.get('forkStart')==='recovery'
   const representation:ForkRepresentation=params.get('forkMesh')==='blocks'?'blocks':'shells'
   const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
+  const stream=streaming?streamRuntime(seed,land,material,workers,params.get('streamReference')==='1'?14000:6500,params.get('streamReference')==='1'):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
+    if(stream){
+      shader.uniforms.streamObserverZ=stream.observerZ
+      shader.uniforms.streamFineRadius=stream.fineRadius
+    }
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = position;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nforkPosition = (modelMatrix * vec4(position, 1.)).xyz;')
+    if(stream)shader.fragmentShader='uniform float streamObserverZ;\nuniform float streamFineRadius;\n'+shader.fragmentShader
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p = forkPosition;
@@ -56,6 +67,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
         float throat = smoothstep(4700.,5550.,p.z)*(1.-smoothstep(-50.,170.,p.x));
         vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
         stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
+        ${stream?'stone *= 1.-smoothstep(max(0.,streamFineRadius-800.),max(1.,streamFineRadius),abs(p.z-streamObserverZ));':''}
         diffuseColor.rgb *= mix(vec3(1.),stratum,stone);`)
   }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
@@ -68,7 +80,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   let metrics:ReturnType<typeof buildForkMesh>['metrics']
   let worker:Worker|undefined,passage:ForkPassage='entry'
   function down(x:number,y:number,z:number){
-    return contacts.below(probe.set(x*metres,y*metres,z*metres))
+    return (stream?.contact ?? contacts).below(probe.set(x*metres,y*metres,z*metres))
   }
   const reference=new T.Vector3()
   function altitude(x:number,y:number,z:number){
@@ -79,29 +91,29 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
     const blend=!regional&&passage==='entry'?ramp((3200-probe.z)/650)*ramp(Math.hypot(probe.x,probe.y)/24):0
     const angle=Math.atan2(probe.x,-probe.y)*blend
     reference.set(Math.sin(angle),-Math.cos(angle),0)
-    return (contacts.cast(probe,reference)?.gap??0)/metres
+    return ((stream?stream.contact.below(probe):contacts.cast(probe,reference))?.gap??0)/metres
   }
-  const floor=(x:number,z:number)=>-(contacts.below(probe.set(position.x+x*metres,position.y,position.z+z*metres))?.gap??0)/metres
+  const floor=(x:number,z:number)=>-((stream?.contact ?? contacts).below(probe.set(position.x+x*metres,position.y,position.z+z*metres))?.gap??0)/metres
   const terrain:TerrainQuery={
     height:(x,z)=>position.y/metres+floor(x-position.x/metres,z-position.z/metres),
     surface:(x,z)=>terrain.height(x,z),
     isWater:(x,z)=>down(x,position.y/metres,z)?.water??false,
     agl:altitude,
     sampleMany(pairs,out){for(let i=0;i<pairs.length;i+=2)out[i/2]=terrain.height(pairs[i]!,pairs[i+1]!)},
-    clearsHull:(x,y,z,r)=>contacts.clear(probe.set(x*metres,y*metres,z*metres),r*metres)
+    clearsHull:(x,y,z,r)=>(stream?.contact ?? contacts).clear(probe.set(x*metres,y*metres,z*metres),r*metres)
   }
   const flight:FlightSpace={model:'habitat',travelScale:habitatScale,
     move(p,x,y,z){p.x+=x;p.y+=y;p.z+=z},
     offset(p,v){v.x+=p.x;v.y+=p.y;v.z+=p.z},
     project:(p,out)=>out.set(p.x,p.y,p.z),frameAt:(_p,q)=>q.identity(),
     sweepSphere(a,b,r){
-      const hit=contacts.sweep(probe.copy(a).multiplyScalar(metres),end.copy(b).multiplyScalar(metres),r*metres)
+      const hit=(stream?.contact ?? contacts).sweep(probe.copy(a).multiplyScalar(metres),end.copy(b).multiplyScalar(metres),r*metres)
       if(hit)hit.point.divideScalar(metres)
       return hit
     }}
   function restart(_requested?:number){
     if(launchPoint && launchArm){
-      position.copy(launchPoint);history=passageHistory(gates,launchArm.id)
+      position.copy(launchPoint);history=passageHistory(currentGates,launchArm.id)
     }else{
       passage=reverse?'exit':'entry';position.set(reverse?180:0,reverse?700:0,reverse?-1050:0)
     }
@@ -118,6 +130,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   function move(x:number,y:number,z:number,_time?:number,_vx?:number,_vz?:number){
     if(!field){
       probe.set(x*metres,y*metres,z*metres)
+      stream?.tick(probe.z)
       history.move(position,probe);position.copy(probe)
       return
     }
@@ -130,6 +143,12 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   }
   async function prime(progress:(done:number,total:number)=>void){
     progress(0,1)
+    if(stream && launchPoint){
+      position.copy(launchPoint)
+      await stream.prime(position.z,progress)
+      setGroundHeightSampler(floor)
+      return
+    }
     let water:Uint8Array
     if(workers){
       const request=network?await collectRegions(seed,[-1,0,1],requestRegion):representation
@@ -160,7 +179,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
     view.getWorldPosition(lens.position).multiplyScalar(metres).add(position)
     view.getWorldQuaternion(lens.quaternion)
     // Rebase and scale depth for the terrain pass; leave the aircraft lens intact.
-    lens.near=Math.max(.001,Math.min(.5,(contacts.below(lens.position)?.gap??.01)*.2))
+    lens.near=Math.max(.001,Math.min(.5,((stream?.contact ?? contacts).below(lens.position)?.gap??.01)*.2))
     lens.far=14000;lens.updateProjectionMatrix()
     const auto=renderer.autoClear
     try{
@@ -169,12 +188,14 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto}
   }
-  function snapshot(){return {seed,representation:network?'regional':representation,passage,passages,
-    ...(network?{...history.snapshot(),passages:network.passages.map(p=>p.id),repairAttempt:network.attempt}:{}),worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws.parts,drawIndexBytes:draws.indexBytes}}
-  function dispose(){worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
+  function snapshot(){return {seed,representation:stream?'streaming':network?'regional':representation,passage,passages,
+    ...(stream?{...history.snapshot(),stream:stream.stats()}:{}),
+    ...(network?{...history.snapshot(),passages:network.passages.map(p=>p.id),repairAttempt:network.attempt}:{}),worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws?.parts??0,drawIndexBytes:draws?.indexBytes??0}}
+  function dispose(){stream?.reset();worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}
   window.addEventListener('pagehide',e=>{if(!e.persisted)dispose()})
   return {world:{seed,terrain,launchY:0,restart},flight,launch,move,draw,floor,prime,
-    async prepareRestart(requested:number|undefined,progress:(done:number,total:number)=>void){restart(requested);progress(1,1)},
+    beforeMovement: stream ? (z:number)=>stream.beforeMovement(z*metres) : undefined,
+    async prepareRestart(requested:number|undefined,progress:(done:number,total:number)=>void){restart(requested);if(stream){stream.reset();await stream.prime(position.z,progress)}else progress(1,1)},
     crashAt(hit:NonNullable<ReturnType<typeof start>['impact']>){
       return {point:hit.point.clone().addScaledVector(position,-1/metres),water:hit.water}
     },

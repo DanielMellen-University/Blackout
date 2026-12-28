@@ -654,6 +654,7 @@ function frame(now:number){
   if(!resized && phase!=='burst' && phase!=='ready' && phase!=='flying')return
   resized=false
   if(phase==='flying'){
+    if(cylinder && 'beforeMovement' in cylinder) cylinder.beforeMovement?.(p.z)
     const path=advance(p,keys,dt,terrain,cylinder?.flight)
     if(elapsed>0)measuredSpeed=Math.round(displayMetres(path)/elapsed)
     phase=p.state

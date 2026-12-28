@@ -50,7 +50,7 @@ try {
   const records=[]
   for(let pass=0;pass<2;pass++){
     if(pass)await page.reload({waitUntil:'domcontentloaded'})
-    else await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&network=regional&previewStats=1&seed=219',{waitUntil:'domcontentloaded'})
+    else await page.goto(server.resolvedUrls.local[0]+'?terrain=rewrite&network=bounded&previewStats=1&seed=219',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{window.advance(16);return document.querySelector('#loading').hidden},null,{polling:40,timeout:90000})
     await page.getByRole('button',{name:/^Launch flight/}).click({force:true})
     const record=await page.evaluate(()=>{
