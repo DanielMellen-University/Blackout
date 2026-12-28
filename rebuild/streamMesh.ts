@@ -40,7 +40,7 @@ export function streamMesh(seed: number, block: number, local = false) {
   const relativeWindows = windows.map(([a,b]): [number,number] => [a-originZ,b-originZ])
   const shifted = { ...field, bins: relativeBins,
     sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
-  const mesh = colorRegionalMesh(buildRegionalShells(shifted, relativeWindows), originZ)
+  const mesh = colorRegionalMesh(buildRegionalShells(shifted, relativeWindows), originZ, seed)
   const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
   for (let i = 0; i < positions.count; i++) {
     const z = positions.getZ(i) + originZ
