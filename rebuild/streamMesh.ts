@@ -1,3 +1,4 @@
+import { chamberAir, chamberStation } from './biomeChamber'
 import { SweepTopologyError } from './rewriteSweep'
 import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
@@ -24,10 +25,27 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
   const turns = streamTurns(seed, lo, hi)
   passages.push(...turns)
   const base = regionalField({ regions, passages })
+  const stations = new Map<number, ReturnType<typeof chamberStation>>()
+  function section(z: number) {
+    let station = stations.get(z)
+    if (!station) { station = chamberStation(seed,z); stations.set(z,station) }
+    return station
+  }
   const field = !biomes ? base : { ...base,
-    sample: (x: number, y: number, z: number) => base.sample(x,y,z) + biomeRelief(seed,x,y,z),
+    sample: (x: number, y: number, z: number) => Math.max(chamberAir(section(z),x,y),
+      base.sample(x,y,z) + biomeRelief(seed,x,y,z)),
   }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
+  const basin = biomes && [lo, (lo+hi)/2, hi].some(z => section(z).end >= 0)
+  if (basin) {
+    const seen = new Set(bins.map(bin => bin.join('/')))
+    for (let z = lo; z < hi; z += field.binSize) {
+      for (let x=-3328; x<=256; x+=field.binSize) for (let y=-768; y<=768; y+=field.binSize) {
+        const bin: [number,number,number] = [x,y,z]
+        if (!seen.has(bin.join('/'))) bins.push(bin)
+      }
+    }
+  }
   const windows: [number, number][] = []
   for (const { region } of regions) {
     const origin = region * regionLength
@@ -36,7 +54,7 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
       const end = Math.floor((origin + offset + 1056) / 32) * 32
       for (let z = start; z + 96 <= end; z += 128) {
         // Both source rings need an adjacent volume cell in this slab.
-        if (!passages.some(p => p.lane === 'middle') && !turns.length && z > lo && z + 96 < hi) windows.push([z, z + 96])
+        if (!basin && !passages.some(p => p.lane === 'middle') && !turns.length && z > lo && z + 96 < hi) windows.push([z, z + 96])
       }
     }
   }
