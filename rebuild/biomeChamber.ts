@@ -33,7 +33,10 @@ function mountainClearance(x: number, y: number, distance: number) {
     .73-Math.abs(distance-9400)/1500, .82-Math.abs(distance-13000)/1700)
   const ravine = 58*Math.sin(.009*x+.003*distance) + 35*Math.sin(.014*x-.004*distance)
   const shoulder = Math.max(0, 1040-ridge*1.36+ravine*Math.min(1,Math.max(0,(ridge-140)/220)))
-  return y+620-crest*shoulder
+  const outside = y+620-crest*shoulder
+  // A transverse mineral gallery pierces both flanks at the main peak.
+  const gallery = 150-Math.hypot((distance-11200)*.72, y+38+.075*(x+1810))
+  return Math.max(outside,gallery)
 }
 
 export function basinWater(section: ReturnType<typeof chamberStation>, x: number, y: number) {
