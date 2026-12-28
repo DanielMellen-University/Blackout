@@ -17,6 +17,7 @@
     "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
+    "build:biome-playtest": "npm run version:check && npm run typecheck && vite build --mode biome-playtest --outDir dist-biome-playtest",
     "build": "npm run version:check && npm run typecheck && vite build",
     "test": "vitest run"
   },

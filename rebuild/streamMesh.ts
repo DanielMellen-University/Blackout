@@ -1,3 +1,4 @@
+import { SweepTopologyError } from './rewriteSweep'
 import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
 import { colorRegionalMesh } from './regionalMesh'
@@ -44,7 +45,15 @@ export function streamMesh(seed: number, block: number, local = false) {
   const relativeWindows = windows.map(([a,b]): [number,number] => [a-originZ,b-originZ])
   const shifted = { ...field, bins: relativeBins,
     sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
-  const mesh = colorRegionalMesh(buildRegionalShells(shifted, relativeWindows), originZ, seed)
+  // Erosion can connect the two rings inside a previously disjoint window.
+  // In that slab, extract the complete air volume, including the junction.
+  let surface
+  try { surface = buildRegionalShells(shifted, relativeWindows) }
+  catch (error) {
+    if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
+    surface = buildRegionalShells(shifted, [])
+  }
+  const mesh = colorRegionalMesh(surface, originZ, seed)
   const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
   for (let i = 0; i < positions.count; i++) {
     const z = positions.getZ(i) + originZ

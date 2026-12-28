@@ -1,3 +1,5 @@
+export class SweepTopologyError extends Error {}
+
 type Ring={ids:number[],x:number,y:number,weight:number[],perimeter:number}
 /** Stitch the actual oriented polygon boundaries of two volume collars. */
 export function joinForkCollars(low:Map<number,number>,high:Map<number,number>,xyz:number[],face:(a:number,b:number,c:number)=>void){
@@ -11,10 +13,10 @@ export function joinForkCollars(low:Map<number,number>,high:Map<number,number>,x
       while(!seen.has(id)){
         ids.push(id);seen.add(id)
         const next=edges.get(id)
-        if(next===undefined)throw new Error('Open volume collar')
+        if(next===undefined)throw new SweepTopologyError('Open volume collar')
         id=next
       }
-      if(id!==start||ids.length<3)throw new Error('Non-manifold volume collar')
+      if(id!==start||ids.length<3)throw new SweepTopologyError('Non-manifold volume collar')
       if(flip)ids.reverse()
       const cx=ids.reduce((s,i)=>s+x(i),0)/ids.length,cy=ids.reduce((s,i)=>s+y(i),0)/ids.length
       // Anchor both rings to the same radial half-plane.
@@ -33,7 +35,7 @@ export function joinForkCollars(low:Map<number,number>,high:Map<number,number>,x
     return rings
   }
   const bottom=loops(low,false),top=loops(high,true)
-  if(bottom.length!==top.length)throw new Error('A sweep crossed a junction')
+  if(bottom.length!==top.length)throw new SweepTopologyError('A sweep crossed a junction')
   for(const a of bottom){
     const distance=(r:Ring)=>Math.hypot(a.x-r.x,a.y-r.y)
     top.sort((r,s)=>distance(r)-distance(s))

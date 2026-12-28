@@ -1,3 +1,4 @@
+import { streamMesh } from '../rebuild/streamMesh'
 import { expect, it } from 'vitest'
 import { biomeRelief } from '../rebuild/biomeRelief'
 
@@ -13,4 +14,11 @@ it('opens angular vaults within the meshing support margin', () => {
   expect(Math.max(...vault)).toBeGreaterThan(55)
   expect(Math.max(...vault)).toBeLessThanOrEqual(90)
   expect(Math.min(...vault)).toBeGreaterThanOrEqual(0)
+})
+
+it('extracts the joined opening in initial Launch slab minus three', () => {
+  const mesh = streamMesh(219,-3,true)
+  expect(mesh.geometry.boundingBox!.min.z).toBe(0)
+  expect(mesh.geometry.boundingBox!.max.z).toBe(512)
+  mesh.geometry.dispose()
 })
