@@ -4,14 +4,72 @@
     "sha": "7a95e73e176d0d2576c067ba59236694bbde075e",
     "tree": "9e8b93b3974b7afa24389c3686005e4c157b497f",
     "title": "Rebuild regional passages from stable repair neighborhoods",
-    "runs": []
+    "runs": [],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 85,
+      "testsPassed": 452,
+      "log": "snapshot-logs/snapshot-01.log.gz",
+      "logSha256": "36a2107ed501abfa1fdfec85bfdf18f0870cb56ddc824c060f07a61698890987",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 66.341
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.81
+        }
+      ]
+    }
   },
   {
     "n": 2,
     "sha": "090630045dff7536b7bed53316e47186dcd5bfc4",
     "tree": "68b55a79deb0d8c4c4732df73276c3f216abddc4",
     "title": "Give streamed slabs stable versioned identities",
-    "runs": []
+    "runs": [],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 86,
+      "testsPassed": 454,
+      "log": "snapshot-logs/snapshot-02.log.gz",
+      "logSha256": "5f65f8c9cab8c4a89eead57c75656c4ee8f2197298a8eb1c172f5fb695825508",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 66.719
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.539
+        }
+      ]
+    }
   },
   {
     "n": 3,
@@ -23,7 +81,36 @@
         52014457257,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 87,
+      "testsPassed": 455,
+      "log": "snapshot-logs/snapshot-03.log.gz",
+      "logSha256": "fc94ee8888659107b6bcb95367d5ff3ac0e70f0289c6e6a03028e8f8a71503a2",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 67.486
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.591
+        }
+      ]
+    }
   },
   {
     "n": 4,
@@ -35,7 +122,36 @@
         52014604313,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 88,
+      "testsPassed": 456,
+      "log": "snapshot-logs/snapshot-04.log.gz",
+      "logSha256": "2b8fb11faeaf915a0c8992625b478b34998cff64f0f8ad88060d18f63acca900",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 67.356
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.565
+        }
+      ]
+    }
   },
   {
     "n": 5,
@@ -47,7 +163,36 @@
         52014732394,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 89,
+      "testsPassed": 458,
+      "log": "snapshot-logs/snapshot-05.log.gz",
+      "logSha256": "b8c2cd463f0528e101b7d8775174fac2225a4e45686f7f6dd4ceeca2b23cba0f",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 69.606
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 4.07
+        }
+      ]
+    }
   },
   {
     "n": 6,
@@ -59,7 +204,36 @@
         52014857649,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 90,
+      "testsPassed": 459,
+      "log": "snapshot-logs/snapshot-06.log.gz",
+      "logSha256": "d0bb7c261d8cc3f9da8a0dfb2ab5da9257aebf2cf2160812a4fe40a4614e2f6f",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 70.212
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 4.007
+        }
+      ]
+    }
   },
   {
     "n": 7,
@@ -71,7 +245,36 @@
         52015023614,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 91,
+      "testsPassed": 461,
+      "log": "snapshot-logs/snapshot-07.log.gz",
+      "logSha256": "b258c368d465f8230305174c126adbfdba2275b3b5a92daeca9d5f483999f616",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 68.81
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.34
+        }
+      ]
+    }
   },
   {
     "n": 8,
@@ -83,7 +286,36 @@
         52015165157,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 92,
+      "testsPassed": 462,
+      "log": "snapshot-logs/snapshot-08.log.gz",
+      "logSha256": "2b9b3c82582ece0c5bed73656528b5511b203f18be9b67fd06d5fb21e86c9373",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 68.322
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.353
+        }
+      ]
+    }
   },
   {
     "n": 9,
@@ -95,7 +327,36 @@
         52015322431,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 93,
+      "testsPassed": 463,
+      "log": "snapshot-logs/snapshot-09.log.gz",
+      "logSha256": "a35c8c04663c6a80f5c029ca63b8dcadcbe82bd42efd4b9509f5bcafbbc5b7d7",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 67.053
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.773
+        }
+      ]
+    }
   },
   {
     "n": 10,
@@ -107,7 +368,36 @@
         52015475969,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 94,
+      "testsPassed": 464,
+      "log": "snapshot-logs/snapshot-10.log.gz",
+      "logSha256": "a0fb46120dcb5f1288cdeb822b0e3bb65338895ec865d5285b2d5beec1193f00",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 66.522
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.662
+        }
+      ]
+    }
   },
   {
     "n": 11,
@@ -119,7 +409,36 @@
         52015626434,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 95,
+      "testsPassed": 466,
+      "log": "snapshot-logs/snapshot-11.log.gz",
+      "logSha256": "fafd2f5cb5197c637b4c64fa7e1dc9e93dc7d319a55557f67ea22b80f6ae3633",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 70.279
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.68
+        }
+      ]
+    }
   },
   {
     "n": 12,
@@ -131,7 +450,14 @@
         52015765448,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 160828422054,
+      "testFilesPassed": 96,
+      "testsPassed": 467,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52015765448/job/160828422054"
+    }
   },
   {
     "n": 13,
@@ -143,7 +469,36 @@
         52052901145,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 97,
+      "testsPassed": 468,
+      "log": "snapshot-logs/snapshot-13.log.gz",
+      "logSha256": "77fefe6b7e7017ac13f07bb0134cca71550c7449a7c0fa87b83a83a11a7311a6",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 69.152
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.706
+        }
+      ]
+    }
   },
   {
     "n": 14,
@@ -155,7 +510,36 @@
         52053054020,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 98,
+      "testsPassed": 469,
+      "log": "snapshot-logs/snapshot-14.log.gz",
+      "logSha256": "357883b54683fcf90f1f90fb689b6b65fb39867faa9ba8c369cc1eea5de88df7",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 68.855
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.626
+        }
+      ]
+    }
   },
   {
     "n": 15,
@@ -167,7 +551,36 @@
         52053205000,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 99,
+      "testsPassed": 470,
+      "log": "snapshot-logs/snapshot-15.log.gz",
+      "logSha256": "2976d9ee50a54f4f9907a4ec12a83abd23521b113f345ab97490d5d9f9b43030",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 69.327
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 3.747
+        }
+      ]
+    }
   },
   {
     "n": 16,
@@ -179,7 +592,14 @@
         52053332435,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 160949355627,
+      "testFilesPassed": 99,
+      "testsPassed": 470,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52053332435/job/160949355627"
+    }
   },
   {
     "n": 17,
@@ -191,7 +611,36 @@
         52053484436,
         "cancelled"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 100,
+      "testsPassed": 471,
+      "log": "snapshot-logs/snapshot-17.log.gz",
+      "logSha256": "e364a0408d7c69ccb3b048a581de267c39a525c5fc57ba9334714dc4f6b6b1ba",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 73.678
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 4.299
+        }
+      ]
+    }
   },
   {
     "n": 18,
@@ -204,7 +653,36 @@
         "cancelled"
       ]
     ],
-    "description": "The tree changed fitted aperture storage and worker transfer ceilings. The commit subject repeats the later tape commit."
+    "description": "The tree changed fitted aperture storage and worker transfer ceilings. The commit subject repeats the later tape commit.",
+    "verification": {
+      "source": "clean git archive and locked dependencies",
+      "node": "v22.24.0",
+      "testFilesPassed": 101,
+      "testsPassed": 472,
+      "log": "snapshot-logs/snapshot-18.log.gz",
+      "logSha256": "6af8cd8a3f67f00f34eec279d826dd37443a8e9c100d6e50966810392d40e822",
+      "commands": [
+        {
+          "argv": [
+            "npm",
+            "test",
+            "--",
+            "--maxWorkers=2"
+          ],
+          "exit": 0,
+          "seconds": 73.187
+        },
+        {
+          "argv": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "exit": 0,
+          "seconds": 4.159
+        }
+      ]
+    }
   },
   {
     "n": 19,
@@ -216,7 +694,14 @@
         52053786758,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 160950786175,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52053786758/job/160950786175"
+    }
   },
   {
     "n": 20,
@@ -228,7 +713,14 @@
         52053970984,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 160951316902,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52053970984/job/160951316902"
+    }
   },
   {
     "n": 21,
@@ -240,7 +732,14 @@
         52090895501,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 161069196115,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52090895501/job/161069196115"
+    }
   },
   {
     "n": 22,
@@ -252,7 +751,14 @@
         52133211511,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 161204689257,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52133211511/job/161204689257"
+    }
   },
   {
     "n": 23,
@@ -264,6 +770,32 @@
         52133581167,
         "success"
       ]
-    ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 161205877935,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52133581167/job/161205877935"
+    }
+  },
+  {
+    "n": 24,
+    "sha": "e81bed6d8fe057be376ea4f93ce2400983178f52",
+    "tree": "413c4b453329d8b8356beb038cef20f3562a5a7b",
+    "title": "Record calibrated streaming budgets and full-horizon return comparisons",
+    "runs": [
+      [
+        52177694666,
+        "success"
+      ]
+    ],
+    "verification": {
+      "source": "GitHub Actions",
+      "job": 161347566880,
+      "testFilesPassed": 102,
+      "testsPassed": 473,
+      "log": "https://github.com/DanielMellen-University/Blackout/actions/runs/52177694666/job/161347566880"
+    }
   }
 ]

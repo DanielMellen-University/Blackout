@@ -1,0 +1,10 @@
+(node:966) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> blackout@0.16.3 cylinder:smoke
+> node scripts/cylinder-smoke.mjs
+
+(node:979) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Cylinder release smoke passed: default assets, background rendering, hangar drag, HUD, Pause/Resume, seed URL, no copy-world action, fresh restart during delayed terrain work, startup/deck/Hangar/impact graphics recovery, native impact report resizing, controls-only guide, saved Hangar focus, full detail and rapid deck handoffs.
