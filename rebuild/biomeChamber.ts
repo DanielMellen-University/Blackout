@@ -35,3 +35,8 @@ function mountainClearance(x: number, y: number, distance: number) {
   const shoulder = Math.max(0, 1040-ridge*1.36+ravine*Math.min(1,Math.max(0,(ridge-140)/220)))
   return y+620-crest*shoulder
 }
+
+export function basinWater(section: ReturnType<typeof chamberStation>, x: number, y: number) {
+  // Positive outside the basin, even when a neighbouring dry arm runs lower.
+  return Math.max(y+340, -chamberAir(section,x,y))
+}

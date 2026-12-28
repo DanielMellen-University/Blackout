@@ -27,5 +27,11 @@ export function colorRegionalMesh(mesh: ReturnType<typeof buildRegionalShells>, 
     const blue = (.46-.26*warm)*(1-crystal) + .64*crystal
     colors.setXYZ(i,red*layer,green*layer,blue*layer)
   }
+  const faces = mesh.geometry.getIndex()!
+  for (let face = 0; face < mesh.water.length; face++) {
+    if (!mesh.water[face]) continue
+    for (let corner = 0; corner < 3; corner++)
+      colors.setXYZ(faces.getX(face*3+corner), .036, .27, .36)
+  }
   return mesh
 }

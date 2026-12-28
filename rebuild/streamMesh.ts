@@ -1,4 +1,4 @@
-import { chamberAir, chamberStation } from './biomeChamber'
+import { basinWater, chamberAir, chamberStation } from './biomeChamber'
 import { SweepTopologyError } from './rewriteSweep'
 import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
@@ -32,6 +32,7 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     return station
   }
   const field = !biomes ? base : { ...base,
+    water: (x: number, y: number, z: number) => basinWater(section(z),x,y),
     sample: (x: number, y: number, z: number) => Math.max(chamberAir(section(z),x,y),
       base.sample(x,y,z) + biomeRelief(seed,x,y,z)),
   }
@@ -62,6 +63,7 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
   const relativeBins = bins.map(([x,y,z]): [number,number,number] => [x,y,z-originZ])
   const relativeWindows = windows.map(([a,b]): [number,number] => [a-originZ,b-originZ])
   const shifted = { ...field, bins: relativeBins,
+    water: (x:number,y:number,z:number) => field.water(x,y,z+originZ),
     sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
   // Erosion can connect the two rings inside a previously disjoint window.
   // In that slab, extract the complete air volume, including the junction.

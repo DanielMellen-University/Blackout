@@ -40,5 +40,5 @@ export function regionalField(world: RegionalNetwork) {
     }
     return air
   }
-  return { sample, bins, binSize, water: () => Infinity }
+  return { sample, bins, binSize, water: (_x: number, _y: number, _z: number) => Infinity }
 }
