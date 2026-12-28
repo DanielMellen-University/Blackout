@@ -22,7 +22,7 @@ export function chamberStation(seed: number, z: number) {
 export function chamberAir(section: ReturnType<typeof chamberStation>, x: number, y: number) {
   const {width,height,end} = section
   const envelope = Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
-  return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance))
+  return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance), stackClearance(x,y,section.distance))
 }
 
 /** A broad ridge with two subordinate peaks. The fast shore lane on its
@@ -53,4 +53,17 @@ function archClearance(x: number, y: number, distance: number) {
   const outer = Math.max(footprint, y-crown)
   const opening = 1-Math.hypot(across/300, (y+195)/276)
   return Math.max(outer, opening*260)
+}
+
+/** A chain of smaller tapering sea stacks leaves alternating slalom gaps.
+ * The east shore remains the fast, clear alternative to the island chain. */
+function stackClearance(x: number, y: number, distance: number) {
+  const index = Math.round((distance-16500)/580)
+  if (index < 0 || index > 6) return Infinity
+  const center = -1610 + (index%2===0 ? 235 : -235)
+  const along = distance-16500-index*580
+  const talus = .10*Math.max(0,-y-100)
+  const radius = 165 + 25*Math.sin(index*2.7) + talus + 9*Math.cos((y+index*43)/48)
+  const radial = Math.hypot(x-center, along*.83)
+  return Math.max(radial-radius, y-(110+95*Math.cos(index*1.8)-.10*Math.abs(x-center)+18*Math.sin(along/84)))
 }
