@@ -1,3 +1,4 @@
+import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
 import { colorRegionalMesh } from './regionalMesh'
 import { regionLength } from './regionalOpening'
@@ -21,7 +22,10 @@ export function streamMesh(seed: number, block: number, local = false) {
   }
   const turns = streamTurns(seed, lo, hi)
   passages.push(...turns)
-  const field = regionalField({ regions, passages })
+  const base = regionalField({ regions, passages })
+  const field = { ...base,
+    sample: (x: number, y: number, z: number) => base.sample(x,y,z) + biomeRelief(seed,x,y,z),
+  }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
   const windows: [number, number][] = []
   for (const { region } of regions) {
