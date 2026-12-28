@@ -22,7 +22,7 @@ export function chamberStation(seed: number, z: number) {
 export function chamberAir(section: ReturnType<typeof chamberStation>, x: number, y: number) {
   const {width,height,end} = section
   const envelope = Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
-  return Math.min(envelope,mountainClearance(x,y,section.distance))
+  return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance))
 }
 
 /** A broad ridge with two subordinate peaks. The fast shore lane on its
@@ -39,4 +39,18 @@ function mountainClearance(x: number, y: number, distance: number) {
 export function basinWater(section: ReturnType<typeof chamberStation>, x: number, y: number) {
   // Positive outside the basin, even when a neighbouring dry arm runs lower.
   return Math.max(y+340, -chamberAir(section,x,y))
+}
+
+/** Two sandstone buttresses support a slanted lintel over the basin floor.
+ * Subtract a rounded through-bore from the mesa, open at both ends. */
+function archClearance(x: number, y: number, distance: number) {
+  const across = x + 1740
+  const along = distance - 5500 - .24*across
+  const buttress = 455 + .16*(80-y) + 21*Math.sin(y/85+along/130)
+  const footprint = (Math.hypot(across/Math.max(140,buttress),along/175)-1)*160
+  const crown = 202 - .00043*across*across - .09*across +
+    26*Math.sin(across/115) + 18*Math.cos(along/82+across/145)
+  const outer = Math.max(footprint, y-crown)
+  const opening = 1-Math.hypot(across/300, (y+195)/276)
+  return Math.max(outer, opening*260)
 }

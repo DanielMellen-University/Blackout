@@ -16,3 +16,10 @@ it('forces a lateral choice around the tall ridge but keeps both flanks open', (
   expect(chamberAir(station,-2450,100)).toBeGreaterThan(80)
   expect(chamberAir(station,-820,100)).toBeGreaterThan(80)
 })
+
+it('leaves the arch bore and crown open with a solid lintel between', () => {
+  const station = chamberStation(219,-500)
+  expect(chamberAir(station,-1740,-160)).toBeGreaterThan(120)
+  expect(chamberAir(station,-1740,130)).toBeLessThan(-30)
+  expect(chamberAir(station,-1740,300)).toBeGreaterThan(60)
+})
