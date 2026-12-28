@@ -9,3 +9,10 @@ it('keeps a continuous 24 km direct crossing inside the side basin', () => {
     }
   }
 })
+
+it('forces a lateral choice around the tall ridge but keeps both flanks open', () => {
+  const station=chamberStation(219,5200)
+  expect(chamberAir(station,-1810,100)).toBeLessThan(0)
+  expect(chamberAir(station,-2450,100)).toBeGreaterThan(80)
+  expect(chamberAir(station,-820,100)).toBeGreaterThan(80)
+})

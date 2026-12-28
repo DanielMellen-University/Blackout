@@ -21,5 +21,17 @@ export function chamberStation(seed: number, z: number) {
 
 export function chamberAir(section: ReturnType<typeof chamberStation>, x: number, y: number) {
   const {width,height,end} = section
-  return Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
+  const envelope = Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
+  return Math.min(envelope,mountainClearance(x,y,section.distance))
+}
+
+/** A broad ridge with two subordinate peaks. The fast shore lane on its
+ * east side stays open at aircraft height throughout the crossing. */
+function mountainClearance(x: number, y: number, distance: number) {
+  const ridge = Math.abs(x+1810+125*Math.sin(distance/640))
+  const crest = Math.max(0, 1-Math.abs(distance-11200)/2600,
+    .73-Math.abs(distance-9400)/1500, .82-Math.abs(distance-13000)/1700)
+  const ravine = 58*Math.sin(.009*x+.003*distance) + 35*Math.sin(.014*x-.004*distance)
+  const shoulder = Math.max(0, 1040-ridge*1.36+ravine*Math.min(1,Math.max(0,(ridge-140)/220)))
+  return y+620-crest*shoulder
 }
