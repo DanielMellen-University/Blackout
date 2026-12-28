@@ -10,7 +10,7 @@ import { streamArms } from './streamArms'
 
 /** Polygonize only cells owned by this slab. Neighbor arms contribute to the
  * field on either side of a shared plane, so the plane is never capped. */
-export function streamMesh(seed: number, block: number, local = false) {
+export function streamMesh(seed: number, block: number, local = false, biomes = false) {
   const lo = block * streamBlockLength, hi = lo + streamBlockLength
   // The widest station is 365 m. Include its support and the 128 m field margin.
   const first = Math.floor((lo - 512) / regionLength)
@@ -24,7 +24,7 @@ export function streamMesh(seed: number, block: number, local = false) {
   const turns = streamTurns(seed, lo, hi)
   passages.push(...turns)
   const base = regionalField({ regions, passages })
-  const field = { ...base,
+  const field = !biomes ? base : { ...base,
     sample: (x: number, y: number, z: number) => base.sample(x,y,z) + biomeRelief(seed,x,y,z),
   }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
@@ -53,7 +53,7 @@ export function streamMesh(seed: number, block: number, local = false) {
     if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
     surface = buildRegionalShells(shifted, [])
   }
-  const mesh = colorRegionalMesh(surface, originZ, seed)
+  const mesh = colorRegionalMesh(surface, originZ, biomes ? seed : undefined)
   const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
   for (let i = 0; i < positions.count; i++) {
     const z = positions.getZ(i) + originZ

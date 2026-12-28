@@ -17,7 +17,7 @@ it('opens angular vaults within the meshing support margin', () => {
 })
 
 it('extracts the joined opening in initial Launch slab minus three', () => {
-  const mesh = streamMesh(219,-3,true)
+  const mesh = streamMesh(219,-3,true,true)
   expect(mesh.geometry.boundingBox!.min.z).toBe(0)
   expect(mesh.geometry.boundingBox!.max.z).toBe(512)
   mesh.geometry.dispose()

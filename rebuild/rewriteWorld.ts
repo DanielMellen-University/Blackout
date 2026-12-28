@@ -31,7 +31,8 @@ const adjacent:Record<ForkPassage,ForkPassage[]>={
 export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=true,_low=false){
   const params=new URLSearchParams(location.search)
   const playtest=import.meta.env.MODE==='biome-playtest'
-  const streaming=playtest || params.get('network')==='regional'
+  const biomes=playtest || import.meta.env.DEV && params.get('network')==='biomes'
+  const streaming=biomes || params.get('network')==='regional'
   const regional=streaming || params.get('network')==='bounded'
   const seed=regional?(requestedSeed??forkSeed):forkSeed
   const contracts=regional && !streaming?[-1,0,1].map(id=>regionContract(seed,id)):null
@@ -49,7 +50,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
-  const stream=streaming?streamRuntime(seed,land,material,workers,!playtest&&params.get('streamReference')==='1'?14000:6500,!playtest&&params.get('streamReference')==='1'):null
+  const stream=streaming?streamRuntime(seed,land,material,workers,!playtest&&params.get('streamReference')==='1'?14000:6500,!playtest&&params.get('streamReference')==='1',biomes):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
     if(stream){

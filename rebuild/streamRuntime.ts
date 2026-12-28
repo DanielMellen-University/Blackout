@@ -11,13 +11,13 @@ import { streamContact } from './streamContact'
 
 const mib = 1024 * 1024
 const limits = { workers: 2, active: 8 * mib, ready: 12 * mib, packet: 4 * mib }
-const revision = 1
 
 export function streamRuntime(seed: number, land: Scene, material: MeshLambertMaterial,
-  workers = true, visibility = 6500, reference = false) {
+  workers = true, visibility = 6500, reference = false, biomes = false) {
+  const revision = biomes ? 2 : 1
   const pool = streamWorkerPool()
   const jobs = streamJobs(seed, revision, limits, workers ? pool.start : (job, accept) => {
-    accept(packStreamMesh(job, streamMesh(seed, job.block, true))); return () => {}
+    accept(packStreamMesh(job, streamMesh(seed, job.block, true, biomes))); return () => {}
   })
   const residentLimit=(reference?360:144)*mib
   const cache = streamResident<StreamSurface>(residentLimit)
@@ -102,7 +102,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
         jobs.discard(block)
         synchronousLoads++
         packet = packStreamMesh({ seed, block, revision, epoch: jobs.stats().epoch, serial: 0 },
-          streamMesh(seed, block, true))
+          streamMesh(seed, block, true, biomes))
       }
       if (!install(packet)) throw new Error('Contact working set exceeds resident budget')
     }
