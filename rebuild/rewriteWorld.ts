@@ -72,7 +72,14 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
         vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
         stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
         ${stream?'stone *= 1.-smoothstep(max(0.,streamFineRadius-800.),max(1.,streamFineRadius),abs(p.z-streamObserverZ));':''}
-        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);`)
+        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);
+        ${biomes?`
+        float wet = 1.-smoothstep(.008,.035,length(vColor.rgb-vec3(.036,.27,.36)));
+        float wave = .5+.5*sin(p.x*.051+p.z*.019+1.6*sin(p.z*.026));
+        float swell = .5+.5*sin(p.z*.007-p.x*.013);
+        float resolve = 1.-smoothstep(900.,3500.,abs(p.z-streamObserverZ));
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.81,.89,.95)+
+          vec3(.33,.24,.17)*swell+.14*wave*resolve,wet);`:''}`)
   }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
   lamp.position.set(-.5,1,-.6)
