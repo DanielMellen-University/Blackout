@@ -24,7 +24,7 @@ export function chamberAir(section: ReturnType<typeof chamberStation>, x: number
   const {width,height,end} = section
   const envelope = Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
   return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance), stackClearance(x,y,section.distance),
-    crystalPierClearance(section,x,y))
+    crystalPierClearance(section,x,y), headlandClearance(x,y,section.distance))
 }
 
 /** A broad ridge with two subordinate peaks. The fast shore lane on its
@@ -83,4 +83,15 @@ function crystalPierClearance(section: ReturnType<typeof chamberStation>, x: num
   const face = Math.max(Math.abs(dx), Math.abs(.5*dx+.866*dz), Math.abs(.5*dx-.866*dz))
   const top = -590+section.crystal*(1130+65*Math.cos(row))
   return Math.max(face-160-.08*Math.max(0,-y), y-top+.45*face)
+}
+
+/** An undercut headland hides the island shore on approach. Low pilots can
+ * see under the shelf, while the eastern and outer lines pass either end. */
+function headlandClearance(x: number, y: number, distance: number) {
+  const dx = x+2070
+  const dz = distance-14500-.24*dx
+  const shelf = Math.hypot(dx/610,dz/220)
+  const pedestal = Math.hypot((dx+210)/340,dz/170)
+  const cap = Math.max((shelf-1)*220, y-285+.12*dx, 85-y+.09*dx)
+  return Math.min(cap,Math.max((pedestal-1)*170, y-200))
 }

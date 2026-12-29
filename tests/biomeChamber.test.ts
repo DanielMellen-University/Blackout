@@ -42,3 +42,10 @@ it('grows tilted crystal piers in the alien province while preserving both flank
     expect(chamberAir(crystalline,axis+340,height)).toBeGreaterThan(30)
   }
 })
+
+it('opens a low sightline beneath the headland and a fast line on the east shore', () => {
+  const section=chamberStation(219,8500)
+  expect(chamberAir(section,-1770,175)).toBeLessThan(-35)
+  expect(chamberAir(section,-1770,-75)).toBeGreaterThan(80)
+  expect(chamberAir(section,-850,175)).toBeGreaterThan(100)
+})
