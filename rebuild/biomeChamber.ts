@@ -1,3 +1,4 @@
+import { crystalFraction } from './biomeProvince'
 import { regionLength } from './regionalOpening'
 
 const cycle = 12 * regionLength
@@ -16,13 +17,14 @@ export function chamberStation(seed: number, z: number) {
   const wave = Math.sin(distance/1900 + seed*.39)
   const width = 125 + open*(1360 + 160*wave)
   return { end, width, height: 115 + open*(490+90*wave), x: -680-730*open,
-    y: -120 + 90*open, distance }
+    y: -120 + 90*open, distance, crystal: crystalFraction(seed,z) }
 }
 
 export function chamberAir(section: ReturnType<typeof chamberStation>, x: number, y: number) {
   const {width,height,end} = section
   const envelope = Math.min(end, height*(1-Math.hypot((x-section.x)/width, (y-section.y)/height)))
-  return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance), stackClearance(x,y,section.distance))
+  return Math.min(envelope,mountainClearance(x,y,section.distance), archClearance(x,y,section.distance), stackClearance(x,y,section.distance),
+    crystalPierClearance(section,x,y))
 }
 
 /** A broad ridge with two subordinate peaks. The fast shore lane on its
@@ -69,4 +71,16 @@ function stackClearance(x: number, y: number, distance: number) {
   const radius = 165 + 25*Math.sin(index*2.7) + talus + 9*Math.cos((y+index*43)/48)
   const radial = Math.hypot(x-center, along*.83)
   return Math.max(radial-radius, y-(110+95*Math.cos(index*1.8)-.10*Math.abs(x-center)+18*Math.sin(along/84)))
+}
+
+/** Tilted mineral piers grow from the outer shelf as beds turn crystalline.
+ * Their six faces rotate with the seam direction. The eastern shore stays clear. */
+function crystalPierClearance(section: ReturnType<typeof chamberStation>, x: number, y: number) {
+  const row = Math.round((section.distance-3000)/1850)
+  if (section.crystal <= 0 || row < 0 || row > 9) return Infinity
+  const dx = x+2260-100*Math.sin(row*2.1)-.27*y
+  const dz = section.distance-3000-1850*row+.17*y
+  const face = Math.max(Math.abs(dx), Math.abs(.5*dx+.866*dz), Math.abs(.5*dx-.866*dz))
+  const top = -590+section.crystal*(1130+65*Math.cos(row))
+  return Math.max(face-160-.08*Math.max(0,-y), y-top+.45*face)
 }

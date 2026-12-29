@@ -30,3 +30,15 @@ it('connects the two mouths of the mountain gallery below its solid roof', () =>
     expect(chamberAir(section,x,-38-.075*(x+1810))).toBeGreaterThan(70)
   expect(chamberAir(section,-1810,210)).toBeLessThan(-40)
 })
+
+it('grows tilted crystal piers in the alien province while preserving both flanks', () => {
+  const section = chamberStation(57,-3000)
+  const crystalline = { ...section, crystal: 1 }
+  const sandstone = { ...section, crystal: 0 }
+  for (const height of [-150,0,190]) {
+    const axis = -2260+.27*height
+    expect(chamberAir(crystalline,axis,height)).toBeLessThan(-75)
+    expect(chamberAir(sandstone,axis,height)).toBeGreaterThan(30)
+    expect(chamberAir(crystalline,axis+340,height)).toBeGreaterThan(30)
+  }
+})
