@@ -14,13 +14,19 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
   const gates = streamGates(packet.seed, packet.block)
   const axialGates = gates.filter(gate => !gate.axis)
   for (const gate of axialGates) gate.center.z -= packet.originZ
-  fitRegionalApertures(axialGates, geometry)
+  fitRegionalApertures(axialGates, geometry, packet.revision >= 2)
   for (const gate of axialGates) gate.center.z += packet.originZ
   let apertureBytes = 0
+  const packed = new Map<NonNullable<typeof gates[number]["section"]>,Float64Array>()
   for (const gate of gates) {
     if (!gate.section) continue
-    gate.packedSection = Float64Array.from(gate.section.flat())
-    apertureBytes += gate.packedSection.byteLength
+    let edges = packed.get(gate.section)
+    if (!edges) {
+      edges = Float64Array.from(gate.section.flat())
+      packed.set(gate.section,edges)
+      apertureBytes += edges.byteLength
+    }
+    gate.packedSection = edges
     delete gate.section
   }
   const local = indexForkSurface(geometry, packet.water, true)
