@@ -77,7 +77,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
   lamp.position.set(-.5,1,-.6)
   land.add(lamp,new T.HemisphereLight(0xd4e9ff,0xc7997f,1.65))
-  land.background=new T.Color(0x242326)
+  land.background=new T.Color(biomes ? 0x383337 : 0x242326)
   land.fog=new T.FogExp2(0x383337,.00033)
   let geometry:T.BufferGeometry,contacts:ReturnType<typeof indexForkSurface>
   let draws:ReturnType<typeof createForkDraw>,submitted=0,drawCalls=0
