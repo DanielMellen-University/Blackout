@@ -28,7 +28,12 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
   const stations = new Map<number, ReturnType<typeof chamberStation>>()
   function section(z: number) {
     let station = stations.get(z)
-    if (!station) { station = chamberStation(seed,z); stations.set(z,station) }
+    if (!station) {
+      station = chamberStation(seed,z)
+      // Keep only the 17 regular 32 m sampling planes. Interpolated material
+      // and boundary probes otherwise retain a station for every distinct z.
+      if (z >= lo && z <= hi && z % 32 === 0) stations.set(z, station)
+    }
     return station
   }
   const field = !biomes ? base : { ...base,
