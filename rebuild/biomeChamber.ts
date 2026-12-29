@@ -70,7 +70,13 @@ function stackClearance(x: number, y: number, distance: number) {
   const talus = .10*Math.max(0,-y-100)
   const radius = 165 + 25*Math.sin(index*2.7) + talus + 9*Math.cos((y+index*43)/48)
   const radial = Math.hypot(x-center, along*.83)
-  return Math.max(radial-radius, y-(110+95*Math.cos(index*1.8)-.10*Math.abs(x-center)+18*Math.sin(along/84)))
+  // A lower companion to every other stack narrows the inside line. Each
+  // pair is offset along the shore so its gap opens visibly on approach.
+  const companion = index % 2 === 0
+    ? Math.max(Math.hypot(x-center+490, (along-80)*.94)-128-talus,
+        y-38+.13*Math.abs(x-center+490))
+    : Infinity
+  return Math.min(companion, Math.max(radial-radius, y-(110+95*Math.cos(index*1.8)-.10*Math.abs(x-center)+18*Math.sin(along/84))))
 }
 
 /** Tilted mineral piers grow from the outer shelf as beds turn crystalline.

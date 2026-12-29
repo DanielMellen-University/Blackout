@@ -49,3 +49,11 @@ it('opens a low sightline beneath the headland and a fast line on the east shore
   expect(chamberAir(section,-1770,-75)).toBeGreaterThan(80)
   expect(chamberAir(section,-850,175)).toBeGreaterThan(100)
 })
+
+it('leaves a flyable slot between staggered stacks and a wide bypass', () => {
+  const section=chamberStation(219,10580)
+  expect(chamberAir(section,-1865,-75)).toBeLessThan(-60)
+  expect(chamberAir(section,-1375,-75)).toBeLessThan(-60)
+  expect(chamberAir(section,-1610,-75)).toBeGreaterThan(60)
+  expect(chamberAir(section,-850,-75)).toBeGreaterThan(160)
+})
