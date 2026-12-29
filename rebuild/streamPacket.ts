@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three'
-import type { streamMesh } from './streamMesh'
+import { streamMesh } from './streamMesh'
 import { streamBlockKey } from './streamBlock'
 
 export type StreamRequest = { seed: number, block: number, revision: number, epoch: number, serial: number, maxPacketBytes?: number }
@@ -8,8 +8,21 @@ export type StreamPacket = ReturnType<typeof packStreamMesh>
 export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof streamMesh>) {
   const { geometry, water, metrics } = built
   const attributes = geometry.attributes
+  // Each detailed slab carries two low-resolution neighbours 7.68 km away.
+  // Their positions are local to their own slab. They supply distant terrain
+  // only; all contact and passage gates keep using the full-resolution mesh.
+  const horizon = request.revision === 2 ? [-15,15].map(offset => {
+    const block = request.block + offset
+    const far = streamMesh(request.seed,block,true,true,true)
+    const arrays = far.geometry.attributes
+    const shell = { block, position: arrays.position!.array as Float32Array,
+      normal: arrays.normal!.array as Float32Array, color: arrays.color!.array as Float32Array,
+      index: far.geometry.index!.array as Uint16Array | Uint32Array }
+    far.geometry.dispose()
+    return shell
+  }) : []
   return {
-    ...request, originZ: built.originZ, key: streamBlockKey(request.seed, request.block, 'surface', request.revision),
+    horizon, ...request, originZ: built.originZ, key: streamBlockKey(request.seed, request.block, 'surface', request.revision),
     position: attributes.position!.array as Float32Array,
     normal: attributes.normal!.array as Float32Array,
     color: attributes.color!.array as Float32Array,
@@ -19,7 +32,7 @@ export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof 
 }
 
 export function streamBuffers(packet: StreamPacket) {
-  return [packet.position, packet.normal, packet.color, packet.index, packet.water]
+  return [packet.position, packet.normal, packet.color, packet.index, packet.water, ...packet.horizon.flatMap(s => [s.position,s.normal,s.color,s.index])]
 }
 
 export function packetBytes(packet: StreamPacket) {

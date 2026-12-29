@@ -15,7 +15,7 @@ const limits = { workers: 2, active: 8 * mib, ready: 12 * mib, packet: 4 * mib }
 
 export function streamRuntime(seed: number, land: Scene, material: MeshLambertMaterial,
   workers = true, visibility = 6500, reference = false, biomes = false) {
-  const revision = biomes ? 2 : 1
+  const revision = biomes ? (reference ? 3 : 2) : 1
   const pool = streamWorkerPool()
   const jobs = streamJobs(seed, revision, limits, workers ? pool.start : (job, accept) => {
     accept(packStreamMesh(job, streamMesh(seed, job.block, true, biomes))); return () => {}
@@ -88,6 +88,13 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
       }
       jobs.request(block)
       measureBudget()
+    }
+    if (biomes && !reference) {
+      const drawn = new Set<number>()
+      for (const surface of cache.records.values()) for (const shell of surface.horizon) {
+        shell.mesh.visible = !cache.records.has(shell.block) && !drawn.has(shell.block)
+        drawn.add(shell.block)
+      }
     }
     cache.touch(streamBlockAt(z))
     observerZ.value = z

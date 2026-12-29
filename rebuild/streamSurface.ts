@@ -1,9 +1,9 @@
-import { MeshLambertMaterial, Vector3 } from 'three'
+import { BufferGeometry, BufferAttribute, Mesh, MeshLambertMaterial, Vector3 } from 'three'
 import { streamGates } from './streamGates'
 import { fitRegionalApertures } from './regionalApertures'
 import { indexForkSurface } from './rewriteContact'
 import { createForkDraw } from './rewriteDraw'
-import { packetBytes, unpackStreamMesh, type StreamPacket } from './streamPacket'
+import { streamBuffers, packetBytes, unpackStreamMesh, type StreamPacket } from './streamPacket'
 
 export type StreamSurface = ReturnType<typeof streamSurface>
 
@@ -41,14 +41,28 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
   }
   const draws = createForkDraw(geometry, material)
   draws.group.position.z = packet.originZ
+  let horizonBytes = 0, horizonTriangles = 0
+  const horizon = packet.horizon.map(shell => {
+    const geometry = new BufferGeometry()
+    for (const name of ['position','normal','color'] as const)
+      geometry.setAttribute(name,new BufferAttribute(shell[name],3))
+    geometry.setIndex(new BufferAttribute(shell.index,1))
+    geometry.computeBoundingSphere()
+    const mesh = new Mesh(geometry,material)
+    mesh.position.z = 512*(shell.block-packet.block)
+    draws.group.add(mesh)
+    horizonBytes += shell.position.byteLength+shell.normal.byteLength+shell.color.byteLength+shell.index.byteLength
+    horizonTriangles += shell.index.length/3
+    return { block:shell.block, mesh }
+  })
   const vertices = packet.position.byteLength + packet.normal.byteLength + packet.color.byteLength
   const cpuBytes = apertureBytes + packetBytes(packet) + contacts.cellBytes + draws.indexBytes
-  const gpuBytes = vertices + draws.indexBytes
+  const gpuBytes = vertices + draws.indexBytes + horizonBytes
   let digest:string|undefined
   function signature(){
     if(digest)return digest
     let hash=2166136261
-    for(const array of [packet.position,packet.normal,packet.color,packet.index,packet.water])
+    for(const array of streamBuffers(packet))
       for(const byte of new Uint8Array(array.buffer,array.byteOffset,array.byteLength))hash=Math.imul(hash^byte,16777619)
     return digest=(hash>>>0).toString(16).padStart(8,'0')
   }
@@ -57,10 +71,11 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
     if (disposed) return
     disposed = true
     draws.group.removeFromParent()
+    for (const part of horizon) part.mesh.geometry.dispose()
     draws.dispose()
     geometry.dispose()
     draws.group.clear()
   }
-  return { block: packet.block, key: packet.key, serial:packet.serial,signature, geometry, contacts, gates, draws, dispose,
-    apertureBytes, cpuBytes, gpuBytes, bytes: cpuBytes + gpuBytes, triangles: packet.water.length }
+  return { block: packet.block, key: packet.key, serial:packet.serial,signature, horizon, geometry, contacts, gates, draws, dispose,
+    apertureBytes, cpuBytes, gpuBytes, bytes: cpuBytes + gpuBytes, triangles: packet.water.length + horizonTriangles }
 }

@@ -11,7 +11,7 @@ import { streamArms } from './streamArms'
 
 /** Polygonize only cells owned by this slab. Neighbor arms contribute to the
  * field on either side of a shared plane, so the plane is never capped. */
-export function streamMesh(seed: number, block: number, local = false, biomes = false) {
+export function streamMesh(seed: number, block: number, local = false, biomes = false, silhouette = false) {
   const lo = block * streamBlockLength, hi = lo + streamBlockLength
   // The widest station is 365 m. Include its support and the 128 m field margin.
   const first = Math.floor((lo - 512) / regionLength)
@@ -73,7 +73,7 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
   // Erosion can connect the two rings inside a previously disjoint window.
   // In that slab, extract the complete air volume, including the junction.
   let surface
-  try { surface = buildRegionalShells(shifted, relativeWindows) }
+  try { surface = buildRegionalShells(shifted, silhouette ? [] : relativeWindows, false, silhouette ? 128 : 32) }
   catch (error) {
     if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
     surface = buildRegionalShells(shifted, [])
