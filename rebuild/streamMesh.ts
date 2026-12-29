@@ -79,9 +79,13 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     const z = positions.getZ(i) + originZ
     if (z !== lo && z !== hi) continue
     const x = positions.getX(i), y = positions.getY(i)
-    const dx = field.sample(x + 1, y, z) - field.sample(x - 1, y, z)
-    const dy = field.sample(x, y + 1, z) - field.sample(x, y - 1, z)
-    const dz = field.sample(x, y, z + 1) - field.sample(x, y, z - 1)
+    // The polygonizer clips rock air with the water half-space. Use that
+    // identical field for boundary gradients, including wet shore vertices.
+    const sample = biomes ? (a:number,b:number,c:number) =>
+      Math.min(field.sample(a,b,c),field.water(a,b,c)) : field.sample
+    const dx = sample(x + 1, y, z) - sample(x - 1, y, z)
+    const dy = sample(x, y + 1, z) - sample(x, y - 1, z)
+    const dz = sample(x, y, z + 1) - sample(x, y, z - 1)
     const length = Math.hypot(dx, dy, dz)
     if (length) normals.setXYZ(i, dx / length, dy / length, dz / length)
   }
