@@ -1,3 +1,4 @@
+import { biomePlaytest, biomeReference } from './biomePlaytest'
 import * as T from 'three'
 import {setGroundHeightSampler} from '../src/world/ground'
 import {habitatLaunch,habitatScale} from './habitatDynamics'
@@ -30,7 +31,7 @@ const adjacent:Record<ForkPassage,ForkPassage[]>={
  * Only terrain vertices and the terrain-only lens use calibrated metres. */
 export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=true,_low=false){
   const params=new URLSearchParams(location.search)
-  const playtest=import.meta.env.MODE==='biome-playtest'
+  const playtest=biomePlaytest
   const biomes=playtest || import.meta.env.DEV && params.get('network')==='biomes'
   const streaming=biomes || params.get('network')==='regional'
   const regional=streaming || params.get('network')==='bounded'
@@ -50,7 +51,8 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
-  const stream=streaming?streamRuntime(seed,land,material,workers,!playtest&&params.get('streamReference')==='1'?14000:6500,!playtest&&params.get('streamReference')==='1',biomes):null
+  const extended=biomeReference||!playtest&&params.get('streamReference')==='1'
+  const stream=streaming?streamRuntime(seed,land,material,workers,extended?14000:6500,extended,biomes):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
     if(stream){
@@ -190,7 +192,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto}
   }
-  function snapshot(){return {seed,representation:stream?'streaming':network?'regional':representation,passage,passages,
+  function snapshot(){return {...(playtest?{terrainLens:{position:lens.position.toArray(),projection:lens.projectionMatrix.toArray(),view:lens.matrixWorldInverse.toArray()}}:{}),seed,representation:stream?'streaming':network?'regional':representation,passage,passages,
     ...(stream?{...history.snapshot(),stream:stream.stats()}:{}),
     ...(network?{...history.snapshot(),passages:network.passages.map(p=>p.id),repairAttempt:network.attempt}:{}),worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws?.parts??0,drawIndexBytes:draws?.indexBytes??0}}
   function dispose(){stream?.reset();worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}

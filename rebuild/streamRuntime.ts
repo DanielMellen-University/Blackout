@@ -1,3 +1,4 @@
+import { observeBiomes } from './biomePlaytest'
 import { MeshLambertMaterial, Scene } from 'three'
 import { streamBlockAt } from './streamBlock'
 import { streamDetail } from './streamDetail'
@@ -26,7 +27,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   const detail = streamDetail(), fineRadius = { value: 0 }, observerZ = { value: 0 }
   let lastZ = NaN, lastVelocity = 0, lastPlan = streamDemand(0, 0, 2000, visibility)
   let pinned = new Set<number>()
-  const trace = typeof location !== 'undefined' && new URLSearchParams(location.search).get('previewStats')==='1'
+  const trace = observeBiomes || typeof location !== 'undefined' && new URLSearchParams(location.search).get('previewStats')==='1'
   function signal(detail: Record<string,unknown>) {
     if(trace) window.dispatchEvent(new CustomEvent('blackout-stream-evidence',{detail}))
   }
