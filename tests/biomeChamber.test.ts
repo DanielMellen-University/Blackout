@@ -2,7 +2,11 @@ import { expect,it } from 'vitest'
 import { chamberAir,chamberStation } from '../rebuild/biomeChamber'
 
 it('keeps a continuous 24 km direct crossing inside the side basin', () => {
-  for (const seed of [0,219,811]) for (const offset of [-72000,0,72000]) {
+  for (const seed of [0,219,811]) for (const cycle of [-1,0,1]) {
+    const origin=cycle*72000-6000
+    const inlet=[0,6000,12000].find(offset=>Math.abs(chamberStation(seed,origin+offset).distance)<1e-6)!
+    expect(inlet).toBeDefined()
+    const offset=cycle*72000+inlet
     for (let z=-5900;z<=17900;z+=50) {
       const station=chamberStation(seed,z+offset)
       expect(chamberAir(station,-680,-120)).toBeGreaterThan(45)
@@ -56,4 +60,10 @@ it('leaves a flyable slot between staggered stacks and a wide bypass', () => {
   expect(chamberAir(section,-1375,-75)).toBeLessThan(-60)
   expect(chamberAir(section,-1610,-75)).toBeGreaterThan(60)
   expect(chamberAir(section,-850,-75)).toBeGreaterThan(160)
+})
+
+it('varies the inlet region on later circuits while preserving the launch basin', () => {
+  const seeds=[0,57,219,811]
+  expect(seeds.every(seed=>chamberStation(seed,-6000).distance===0)).toBe(true)
+  expect(new Set(seeds.map(seed=>chamberStation(seed,66000).distance)).size).toBeGreaterThan(1)
 })

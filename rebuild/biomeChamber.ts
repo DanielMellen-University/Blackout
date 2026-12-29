@@ -11,7 +11,12 @@ const smooth = (value: number) => {
 /** A 24 km side basin rejoins the lower network collar at each end.
  * The inlet and outlet coincide with shared region boundary planes. */
 export function chamberStation(seed: number, z: number) {
-  const distance = z + regionLength - cycle*Math.floor((z+regionLength)/cycle)
+  const cycleIndex = Math.floor((z+regionLength)/cycle)
+  const seedPhase = Math.imul(seed ^ cycleIndex, 0x45d9f3b) >>> 0
+  // Keep the authored launch crossing. Later basin collars occur one region
+  // earlier or later within the surrounding twelve-region interval.
+  const inletShift = cycleIndex === 0 ? 0 : (seedPhase % 3)*regionLength
+  const distance = z + regionLength - cycle*cycleIndex - inletShift
   const end = Math.min(distance, crossing-distance)
   const open = smooth(end/1800)
   const wave = Math.sin(distance/1900 + seed*.39)
