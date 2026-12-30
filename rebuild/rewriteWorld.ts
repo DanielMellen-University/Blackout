@@ -65,21 +65,25 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 forkPosition;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p = forkPosition;
-        float bedding = p.y + 0.08*p.x + 9.0*sin(p.z*.007) + 4.0*sin(p.x*.024+p.z*.012);
-        float layer = smoothstep(.28,.76,sin(bedding*.23+.8*sin(bedding*.7)));
         float stone = smoothstep(.0,.12,diffuseColor.r-diffuseColor.b);
-        float throat = smoothstep(4700.,5550.,p.z)*(1.-smoothstep(-50.,170.,p.x));
-        vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
-        stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
         ${stream?'stone *= 1.-smoothstep(max(0.,streamFineRadius-800.),max(1.,streamFineRadius),abs(p.z-streamObserverZ));':''}
-        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);
+        if (stone > 0.) {
+          float bedding = p.y + 0.08*p.x + 9.0*sin(p.z*.007) + 4.0*sin(p.x*.024+p.z*.012);
+          float layer = smoothstep(.28,.76,sin(bedding*.23+.8*sin(bedding*.7)));
+          float throat = smoothstep(4700.,5550.,p.z)*(1.-smoothstep(-50.,170.,p.x));
+          vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
+          stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
+          diffuseColor.rgb *= mix(vec3(1.),stratum,stone);
+        }
         ${biomes?`
         float wet = 1.-smoothstep(.008,.035,length(vColor.rgb-vec3(.036,.27,.36)));
-        float wave = .5+.5*sin(p.x*.051+p.z*.019+1.6*sin(p.z*.026));
-        float swell = .5+.5*sin(p.z*.007-p.x*.013);
-        float resolve = 1.-smoothstep(900.,3500.,abs(p.z-streamObserverZ));
-        diffuseColor.rgb *= mix(vec3(1.),vec3(.81,.89,.95)+
-          vec3(.33,.24,.17)*swell+.14*wave*resolve,wet);`:''}`)
+        if (wet > 0.) {
+          float wave = .5+.5*sin(p.x*.051+p.z*.019+1.6*sin(p.z*.026));
+          float swell = .5+.5*sin(p.z*.007-p.x*.013);
+          float resolve = 1.-smoothstep(900.,3500.,abs(p.z-streamObserverZ));
+          diffuseColor.rgb *= mix(vec3(1.),vec3(.81,.89,.95)+
+            vec3(.33,.24,.17)*swell+.14*wave*resolve,wet);
+        }`:''}`)
   }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
   lamp.position.set(-.5,1,-.6)
