@@ -1,0 +1,1 @@
+function e(e,t=e,n=e.water??(()=>0)){let r=(e,r)=>Math.max(t(e,r),n(e,r));return{height:e,surface:r,agl:(e,t,n)=>t-r(e,n),isWater:(e,r)=>t(e,r)<=n(e,r),sampleMany(e,t){if(e.length%2||t.length<e.length/2)throw RangeError(`Expected x,z pairs and space for one height per pair`);for(let n=0;n<e.length;n+=2)t[n/2]=r(e[n],e[n+1])}}}export{e as t};

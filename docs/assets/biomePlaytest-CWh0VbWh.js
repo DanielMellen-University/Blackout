@@ -1,0 +1,1 @@
+var e=typeof window<`u`&&Reflect.get(window,`blackoutObserveBiomes`)===!0;export{e as t};
