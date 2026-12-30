@@ -78,7 +78,9 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
     surface = buildRegionalShells(shifted, [])
   }
-  const mesh = colorRegionalMesh(surface, originZ, biomes ? seed : undefined)
+  const seamWater = biomes ? (x:number,y:number,z:number) => z === lo || z === hi
+    ? field.water(x,y,z) < field.sample(x,y,z) : undefined : undefined
+  const mesh = colorRegionalMesh(surface, originZ, biomes ? seed : undefined, seamWater)
   const positions = mesh.geometry.getAttribute('position'), normals = mesh.geometry.getAttribute('normal')
   for (let i = 0; i < positions.count; i++) {
     const z = positions.getZ(i) + originZ

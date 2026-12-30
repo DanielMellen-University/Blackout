@@ -15,7 +15,8 @@ export function regionalMesh(world: RegionalNetwork, reverseBlocks=false) {
   return colorRegionalMesh(mesh)
 }
 
-export function colorRegionalMesh(mesh: ReturnType<typeof buildRegionalShells>, originZ = 0, seed?: number) {
+export function colorRegionalMesh(mesh: ReturnType<typeof buildRegionalShells>, originZ = 0, seed?: number,
+  seamWater?: (x:number,y:number,z:number) => boolean | undefined) {
   const points = mesh.geometry.attributes.position!, colors = mesh.geometry.attributes.color!
   for (let i=0; i<points.count; i++) {
     const x=points.getX(i), y=points.getY(i), z=points.getZ(i)+originZ
@@ -37,12 +38,18 @@ export function colorRegionalMesh(mesh: ReturnType<typeof buildRegionalShells>, 
       red*layer + (1-crystal)*(.20*bed+.18*cap),
       green*layer + .10*cap - .09*(1-crystal)*(1-bed),
       blue*layer + .14*cap - .13*(1-crystal)*bed)
+    if (seamWater?.(x,y,z)) colors.setXYZ(i,.036,.27,.36)
   }
   const faces = mesh.geometry.getIndex()!
   for (let face = 0; face < mesh.water.length; face++) {
     if (!mesh.water[face]) continue
-    for (let corner = 0; corner < 3; corner++)
-      colors.setXYZ(faces.getX(face*3+corner), .036, .27, .36)
+    for (let corner = 0; corner < 3; corner++) {
+      const i=faces.getX(face*3+corner)
+      // A boundary vertex has only this slab's incident faces. Both owners
+      // instead classify its water material at the shared world coordinate.
+      if (seamWater?.(points.getX(i),points.getY(i),points.getZ(i)+originZ) === undefined)
+        colors.setXYZ(i,.036,.27,.36)
+    }
   }
   return mesh
 }
