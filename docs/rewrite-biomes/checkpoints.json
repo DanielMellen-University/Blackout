@@ -1,0 +1,510 @@
+[
+  {
+    "checkpoint": 1,
+    "commit": "0a71ce0d4676bd0a9b1946710b7f32c4a0afd98b",
+    "tree": "aef5a8aa214bc5fc7b89f31dbd80f14e460cd115",
+    "subject": "Blend seeded mineral provinces across regional boundaries",
+    "verification": {
+      "kind": "fresh historical recheck",
+      "tests": 474,
+      "files": 103,
+      "evidenceSHA256": {
+        "build.log": "7c32d8a546f276fcf6314c7705fc02d15fa0cdd07a03dff8a1329cb0b571d8aa",
+        "tests.log": "aa5f81061aea59d07fd09f4bc5aa7e1e5f2a6ac8999f0b53945a6e8c155d488d"
+      }
+    }
+  },
+  {
+    "checkpoint": 2,
+    "commit": "d5afd0553079a8ed9684d988eed75e43d0dbc0fc",
+    "tree": "dea05544ee23588db5e996a80e69d570b7c534cc",
+    "subject": "Erode folded sandstone beds around the validated passages",
+    "verification": {
+      "kind": "fresh historical recheck",
+      "tests": 475,
+      "files": 104,
+      "evidenceSHA256": {
+        "build.log": "d2cf3dfa6d5d961c6356609c8a4fc8f0d53a0eecab28953e48bd4829dfce5059",
+        "tests.log": "daa94fada38ac536a4e4a7986f55155d23c029ee606f0e7da4d71b6dd157c7b5"
+      }
+    }
+  },
+  {
+    "checkpoint": 3,
+    "commit": "03793b73f93bfc227fa5108867ff4b61f29efde9",
+    "tree": "2efcc21340ed48ea2177db7008f2fa73b332ee09",
+    "subject": "Carve oblique crystal vaults across alien provinces",
+    "verification": {
+      "checkpoint": 3,
+      "head": "03793b73f93bfc227fa5108867ff4b61f29efde9",
+      "run": 52271868569,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52271868569",
+      "summary": [
+        "2026-12-28T10:03:43.5205548Z Version check passed: v0.16.3",
+        "2026-12-28T10:04:45.8236746Z  Test Files  104 passed (104)",
+        "2026-12-28T10:04:45.8238717Z       Tests  476 passed (476)",
+        "2026-12-28T10:04:46.0967669Z Version check passed: v0.16.3",
+        "2026-12-28T10:04:49.2007250Z \u2713 built in 309ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 4,
+    "commit": "1393b1ab28673585a3be2d55ea52dcadcc87a6fc",
+    "tree": "5e5080e62be53bfbd3fbe85db4fee4fdefe92bce",
+    "subject": "Launch the collision-complete cavern in an explicit playtest build",
+    "verification": {
+      "checkpoint": 4,
+      "head": "1393b1ab28673585a3be2d55ea52dcadcc87a6fc",
+      "run": 52331166284,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52331166284",
+      "summary": [
+        "2026-12-28T15:56:55.1158400Z Version check passed: v0.16.3",
+        "2026-12-28T15:57:55.3209231Z  Test Files  104 passed (104)",
+        "2026-12-28T15:57:55.3210957Z       Tests  477 passed (477)",
+        "2026-12-28T15:57:55.5697698Z Version check passed: v0.16.3",
+        "2026-12-28T15:57:58.6124236Z \u2713 built in 293ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 5,
+    "commit": "aefe5dad9544dbf6ee2c98ce2379ceb298e75507",
+    "tree": "5f28ac907a5f2ab0137f066a010dcb5be9a2fb86",
+    "subject": "Keep calibrated streaming and biome surfaces in distinct revisions",
+    "verification": {
+      "checkpoint": 5,
+      "head": "aefe5dad9544dbf6ee2c98ce2379ceb298e75507",
+      "run": 52331666653,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52331666653",
+      "summary": [
+        "2026-12-28T15:59:50.3009779Z Version check passed: v0.16.3",
+        "2026-12-28T16:00:37.0953035Z  Test Files  104 passed (104)",
+        "2026-12-28T16:00:37.0954286Z       Tests  477 passed (477)",
+        "2026-12-28T16:00:37.3005847Z Version check passed: v0.16.3",
+        "2026-12-28T16:00:39.7148723Z \u2713 built in 243ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 6,
+    "commit": "686afb8287173ac626b54a42d8ec0c755d61f7f6",
+    "tree": "c9ea88938faca0358bc684c3f7b3506e99497321",
+    "subject": "Open a connected twenty-four kilometre side basin",
+    "verification": {
+      "checkpoint": 6,
+      "head": "686afb8287173ac626b54a42d8ec0c755d61f7f6",
+      "run": 52332139716,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52332139716",
+      "summary": [
+        "2026-12-28T16:02:27.8391572Z Version check passed: v0.16.3",
+        "2026-12-28T16:03:45.2147649Z  Test Files  105 passed (105)",
+        "2026-12-28T16:03:45.2150017Z       Tests  478 passed (478)",
+        "2026-12-28T16:03:45.5281309Z Version check passed: v0.16.3",
+        "2026-12-28T16:03:49.2267957Z \u2713 built in 375ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 7,
+    "commit": "57faca6d860883491c4064911dc52298080a14e9",
+    "tree": "7c83040069cd2969a90840e1b711ed3386ce3c0d",
+    "subject": "Raise a mountain ridge with two flyable flanks",
+    "verification": {
+      "checkpoint": 7,
+      "head": "57faca6d860883491c4064911dc52298080a14e9",
+      "run": 52332630293,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52332630293",
+      "summary": [
+        "2026-12-28T16:05:08.2048869Z Version check passed: v0.16.3",
+        "2026-12-28T16:06:27.5704384Z  Test Files  105 passed (105)",
+        "2026-12-28T16:06:27.5706399Z       Tests  479 passed (479)",
+        "2026-12-28T16:06:27.8893579Z Version check passed: v0.16.3",
+        "2026-12-28T16:06:31.9050922Z \u2713 built in 369ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 8,
+    "commit": "2605bbecda6132750f4b2a7deed48b878063a32b",
+    "tree": "8b99828b12f590122a74747cdbdfdd6db26a1845",
+    "subject": "Flood the basin with collision-matched water",
+    "verification": {
+      "checkpoint": 8,
+      "head": "2605bbecda6132750f4b2a7deed48b878063a32b",
+      "run": 52393205059,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52393205059",
+      "summary": [
+        "2026-12-28T21:52:04.7069673Z Version check passed: v0.16.3",
+        "2026-12-28T21:52:55.6733823Z  Test Files  105 passed (105)",
+        "2026-12-28T21:52:55.6734826Z       Tests  479 passed (479)",
+        "2026-12-28T21:52:55.8889509Z Version check passed: v0.16.3",
+        "2026-12-28T21:52:58.4663410Z \u2713 built in 258ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 9,
+    "commit": "c02bcfe1aed9e28b149b1c09265a5c9f84cdad6d",
+    "tree": "552159e6533f8b8135a2eab781360eb08d008538",
+    "subject": "Carve a through arch beneath the sandstone lintel",
+    "verification": {
+      "checkpoint": 9,
+      "head": "c02bcfe1aed9e28b149b1c09265a5c9f84cdad6d",
+      "run": 52393547379,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52393547379",
+      "summary": [
+        "2026-12-28T21:54:12.8126569Z Version check passed: v0.16.3",
+        "2026-12-28T21:55:32.3789483Z  Test Files  105 passed (105)",
+        "2026-12-28T21:55:32.3792048Z       Tests  480 passed (480)",
+        "2026-12-28T21:55:32.6811170Z Version check passed: v0.16.3",
+        "2026-12-28T21:55:36.6273627Z \u2713 built in 370ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 10,
+    "commit": "5531d3e42a153b662d6407f41aa876e1092bc9ef",
+    "tree": "84d6ae53f4f75c2ddc9a04d902cc2cc817874c9d",
+    "subject": "Scatter tapering sea stacks along the inner shore",
+    "verification": {
+      "checkpoint": 10,
+      "head": "5531d3e42a153b662d6407f41aa876e1092bc9ef",
+      "run": 52393884207,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52393884207",
+      "summary": [
+        "2026-12-28T21:56:18.7756995Z Version check passed: v0.16.3",
+        "2026-12-28T21:57:17.9809111Z  Test Files  105 passed (105)",
+        "2026-12-28T21:57:17.9811092Z       Tests  480 passed (480)",
+        "2026-12-28T21:57:18.2085561Z Version check passed: v0.16.3",
+        "2026-12-28T21:57:21.1259803Z \u2713 built in 291ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 11,
+    "commit": "fe671b4723832bfc13036b116d707e9a82bcc94b",
+    "tree": "5a042cf807372234b782f2ac594028fd5663428e",
+    "subject": "Pierce the mountain beneath the flanking ridge",
+    "verification": {
+      "checkpoint": 11,
+      "head": "fe671b4723832bfc13036b116d707e9a82bcc94b",
+      "run": 52394527105,
+      "url": "https://github.com/DanielMellen-University/Blackout/actions/runs/52394527105",
+      "summary": [
+        "2026-12-28T22:00:39.9744198Z Version check passed: v0.16.3",
+        "2026-12-28T22:01:50.6282903Z  Test Files  105 passed (105)",
+        "2026-12-28T22:01:50.6285966Z       Tests  481 passed (481)",
+        "2026-12-28T22:01:50.8867983Z Version check passed: v0.16.3",
+        "2026-12-28T22:01:54.4667158Z \u2713 built in 376ms"
+      ]
+    }
+  },
+  {
+    "checkpoint": 12,
+    "commit": "738138c28042b34f9b83ef690a087cc3c8d8adf0",
+    "tree": "0cc044a74439a2bb9597381a0a026a9283c671a0",
+    "subject": "Grow tilted faceted piers through the mineral transition",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 482,
+      "files": 105,
+      "evidenceSHA256": {
+        "build.log": "8f5110884a13dabf13d6055b20ba3b5a0d25b32c033f025e21753ec36acb589d",
+        "launch.jpg": "b8aed46520180cf84f1ebd5a3d6079061c294f80a5f6731a6c7eac66e595c86c",
+        "launch.log": "d585eeb4014820972f246334d4d0acde2482cb4a79d395be7058ea505762c0b1",
+        "preview.log": "8945961a18b02e0d309b69dabc12d7483000f47b63ff9e0d91639321aafc8145",
+        "tests.log": "fabbe24da1fa3a842c8a49b9abc7a5382b1d7a87ee0e33ee772ba2b800a56ef0"
+      }
+    }
+  },
+  {
+    "checkpoint": 13,
+    "commit": "a0bad621928039ebe5eda594ad8d7a4f3c39d3bd",
+    "tree": "f768f60261faea5147a784047c8f81fba7febee8",
+    "subject": "Reveal the island shore beneath a projecting headland",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 483,
+      "files": 105,
+      "evidenceSHA256": {
+        "build.log": "6a61f3b243d18f553f5ff49093eca318aa6cde4ffab89baf2082346c335f13da",
+        "launch.jpg": "81d3c4ac9da9cfc0f258371fa0e0f52b8261607b5c9d37b80fd629c0ac8fc7cf",
+        "launch.log": "f8b1f9026ebc0f92c53334720b279a07f9b62752f63d9293f07851e495ef78f7",
+        "preview.log": "0a8f7f19fd86d94c1ebbf327e5454392bf7dd319010ce5d6106154fe105a60a7",
+        "tests.log": "b51284e35ac99086acab102ebdc18bd4d5983064cebfe12ff1545e28f2c70f62"
+      }
+    }
+  },
+  {
+    "checkpoint": 14,
+    "commit": "66deec4a61f79ab4cf120f7da38024b5bc9821f2",
+    "tree": "391886ac907ad8339ad5beffbd0942473b328182",
+    "subject": "Stagger the island stacks around an inside braking channel",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 484,
+      "files": 105,
+      "evidenceSHA256": {
+        "build.log": "568392e32954e3b7755a72f5275d0c4ec65addd67627a6f6fc6ae110682a6a97",
+        "launch.jpg": "a49a004461030ab2d848e9519eeae83d4c975e2a40ff103d26ac373b071f1277",
+        "launch.log": "04fdaf976846ce8c9bca096fc64b04afcc6350b2415e60960374d184cad1b17b",
+        "preview.log": "6c501ded9fdc735a7fade75063604ac3bc5cf1bf5f24b7757125d11662498e71",
+        "tests.log": "5a021ec903451a703f988549dc6d3db6ce3c7d74908cefb1f7e2a6faa7dc63e0"
+      }
+    }
+  },
+  {
+    "checkpoint": 15,
+    "commit": "c0205aaf194c84b582c9c00e7fe9e1d056e5b980",
+    "tree": "283b8226bbaf621355ffc823f6f96c62e63bb47a",
+    "subject": "Match water normals across independently generated slab boundaries",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 484,
+      "files": 105,
+      "evidenceSHA256": {
+        "build.log": "b304f0e8f9047db39b75453b5fb6c41dbc8ee695294bc2e5e949521ba2cb825d",
+        "launch.jpg": "9368aaab8ee53cc4818f6e04aa5ca26368ef69250773636c33d6ac9d6730a3af",
+        "launch.log": "5190bc7fa24a8f33418d9253406cf2d3bb74b521f5a99aab0e6729e3d9e3b8f4",
+        "preview.log": "5455ace984f4a5e76fe51c9658d48cf1c8a06340543a024a9df43e2b73fcc0e5",
+        "tests.log": "e4d80089933e3a999771bf78a8d94f03c235e30f804b40b7f7ce1bfcf4bffcec"
+      }
+    }
+  },
+  {
+    "checkpoint": 16,
+    "commit": "d14f8833eb2b425ff03a3aac6a21c2a7e433ec22",
+    "tree": "cda271bea5a769a1f0b4ff9854e6d43601ae43e5",
+    "subject": "Verify wet floor and dry lintel contacts in the rendered arch",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 485,
+      "files": 106,
+      "evidenceSHA256": {
+        "build.log": "954a3f225b1099c63cfbd5bfa64d8bc3952bb8fe9feb3fb4e1b75bb93bcc45d6",
+        "launch.jpg": "9103b6ab943708f11d7e06426aabca616c40cd51087ce95612f64d5c8a5c7ce5",
+        "launch.log": "fb40106ea6031dc537a74bb1e13292d2911be593d5e16372cc641f941e408d39",
+        "preview.log": "433351fe49ce346efc0d378de748acc777ed411ee824227bd78509e013e04b9d",
+        "tests.log": "72dd2ab6c267df0d8df92e1a068f4e172cc4973ad53a4cd4b9d52433720b428f"
+      }
+    }
+  },
+  {
+    "checkpoint": 17,
+    "commit": "a7c21e80ebaa25707332ce66ced67ae78edb4ca6",
+    "tree": "1b5d5dc831ea5f60950a1ce951a3e63165aa4c1d",
+    "subject": "Expose sediment beds and brighter summit caps on basin walls",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 485,
+      "files": 106,
+      "evidenceSHA256": {
+        "build.log": "d2598ba4bd20a41bb046630d8c5062f9497d41cfaa8b593bd6b2a80c796a0cbd",
+        "launch-retry.log": "c85332b112dcd78bcff88c60530dc74bf08028bd56ccf175709b7e58f4497b22",
+        "launch.jpg": "ea12d2cda987fb3b6ea41bec3ad55726819e3027fc3e47eb23a0529511fc0944",
+        "launch.log": "2c0d871419445f95cf6709a0ed401c8f55b527791ecb30dee10d7fe0bba5472f",
+        "preview.log": "f15dc85d3aecbd8c552a8ed811aaf5a17ec06dbb3eb09645c6ce0312ab02c3c9",
+        "tests.log": "9d33fc818233c2423a804435558aade56f4cc4c781fdf97d0f792ac74cacbe01"
+      }
+    }
+  },
+  {
+    "checkpoint": 18,
+    "commit": "fbe2814564e85df315c7b9bb257ae8811b0437e6",
+    "tree": "354652e05d0fb1a539c83a1cba30c46b52e44db3",
+    "subject": "Bound the station cache during biome surface extraction",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 485,
+      "files": 106,
+      "evidenceSHA256": {
+        "build.log": "304655601310155893470e9879941c143090beea8134f5db693ac1a0133aa79d",
+        "launch.jpg": "60c9e3b4f7b6b990078754ba9bbb77156e2021acc4478e42b3d80c1a46bcc6e4",
+        "launch.log": "21ec5966549efb134081676534f68fdfe5db5e2d7c8c6f04bb81aa6271e9107f",
+        "preview.log": "8f0d47f08ed67d45d0d3d487e68627e5c89dc3a4c6c90d71099ae771499ee5e1",
+        "tests.log": "da13036d1da9f24b115c39a9c06f883516bcb30b364e3a994f39210d07de83e7"
+      }
+    }
+  },
+  {
+    "checkpoint": 19,
+    "commit": "dd2ecad817a999a99c50efa5c6dbc391b6e3937a",
+    "tree": "59348c5f52e57bb2ac5cf52691a1ee99f50ece29",
+    "subject": "Expose read-only flight observations in the biome playtest build",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 485,
+      "files": 106,
+      "evidenceSHA256": {
+        "build.log": "301f8941c633d431ca194a4baf10f73914b55405554176c9ef648f3416d4b817",
+        "launch.jpg": "dfcee8fd2e5c566e1e62c9d4e3451a898640044cd434b9b1126f64137aea0ae7",
+        "launch.log": "83f2196f1dffbc08da229eea3859a028bfbbae0543ea08eaf4697a6bb02c6d9b",
+        "preview.log": "ef2f46f49505c4fe9257440db2c89e81c691ab2456f8ffa79ff00838b219f91d",
+        "tests.log": "9aeef4bfa865e9d1a0557d43a4a8ed14a8b118cb4a9a007054c3c69b97ce6009"
+      }
+    }
+  },
+  {
+    "checkpoint": 20,
+    "commit": "661c0813aedcbae8aa1c5c2878555ef362126d9b",
+    "tree": "095141285e6bff08f04b7c56fea54904d62e2232",
+    "subject": "Stream terrain silhouettes beyond the detailed basin",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 486,
+      "files": 107,
+      "evidenceSHA256": {
+        "build.log": "7049af44a47ccef69c31cdf77a73c68515faffad685842627e6c4aaf0d4f1946",
+        "launch.jpg": "aa4a37655d8c86169e80c38bc02edca6e837b6d2806a9a30a61b559bd20965e4",
+        "launch.log": "ff985d54764187a0cfc7a5748119c07c88a3f9a5d940220283f97ce6acddebf8",
+        "preview.log": "5ccceb265be3d798ef3087cde19e4bc8b3f360185a0ea55a0941b3075c847d51",
+        "tests.log": "4799d7087c6bd365132f975aa1b5d538ceef98d72ee4e5c0d0e7b65af0ca2086"
+      }
+    }
+  },
+  {
+    "checkpoint": 21,
+    "commit": "c436335ad6ec7b8e47b162129835a74b91d7878a",
+    "tree": "07b2991fae9705c242ee739fcd8667576833d702",
+    "subject": "Match the open horizon to the basin fog at long distance",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 486,
+      "files": 107,
+      "evidenceSHA256": {
+        "build.log": "cbf962d178e0144825716487f387f4454f88a9e4b9df5e8901a1c790f19f60d7",
+        "launch.jpg": "4e15043f5458ad60cd6ac5e757885af832497bed0a178eb62eff60e6d78cb091",
+        "launch.log": "706fd2805bd334140c739ae6dd7c860c9aa0a4f6e56118f67388dab126cf73ce",
+        "preview.log": "aa6531da5f63ea1428856dd6c6671e96e22efa38afa3193dfac34c1a3893831e",
+        "tests.log": "f616766e88dbdfe26697e6aabd0749a460b08948f5cf6895428bab6415ab8e58"
+      }
+    }
+  },
+  {
+    "checkpoint": 22,
+    "commit": "1c4b537b57167d6dd9578c8f0b353aea3dae4e97",
+    "tree": "ea5874c0dca12dc92cf607ceecd64b17d36768ad",
+    "subject": "Preserve the identity of lanes sharing a basin aperture",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 487,
+      "files": 108,
+      "evidenceSHA256": {
+        "build.log": "03aa0176a5398f86f9dca435c7ab98626e19cc81d1c0c71565bbeb2c0231e420",
+        "launch.jpg": "419a78ec13fa86434b415e36f76bd28c9847495d731cf9218535801e137884a3",
+        "launch.log": "81b2e2317513433240c10703f5e24336740ad7a19c1e77d89c0a37e29f24485c",
+        "preview.log": "d528a919b4c411404216e6f600398b40f5cbd8d262b094865ccb671e92f67bbe",
+        "tests.log": "f1b8018d9152e7ea18599d43e6fdbce8224fb0b31f1b8e35bf374af3ab1c17c4"
+      }
+    }
+  },
+  {
+    "checkpoint": 23,
+    "commit": "704ecf0707db0fd81e70fc49bee61e72ac5cf05e",
+    "tree": "5503c9d16b91fcf7504b819931407e3734d02f75",
+    "subject": "Vary later basin inlets on whole shared region boundaries",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 488,
+      "files": 108,
+      "evidenceSHA256": {
+        "build.log": "3cf6d7f18d9eaaef53d827b8f77f5a71fad057c7c71f0aae25a476f8374c2c2d",
+        "launch.jpg": "d1acd888582b6cec098e969d669d46d628e673c490ddb8d78dd63cd03ec5b49d",
+        "launch.log": "802f4fa1471dd6450defbb09ed09821b5d9b0e77cf432181eff0248bccc99035",
+        "preview.log": "c457a1b5d3b0fd653b1ed34ca8d8195ad95cdf9d0ecae39490b292d4296679d4",
+        "tests.log": "b6e0ec33f9f569592afb1d5001160d1e5c1ccfa9c42d8a48d8831daa615d1a44"
+      }
+    }
+  },
+  {
+    "checkpoint": 24,
+    "commit": "92bfca99f3da112af27a185ed8a1d474b4a47064",
+    "tree": "e134ee950074323d480825f979426e662e3f3cb9",
+    "subject": "Resolve water ripples at the approach and crossing distances",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 488,
+      "files": 108,
+      "evidenceSHA256": {
+        "build.log": "27143d677097e69289c03d1a55fa58372e27cdf2b2af4da15dae5b593f0819ea",
+        "launch.jpg": "6b44ab9fa26df32c2c4308111a01f74dc1a01de9f59c728f8988295767b52f97",
+        "launch.log": "b0c75af95ea33c63c95580de61f0b1a443ad8b53b2921dc1f2a87ab9000b6e94",
+        "preview.log": "129ddb5f219e1df57e934738a397b76244d8caef01e5f323ce23468d6a09e997",
+        "tests.log": "46c52dba5a4cc5eecff37c9852c00d23324518a874e146bf6b691a618c955b21"
+      }
+    }
+  },
+  {
+    "checkpoint": 25,
+    "commit": "0a1a05739624fd224cae502a9812e31a26d6b6f9",
+    "tree": "e34cda558e7c92830544f8c86b1efd1064d3368d",
+    "subject": "Resolve both sides of wet shore seams from shared world coordinates",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 489,
+      "files": 109,
+      "evidenceSHA256": {
+        "build.log": "f0c444e560e1e73664c5093111bc63a4ebbacd71e2d350f99562f0052902d29b",
+        "launch.jpg": "27d8ffd7391ef32b34550517247aa48a219c93dabbbf35a8810e3d908204859c",
+        "launch.log": "32c124bbd2cdb3cdb3872f17163bec9c083d5e3674ba330a06d1ebaee91e5f61",
+        "preview.log": "8331614801b863f24cae933154eef3268c21f04ea2356901efe17421334ce936",
+        "tests.log": "7e3a886ba382583d0f766163f4ccac570cca270b4356ec33cd5c3e1da2cf6a5b"
+      }
+    }
+  },
+  {
+    "checkpoint": 26,
+    "commit": "f6956ad7d1fbf33d48b159cbb7bc0311cc16958f",
+    "tree": "b1ca6c3ee8f456176f169e6d18e473cb0dd53c24",
+    "subject": "Reproduce biome flight, sightline and native frame measurements",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 489,
+      "files": 109,
+      "evidenceSHA256": {
+        "build.log": "75c9169de98a04c1226dd8fa84a49207833035a30d1f111ebafe6de368161d46",
+        "launch.jpg": "1b4a2658d11193cfe5ee3dfdd6375172749f2f4686e92ede95a0f35a4591c689",
+        "launch.log": "0ec16076fe2c993060c8d6c17b7ea15548e4f48750f7533850940e34c8468f96",
+        "preview.log": "b5151e871aa0d2b7bdb2030c14c882cc0c571f843e2cd330b5589eb2d2c63d03",
+        "tests.log": "ba4c10db9e948155c1e456c4bf39e861802ac9ed1e036625f6baf783a2e012d6"
+      }
+    }
+  },
+  {
+    "checkpoint": 27,
+    "commit": "c279960d4d13e84ba476b31f210f6329523e7c72",
+    "tree": "a1dfe2874b8a8337d9e2c8bc67d3c9b9807b4f1e",
+    "subject": "Verify the project-path Launch and both directions of the terrain detail handoff",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 489,
+      "files": 109,
+      "evidenceSHA256": {
+        "build.log": "6209f127874cf8695fdf1460241d992573892316741d3e1cc5fdca285aae2a29",
+        "launch.jpg": "c6afb105586cc0ccac36dd4d47c0d292165ee4710f08458d080de7cae55d8e1a",
+        "launch.log": "4f271e1475742741df2d19ff09b001d517abc39468ad71084836be72a5064023",
+        "preview.log": "6b6ee42fd2d764de547174d4cb022ff97d9b3c409112fab5b6c566e98faaeaca",
+        "tests.log": "629ca0ca97009fbb1d8cdf71dd1c56318a697cce92033fcb60c9959fd9800070"
+      }
+    }
+  },
+  {
+    "checkpoint": 28,
+    "commit": "d09084a6dd80d6012c766200d0c3507cfae0035a",
+    "tree": "d19eee77c035ea395c233e6129460682daa172d2",
+    "subject": "Verify a manual water strike against the streamed contact face",
+    "verification": {
+      "kind": "local pre-push suite and builds",
+      "tests": 489,
+      "files": 109,
+      "evidenceSHA256": {
+        "build.log": "1b585d546350252a0312019d4922dbbe2f676721a09cb2137654e1767c27eb45",
+        "launch.jpg": "136fe36648cd627a54413316d29d4fa75195098338e2369403cccf690ac8928a",
+        "launch.log": "3483921d6fa1a668a7c1de28f1bbc8f6831702bb950525eac1bc1ff13a620d95",
+        "preview.log": "b35b7cf0c54d90a48463e20eb4d6d0949ff5332878a0396531c69c1e2ab113dd",
+        "tests.log": "1dfad06d14b3fba06b6bad8ef2cdcd8a6f4629336f0af57671e7109dae1ddfc8"
+      }
+    }
+  }
+]

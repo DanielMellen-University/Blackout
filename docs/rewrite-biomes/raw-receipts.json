@@ -1,0 +1,825 @@
+{
+  "boost-normal": {
+    "receiptSHA256": "f539f907a974d98b26154c6ef694687a199f965485adf66f57a6136fc102f00d",
+    "tapeSHA256": "701a675bf77b1c70a70d4fa13ad5a6bfa15e6354e4f9a302fea48c973570b07c",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -677.1044362320872,
+      -115.42466718988955,
+      17633.544184044633
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 64773504,
+        "triangles": 888248,
+        "evictions": 69,
+        "peakBytes": 94088260,
+        "peakTriangles": 1283704,
+        "records": 28
+      },
+      "completed": 97,
+      "failed": 0,
+      "peakBuildMs": 1372.199999988079,
+      "peakDeliveryMs": 1691,
+      "peakInstallMs": 186,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2364520,
+      "uploadedBytes": 71979960,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "7052e28c3f529e0bc955fac9206eb1178e513aa1c8a502aafd21b5c22d667d04",
+      "before.png": "357e2cb9b5fccf5f3ed88a3310df5b5e8b7d8050c8b3e9f5bfffe5ccd8c4be3e",
+      "brake.png": "88ef131ced5b5d77fe57ccfa80b4036caf9f8d5d50b2af3604ffefc493b66888",
+      "choice.png": "da371677b7f9ea18a70f6e2959dccf9619c7dc9ee3e24b6cd516db298cb4c57d",
+      "cross.png": "3bc7d61bd557fbb8d1664166d06455f22c4da7ad13c11596ba33dd604c56ba07",
+      "exit.png": "52272a61da4570b294898f307f8dfbe997da889ebbbaaba3e90826f544200bad",
+      "reveal.png": "cf28898745a8d2a147532257c8c44d95163b7bf247e10052ddaa56c2f3f46e4f",
+      "ridge.png": "76987ca4de4bc9997034b9e48929925341e0c36fc8bc565725373e41103c87c9",
+      "widest.png": "70d6132f7f76efa7a165fbcdd9331b1c5948ff44f40cddc44cdde6bc942ca1ec"
+    }
+  },
+  "cruise-normal": {
+    "receiptSHA256": "3b869fd67a7fd4a3bcb1c851de8a184d5ec779d6fdd7166bf7dc284d54cae39b",
+    "tapeSHA256": "9b34e5a36353948224cb0cf43291f334e60387563f631daa49365aefbf24299e",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -678.9247999198195,
+      -123.25053932509333,
+      17638.107771637908
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 96122086,
+        "activeReservation": 4194304,
+        "readyBytes": 0,
+        "residentCpu": 54094230,
+        "residentGpu": 37833552
+      },
+      "resident": {
+        "bytes": 68643730,
+        "triangles": 941394,
+        "evictions": 69,
+        "peakBytes": 94875464,
+        "peakTriangles": 1294072,
+        "records": 30
+      },
+      "completed": 99,
+      "failed": 0,
+      "peakBuildMs": 1580.0999999940395,
+      "peakDeliveryMs": 2086,
+      "peakInstallMs": 85,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2232876,
+      "uploadedBytes": 73467996,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "c2955fb1541545cad4ac87616b607d486c1371addfadcaaabfe0600e0497783c",
+      "before.png": "40b1540128e526d0ec74b7f21f9672b20f0bd2b01cf1bd51df701866dd4d7a3c",
+      "brake.png": "d110fda87662da27187f5229c140ec7b1071759206aace92860eee32c80851c9",
+      "choice.png": "4bf634559ab455ac2ba077b15f087366d9734d5bd0fa2f7da58ef740111934f0",
+      "cross.png": "42a779e5346f49043fdc5dfeded9772bfe7dc9d3079bdef99f94a199f51d513e",
+      "exit.png": "977a6712e2cd736ef5c4d09788cba3f8f982155e8b79ac7f9297b7aca4bf39e8",
+      "reveal.png": "7d7f26424855676cebd6773b9539ec22f4237ef242ecabf2dec5e69b11d31658",
+      "ridge.png": "5bb00e02bc9ba462f5945f0c03f326ea2d684392ee273f654b720d65bbd0be76",
+      "widest.png": "fc5aebba4d380f7825e8ce56ec6687c1b426fac7e1114cf3b1b52faaec084fa2"
+    }
+  },
+  "crystal-normal": {
+    "receiptSHA256": "84ba25c08fa0802a7b006a606683d0eb0c541c214c97a6c1d98d7a7f17ba304c",
+    "tapeSHA256": "f692bec738f43c7b1a057852af6cfc458c1547fc1fd8a74bebbe1628f6c248f0",
+    "url": "http://127.0.0.1:5395/?seed=57",
+    "seed": 57,
+    "start": [
+      -583.3236549999995,
+      -158.81585812499986,
+      -5850
+    ],
+    "finish": [
+      -1522.027791257562,
+      -67.64341344223399,
+      9846.120810043347
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 100169678,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 54026586,
+        "residentGpu": 37754484
+      },
+      "resident": {
+        "bytes": 90152676,
+        "triangles": 1231462,
+        "evictions": 27,
+        "peakBytes": 96267866,
+        "peakTriangles": 1313648,
+        "records": 29
+      },
+      "completed": 56,
+      "failed": 0,
+      "peakBuildMs": 1044.7000000029802,
+      "peakDeliveryMs": 1242,
+      "peakInstallMs": 70,
+      "peakPacketBytes": 1253372,
+      "peakActive": 8388608,
+      "peakReady": 2410954,
+      "uploadedBytes": 50468220,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "794a211ded80b372c3b1e0ce2e461c60e53010536ea92e64074ced9623ddd603",
+      "before.png": "91678265ae2ad03cee6b68d7ae248aa2e1340f16599eee3561c971b5a517b912",
+      "brake.png": "9b49721ef597474175571dd91b6a4a6fe8e3aafa40c1e566e3bb416579ede338",
+      "choice.png": "8e483290b119e2856f6e5841dbfda44130885a8c28e97f5ba18e6cf6cb4a5305",
+      "ridge.png": "889305374123a43965d398f42943ef7466f77c75f0554ec0c0f3576a7ceea0cb",
+      "widest.png": "a8db4333b73c10ff48ef70dec93aa9deece6217a681b23c44828385e2425ce68"
+    }
+  },
+  "gallery-normal": {
+    "receiptSHA256": "c46d87c615112cc99323232dcf2b7cafeebecd74d3021c2cdc2578eb81b7b500",
+    "tapeSHA256": "d08dec8725fe11f9d0bcd3d21f103f4918e096e50f1f21fb7491058e946c2b34",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -1129.1107866141504,
+      -90.39080174729514,
+      9337.31532074252
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 96122086,
+        "activeReservation": 4194304,
+        "readyBytes": 0,
+        "residentCpu": 54094230,
+        "residentGpu": 37833552
+      },
+      "resident": {
+        "bytes": 90476142,
+        "triangles": 1235840,
+        "evictions": 53,
+        "peakBytes": 94656656,
+        "peakTriangles": 1291832,
+        "records": 30
+      },
+      "completed": 83,
+      "failed": 0,
+      "peakBuildMs": 795.9000000059605,
+      "peakDeliveryMs": 1031,
+      "peakInstallMs": 47,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2357534,
+      "uploadedBytes": 63414912,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "d26b21a9e39ac98355df78634d51639d197d31a0ef9d0fb99abd52bc9cf89ca5",
+      "before.png": "de80fe895fb4c759b28c34f0630dbb8c16718a3322badb73c219d4d09e5799f9",
+      "bore.png": "530b67c7c594bdd66a70ce4c43650ce36b6c57efe11faaa10bcf2e8713b00816",
+      "brake.png": "03e935cc65460a1414d1c2b15a9ad3e6d38a8ad8a749a9f155b87402e3cbccc6",
+      "choice.png": "56508f81e8ab25531dcbc20d805f86c1ac1d2b821c691a5eccdb1c1ae1efcef6",
+      "far-mouth.png": "d11096fb1bd2be7c5a199a6dc1879e80dcbf16444ad37fa6acf18a060ea51d81",
+      "mouth.png": "03113a091b4d9780f0a7259bfcb01291e2fa9ba9ec3bf0964620aeb2d0026f9c",
+      "ridge.png": "6f8cd7a86d38d62b22901401957568dd874b0d8833741922ace61632a2f7bae7",
+      "widest.png": "e753889932b6827358fbfb46a8733b6205c76675fbff91b67295d1a38b946b37"
+    }
+  },
+  "islands-cockpit": {
+    "receiptSHA256": "be7315fb5def881252c2d85e7effb5ea0d5b383e97596da93f60bf4e582dff45",
+    "tapeSHA256": "d8624dc713c5895c24e67b2798d741311fe88065f5b7857936ed31dc36928568",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -700.262110310039,
+      -114.36140040069233,
+      17640.769988053136
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 64773504,
+        "triangles": 888248,
+        "evictions": 69,
+        "peakBytes": 94656656,
+        "peakTriangles": 1291832,
+        "records": 28
+      },
+      "completed": 97,
+      "failed": 0,
+      "peakBuildMs": 1132.7000000029802,
+      "peakDeliveryMs": 1245,
+      "peakInstallMs": 103,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2126594,
+      "uploadedBytes": 71982096,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "bb77113d67e498da1c7b269f23f0c7c5b0e481f8534a8503fa96ae8fa3355748",
+      "before.png": "4f97d91967aaa7f1580139f99d11157703fa0d895e896f855e7a133ef62645ca",
+      "brake.png": "d86b31c6800a1558310b67097f7d36a2b9559ae3542500b4d6159257173fb182",
+      "choice.png": "3d19bfbaed3adbaec8a8ac7b01e5af4433732eed63c226f39d12c2ebf6f4ae03",
+      "cross.png": "e4b00ed517f325c6ebc952afcf1f149b2e4b09f1b46b99f1501461523fbf2c2f",
+      "exit.png": "15bbebf78a6574d4914db711bfed03ffec8cd155af53ee9c3a01d7ec673765b2",
+      "reveal.png": "fc4e9ecc4a99aab64433595f83f2f013b8be9b0aa3e53e63a7ad9b7f9e96729b",
+      "ridge.png": "c16de8283831bc13af144224a26bdff691e1ac1f09803f2dbdf0162f7a2f222f",
+      "widest.png": "d7d09cead4602af4ed6dad00d022ca3ec6b033a6b98192c8a8144080b699e56d"
+    }
+  },
+  "islands-normal": {
+    "receiptSHA256": "7ed391f9d017a693ed0def5ee55500589ec1833b55f1deceef658383d9ef8a55",
+    "tapeSHA256": "d8624dc713c5895c24e67b2798d741311fe88065f5b7857936ed31dc36928568",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -700.262110310039,
+      -114.36140040069233,
+      17640.769988053136
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97318736,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52331088,
+        "residentGpu": 36599040
+      },
+      "resident": {
+        "bytes": 64773504,
+        "triangles": 888248,
+        "evictions": 69,
+        "peakBytes": 92540662,
+        "peakTriangles": 1264654,
+        "records": 28
+      },
+      "completed": 97,
+      "failed": 0,
+      "peakBuildMs": 992.7999999970198,
+      "peakDeliveryMs": 1080,
+      "peakInstallMs": 54,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2247814,
+      "uploadedBytes": 71982096,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "477c3c8b0efb7f8f7e7bedb8e3e2526d4781d07e38b73bc39bc0e670993f8f05",
+      "before.png": "d8a36da615a1be104324e69e173b7c918cb75814def876cb053c6b12bcbc7bc4",
+      "brake.png": "28fc8bbc158c208faddd8dda6020029df692f3fa8c174bea5d31ee84943ee1bd",
+      "choice.png": "094a1d12c6a01c79ef354648566d2b87797d15375044017741cbb0acb8ebefbd",
+      "cross.png": "677fd62199cb487860c7954a9c4ca7681f255d902194712c692ed14d1fc21852",
+      "exit.png": "b856412646c002c4fc90c94333950822928722262cad94cf5a4aa916ef8b5dd9",
+      "reveal.png": "c6a175917224ddc2a6c2cd43da9fee0f0b67b646367f57abad8620b6936a7cb4",
+      "ridge.png": "e18a5a629635da8a4b256ba004c4325c362db4422feea591e229ca35503c8a31",
+      "widest.png": "10b46a8ae90eec21a23fbaa50d6868021cdd90a48d450433b00fbe2b5645fb38"
+    }
+  },
+  "islands-orbit": {
+    "receiptSHA256": "3e23d783063a73dfcbf2d308bb49ebdc86e9f878281db9b19e4a8e75c38b042e",
+    "tapeSHA256": "d8624dc713c5895c24e67b2798d741311fe88065f5b7857936ed31dc36928568",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -700.262110310039,
+      -114.36140040069233,
+      17640.769988053136
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 68643730,
+        "triangles": 941394,
+        "evictions": 69,
+        "peakBytes": 92540662,
+        "peakTriangles": 1264654,
+        "records": 30
+      },
+      "completed": 99,
+      "failed": 0,
+      "peakBuildMs": 1156.3999999910593,
+      "peakDeliveryMs": 1424,
+      "peakInstallMs": 132,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 1895520,
+      "uploadedBytes": 73467996,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "47421152b934e1c72ad1224a4548a8afd99419ca4ad16ffe6835db1092dc1aa8",
+      "before.png": "ce6482c0fb0c946b71c22ab4764d63cd2ef09f295b3cffe3b43050e18d2bc21c",
+      "brake.png": "4d95ffaa6dc74860e3545d3e27155e0404edcae0cb73762f0196e5c22fead708",
+      "choice.png": "ae9076b4b8f3c994cf0cd332a42369bc1a08ebf2257a73959c5e2da5085f3d3b",
+      "cross.png": "14ea99fc593cbe6da9170ce5584fc0f1d4aa47a996000c3bd1d435c88c318521",
+      "exit.png": "ed91f889af4e9aecae4cddd7906b84d3555b6420ad257a14331bb32236d124dd",
+      "reveal.png": "669bff762f75364567dd67aa10000b523d7ab8533d884d5e40c7ee17744c09c4",
+      "ridge.png": "6b9233f2749ace0640ae0b8fed196a28c6096a4b7f8c13c2786929c530b10b32",
+      "widest.png": "bc62eebd96a5dc22f7c84d72fe758860408c3ccc84cfbbe13c9c611196c89bca"
+    }
+  },
+  "islands-reference": {
+    "receiptSHA256": "30bd6509860d0417065f73fa11a8d122255ea7c6cdac4df4f93570c3d0951960",
+    "tapeSHA256": "d8624dc713c5895c24e67b2798d741311fe88065f5b7857936ed31dc36928568",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -700.262110310039,
+      -114.36140040069233,
+      17640.769988053136
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 377487360
+      },
+      "combinedPeak": {
+        "bytes": 146316830,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 82010478,
+        "residentGpu": 55917744
+      },
+      "resident": {
+        "bytes": 121042024,
+        "triangles": 1606208,
+        "evictions": 97,
+        "peakBytes": 142822184,
+        "peakTriangles": 1895736,
+        "records": 58
+      },
+      "completed": 155,
+      "failed": 0,
+      "peakBuildMs": 1119.1000000089407,
+      "peakDeliveryMs": 1297,
+      "peakInstallMs": 246,
+      "peakPacketBytes": 1107422,
+      "peakActive": 8388608,
+      "peakReady": 2196556,
+      "uploadedBytes": 122511456,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "ef5389be38fcb5ac8197b258ec0b505ba4940a67a076904159618740ce54aecf",
+      "before.png": "573bf9cf6e0377b04bea693e4b77355bdad2b47409d05b0aeb0141b5b595d5fa",
+      "brake.png": "0f25206c18c5d03ee6b2a4071e2b7ab7af6a4e43406bcb920aeec73051758f96",
+      "choice.png": "64712b700cd1a1b41096b619f7d6d250176cf4afeeb22b4a620f5c3ab0c8448f",
+      "cross.png": "52970d26aef29031ca038ddee3049d8a34b91850a1734c9a7653c919fa760140",
+      "exit.png": "732c72d8b0fa956ce93d07cc47e350d224a878a43941bca5cbabc36f26f4204e",
+      "reveal.png": "c6a175917224ddc2a6c2cd43da9fee0f0b67b646367f57abad8620b6936a7cb4",
+      "ridge.png": "ac44e5a47c38d0de30f639f80cb33fd6c4dd092ddfc0032091a33700abec033e",
+      "widest.png": "3dc00ebf9be6e661c877d3113d9d4bb3c9ed084fb04df61f19e6f93e59bedd25"
+    }
+  },
+  "return-normal": {
+    "receiptSHA256": "e9db734e88e413dce50e4fa462edeaf384ce836872bafbfdec975cc2f5b07ff1",
+    "tapeSHA256": "b310a93532a2cde81cf0aa208eb00e41c24d8cbf4b32aaa2836bae45c514bb3c",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -690.7079692139192,
+      -117.8628620234245,
+      -5585.56083077848
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 67092200,
+        "triangles": 920410,
+        "evictions": 106,
+        "peakBytes": 94875464,
+        "peakTriangles": 1294072,
+        "records": 30
+      },
+      "completed": 136,
+      "failed": 0,
+      "peakBuildMs": 1196.4000000059605,
+      "peakDeliveryMs": 1453,
+      "peakInstallMs": 98,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2232876,
+      "uploadedBytes": 109085016,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "5996cbde183fb122dad5f1ee0181eca13d666ea0a1b5288be695e8f83b6fe5f7",
+      "before.png": "d8a36da615a1be104324e69e173b7c918cb75814def876cb053c6b12bcbc7bc4",
+      "brake.png": "ffd5a22a44e99f2a893bddcf195de9c1d402bae0ac63e942a0cf1b6e69fded52",
+      "choice.png": "094a1d12c6a01c79ef354648566d2b87797d15375044017741cbb0acb8ebefbd",
+      "cross.png": "51660ce4f5492e89dbe3f95b59a4da33d7349350341466f22aff29709397d501",
+      "exit.png": "3b2d81cac1ae3d1151b6396f89f03822281fb83bd3bc9667eb417073decefd1e",
+      "reveal.png": "e7de2396c0101e54ebb92755c355218bc82a070813496c333cda7b605a588fdb",
+      "ridge.png": "2be15eef06a3abca34d6ce6e9deade7213a17631c5ac503badca91bcd6b0af52",
+      "widest.png": "10b46a8ae90eec21a23fbaa50d6868021cdd90a48d450433b00fbe2b5645fb38"
+    }
+  },
+  "slalom-normal": {
+    "receiptSHA256": "b70e67f20b7f4bf1c48fa8b03b49b82533cc3c49201c7e5a3f67f0dc74d5f1f6",
+    "tapeSHA256": "cc6e8c69f7b392dcb201ab87992404831fe798068aada8011dc9abc65dbfdbe7",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -703.4206297820652,
+      -114.98466061199373,
+      17635.757197083243
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 68643730,
+        "triangles": 941394,
+        "evictions": 69,
+        "peakBytes": 92540662,
+        "peakTriangles": 1264654,
+        "records": 30
+      },
+      "completed": 99,
+      "failed": 0,
+      "peakBuildMs": 913.0999999940395,
+      "peakDeliveryMs": 1197,
+      "peakInstallMs": 97,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2247814,
+      "uploadedBytes": 73470132,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "1318a9631958c33feefd3315137afe2437739a82aa743d457b48b175b3f0dca1",
+      "before.png": "d8a36da615a1be104324e69e173b7c918cb75814def876cb053c6b12bcbc7bc4",
+      "brake.png": "3a277fd9dc46b5e70b88fc15ac5541c697a54bce3bfeda6dafbb2ddbfd33004e",
+      "choice.png": "1e7a75b26287146464dfe63dbadddcab83fb813e8a38ed5d001d9a0d80a7c1df",
+      "cross.png": "7858dffec735d371003777540e4feb256ecbe658fec707bc577bb6864900e349",
+      "exit.png": "258a3996d2f7352edb3d0aa6e9b67a6795f60230acba80f9bec81910ab087bef",
+      "reveal.png": "0b0ccc0b02b0b51bb63cd150ce76446ed933472f5a20ace73d3e88b8b82e3450",
+      "ridge.png": "e18a5a629635da8a4b256ba004c4325c362db4422feea591e229ca35503c8a31",
+      "transition-end.png": "0bb642723d432445ea255af5fad8432e2094503dafe62f346de5671723c8dd8e",
+      "transition-middle.png": "7a89b6c94dfde762df759b8d191d1f78fe4fb1068bfd2b48e037542ba5dd5af0",
+      "transition-start.png": "d6e22711533aebb8af54845ac4e13a957bbd60028b328ae533e51a954be0fe30",
+      "widest.png": "773888bcecb1849346ef54c6ea22e7983f55fb8d396fa543e9a36d39688fe494"
+    }
+  },
+  "slalom-transition": {
+    "receiptSHA256": "0269e5678bfd06972a27134aacc1fe3179aa4c92753f881e57ab37efecb0f115",
+    "tapeSHA256": "cc6e8c69f7b392dcb201ab87992404831fe798068aada8011dc9abc65dbfdbe7",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -703.4206297820652,
+      -114.98466061199373,
+      17635.757197083243
+    ],
+    "impact": null,
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 96185794,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 51646898,
+        "residentGpu": 36150288
+      },
+      "resident": {
+        "bytes": 68643730,
+        "triangles": 941394,
+        "evictions": 69,
+        "peakBytes": 90213750,
+        "peakTriangles": 1233040,
+        "records": 30
+      },
+      "completed": 100,
+      "failed": 0,
+      "peakBuildMs": 1837.5,
+      "peakDeliveryMs": 2352,
+      "peakInstallMs": 131,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2364520,
+      "uploadedBytes": 73470132,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "22dd6bd1de9f50da78920e3c926d7e41d6019a377dbcdd53391f4a8eb8edd7d3",
+      "before.png": "d8a36da615a1be104324e69e173b7c918cb75814def876cb053c6b12bcbc7bc4",
+      "brake.png": "b9cd213a9638ad0e96d89963c0fc169280e0bd40d6899a6f67527e569fe9767c",
+      "choice.png": "525e177c90097e6248f33afecaf6e059db84e687527213c42362a49427599875",
+      "cross.png": "e1c773a3b6226314c14cb7940960b526ab585b4c0d13e9e8e56b896cabdb4863",
+      "exit.png": "258a3996d2f7352edb3d0aa6e9b67a6795f60230acba80f9bec81910ab087bef",
+      "province-exit.png": "12fee163046e665d03f137ec0092d1dee41caf7eca62f5651a9bfcc25d096bd8",
+      "reveal.png": "7b208fb72ad37fbcdc841b62740d99b44889a6a5c128fe730bab95a21e2234bf",
+      "ridge.png": "fd52cf2fb1a5b434ce390f39f98932bab9568bafb6a25461db5b8448f3b3642f",
+      "transition-end.png": "7cecb4b7a9607728077f84a816b8697f9838afdeeae9a419cd6edb062c6b5308",
+      "transition-middle.png": "daef527976fe4e161914056c4b74717714d9f1bee5dc667cad6be20f14a58e5a",
+      "transition-start.png": "98ce289df36ef8e6c7ddabdb970850bf173784b3e1fb0db98109e8a93926b8af",
+      "widest.png": "f2bbdb11c0097a21db6efa0f7d4bc1443e0c6134a8a2f73aad12107e3b6d57b3"
+    }
+  },
+  "strike-normal": {
+    "receiptSHA256": "830c69cda6c8cd965415032f05ca53248c452156ac8d1480f482f6d1737f55b3",
+    "tapeSHA256": "7229213e3edd2567773b108e7e7e2444fc135ac1c462e68362344df118928fea",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -1373.001900831732,
+      -85.67911377775059,
+      10303.771740308082
+    ],
+    "impact": {
+      "sample": 3,
+      "face": 26072,
+      "point": [
+        -9445350.377780164,
+        -589415.9117859666,
+        70883184.74701847
+      ],
+      "height": -589415.9117859666,
+      "drawnHeight": -1135780.593257406,
+      "water": false
+    },
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 97160146,
+        "activeReservation": 8388608,
+        "readyBytes": 0,
+        "residentCpu": 52253606,
+        "residentGpu": 36517932
+      },
+      "resident": {
+        "bytes": 84444196,
+        "triangles": 1153992,
+        "evictions": 55,
+        "peakBytes": 91927782,
+        "peakTriangles": 1254478,
+        "records": 28
+      },
+      "completed": 85,
+      "failed": 0,
+      "peakBuildMs": 699.6000000089407,
+      "peakDeliveryMs": 853,
+      "peakInstallMs": 47,
+      "peakPacketBytes": 1191770,
+      "peakActive": 8388608,
+      "peakReady": 2232876,
+      "uploadedBytes": 63414912,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "arch.png": "a28882b3567c8d20747e9236f895280497f43a8875775b0cbb994b193bf7faed",
+      "before.png": "238b1bd40ae02b5bf769052f4f933fe0ac20de1cbc3401690a919be01bf99896",
+      "brake.png": "7b64011a6cf97a8a674f7e3f3a738a3f709b680369ed62ebfbfd2e20c2e58928",
+      "choice.png": "fbc120f601d4fa2f42e2994492f29dec3be8cbfe91e48cf3e4c7c1fb6ecda0de",
+      "impact.png": "e01950eeb9f182e7b9022da3c1051f5a4f9670812c51d8227916dbfce3766809",
+      "ridge.png": "e18a5a629635da8a4b256ba004c4325c362db4422feea591e229ca35503c8a31",
+      "widest.png": "10b46a8ae90eec21a23fbaa50d6868021cdd90a48d450433b00fbe2b5645fb38"
+    }
+  },
+  "water-normal": {
+    "receiptSHA256": "32dec2d622ae69cf4c9157f391791578002d5f69de42744e718d087eba28fdaa",
+    "tapeSHA256": "32842060fc1018f3d3825d893879d63ccbab3c53c301b59f8bc1b81af436ad24",
+    "url": "http://127.0.0.1:5395/",
+    "seed": 219,
+    "start": [
+      -639.2587999999994,
+      -142.83438812499986,
+      -5850
+    ],
+    "finish": [
+      -684.9533111608963,
+      -339.99965286906973,
+      -1957.1839908874617
+    ],
+    "impact": {
+      "sample": 3,
+      "face": 13606,
+      "point": [
+        -4712028.518625842,
+        -2338976.4988475256,
+        -13464131.340694778
+      ],
+      "height": -2338976.4988475256,
+      "drawnHeight": -2338976.4988475256,
+      "water": true
+    },
+    "stream": {
+      "limits": {
+        "workers": 2,
+        "active": 8388608,
+        "ready": 12582912,
+        "packet": 4194304,
+        "resident": 150994944
+      },
+      "combinedPeak": {
+        "bytes": 74770840,
+        "activeReservation": 4194304,
+        "readyBytes": 0,
+        "residentCpu": 41459292,
+        "residentGpu": 29117244
+      },
+      "resident": {
+        "bytes": 69516794,
+        "triangles": 952430,
+        "evictions": 31,
+        "peakBytes": 71703956,
+        "peakTriangles": 983460,
+        "records": 29
+      },
+      "completed": 61,
+      "failed": 0,
+      "peakBuildMs": 1130.2000000029802,
+      "peakDeliveryMs": 1431,
+      "peakInstallMs": 79,
+      "peakPacketBytes": 1155450,
+      "peakActive": 8388608,
+      "peakReady": 1155450,
+      "uploadedBytes": 35776776,
+      "synchronousLoads": 0
+    },
+    "screenshots": {
+      "before.png": "b7062bac5c92aaa6e6d01d058cefb408fc2f634d0a78ec97e571752e00c6b48d",
+      "impact.png": "95d9bb179cd5d6b69a431227b9ec163182ddd6645e82b60cf62964a4cf5f2937"
+    }
+  }
+}

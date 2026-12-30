@@ -1,0 +1,638 @@
+[
+  {
+    "mode": "normal",
+    "mark": "before",
+    "secondsBeforeBrake": 21.52,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 13338.004258159086,
+        "projected": [
+          296.7416892054138,
+          204.97644166858746
+        ],
+        "inView": true,
+        "firstHit": [
+          -1294.7601367173133,
+          -105.37691869133253,
+          -440.99405054448243
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2396.6738085794473
+      },
+      {
+        "label": "west stack",
+        "distance": 13430.514977407836,
+        "projected": [
+          314.706840670812,
+          204.91185949923374
+        ],
+        "inView": true,
+        "firstHit": [
+          -1378.5703298253995,
+          -105.64382148724799,
+          -523.3272523624296
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2316.4955001495873
+      },
+      {
+        "label": "open slot",
+        "distance": 13461.75987074112,
+        "projected": [
+          305.3823682129264,
+          204.95315496709668
+        ],
+        "inView": true,
+        "firstHit": [
+          -1335.2830395312042,
+          -105.5664792763781,
+          -488.3207227226012
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2350.0006492275015
+      }
+    ]
+  },
+  {
+    "mode": "normal",
+    "mark": "arch",
+    "secondsBeforeBrake": 16.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 11054.799381154644,
+        "projected": [
+          477.1626778726551,
+          203.07301603961133
+        ],
+        "inView": true,
+        "firstHit": [
+          -1575.398074870991,
+          -99.34623095222715,
+          4335.0318635385465
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 4886.526993284714
+      },
+      {
+        "label": "west stack",
+        "distance": 11129.73219385185,
+        "projected": [
+          495.8052507344558,
+          202.9570604811489
+        ],
+        "inView": true,
+        "firstHit": [
+          -1778.6217230589489,
+          -103.80471500422512,
+          3233.2394565179384
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3782.407415294785
+      },
+      {
+        "label": "open slot",
+        "distance": 11169.652748106731,
+        "projected": [
+          486.16608908244143,
+          203.02926283964393
+        ],
+        "inView": true,
+        "firstHit": [
+          -1690.882777182811,
+          -103.42588121257913,
+          3343.8037393789436
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3892.951429690304
+      }
+    ]
+  },
+  {
+    "mode": "normal",
+    "mark": "ridge",
+    "secondsBeforeBrake": 8.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 7133.057401256109,
+        "projected": [
+          500.8507722291002,
+          203.37019483495695
+        ],
+        "inView": true,
+        "firstHit": [
+          -1365.5060294227708,
+          -75.12149288025671,
+          10302.268068574127
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 6935.097640336756
+      },
+      {
+        "label": "west stack",
+        "distance": 7252.739940303466,
+        "projected": [
+          529.271448554716,
+          203.29165725196924
+        ],
+        "inView": true,
+        "firstHit": [
+          -1849.4905680099532,
+          -75.08159670581942,
+          10445.708716164883
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 7117.555998754329
+      },
+      {
+        "label": "open slot",
+        "distance": 7267.797538090339,
+        "projected": [
+          514.1770161410948,
+          203.3363451672977
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  },
+  {
+    "mode": "normal",
+    "mark": "widest",
+    "secondsBeforeBrake": 2.32,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 3941.435314139197,
+        "projected": [
+          421.44856499251597,
+          207.19536172733802
+        ],
+        "inView": true,
+        "firstHit": [
+          -1361.7491557215958,
+          -74.92417657854087,
+          10302.638128603996
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3743.6290986043596
+      },
+      {
+        "label": "west stack",
+        "distance": 4082.8149101407826,
+        "projected": [
+          471.73666392273805,
+          207.01207930376086
+        ],
+        "inView": true,
+        "firstHit": [
+          -1840.1775474829674,
+          -74.95026384024102,
+          10447.907469195434
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3948.4103219862063
+      },
+      {
+        "label": "open slot",
+        "distance": 4083.1914397720275,
+        "projected": [
+          445.0710995564213,
+          207.10595170021742
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  },
+  {
+    "mode": "orbit",
+    "mark": "before",
+    "secondsBeforeBrake": 21.52,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 13338.006466934838,
+        "projected": [
+          281.0773292004847,
+          148.04574025084588
+        ],
+        "inView": true,
+        "firstHit": [
+          -1294.7593571697114,
+          -105.37592873792919,
+          -440.9923932254642
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2396.6776716547142
+      },
+      {
+        "label": "west stack",
+        "distance": 13430.517219904987,
+        "projected": [
+          300.59699577081767,
+          148.07697587584894
+        ],
+        "inView": true,
+        "firstHit": [
+          -1378.5696234058921,
+          -105.6428258897011,
+          -523.3266660983986
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2316.498300173754
+      },
+      {
+        "label": "open slot",
+        "distance": 13461.762095996994,
+        "projected": [
+          290.4661886740013,
+          148.06941836959254
+        ],
+        "inView": true,
+        "firstHit": [
+          -1335.2822942689186,
+          -105.5654856266593,
+          -488.31992544400646
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2350.0036558233555
+      }
+    ]
+  },
+  {
+    "mode": "orbit",
+    "mark": "arch",
+    "secondsBeforeBrake": 16.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 11054.801790519377,
+        "projected": [
+          481.97573026444724,
+          147.56621132462396
+        ],
+        "inView": true,
+        "firstHit": [
+          -1575.3980427272713,
+          -99.34555453286008,
+          4335.033393848472
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 4886.530935853711
+      },
+      {
+        "label": "west stack",
+        "distance": 11129.73459949067,
+        "projected": [
+          502.22877890056884,
+          147.5766440436896
+        ],
+        "inView": true,
+        "firstHit": [
+          -1778.6218282551285,
+          -103.80391727366973,
+          3233.2406386638986
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3782.411007352922
+      },
+      {
+        "label": "open slot",
+        "distance": 11169.65515629461,
+        "projected": [
+          491.7545451106712,
+          147.5848786273293
+        ],
+        "inView": true,
+        "firstHit": [
+          -1690.8828177437108,
+          -103.4250937910887,
+          3343.8049625405833
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3892.9550635800388
+      }
+    ]
+  },
+  {
+    "mode": "orbit",
+    "mark": "ridge",
+    "secondsBeforeBrake": 8.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 7133.0598128810925,
+        "projected": [
+          502.7052585559049,
+          149.07142171105633
+        ],
+        "inView": true,
+        "firstHit": [
+          -1365.5060323525563,
+          -75.12145992109629,
+          10302.268060977156
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 6935.100044534247
+      },
+      {
+        "label": "west stack",
+        "distance": 7252.742338588229,
+        "projected": [
+          533.5433430256768,
+          149.07462092703787
+        ],
+        "inView": true,
+        "firstHit": [
+          -1849.490573120941,
+          -75.0815745677869,
+          10445.708714958208
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 7117.558396440121
+      },
+      {
+        "label": "open slot",
+        "distance": 7267.799944795542,
+        "projected": [
+          517.1651182698173,
+          149.07622742907338
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  },
+  {
+    "mode": "orbit",
+    "mark": "widest",
+    "secondsBeforeBrake": 2.32,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 3941.4377028234303,
+        "projected": [
+          416.2037361101662,
+          149.7734632652975
+        ],
+        "inView": true,
+        "firstHit": [
+          -1361.7491380261163,
+          -74.92411623685382,
+          10302.63811723415
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3743.631474735744
+      },
+      {
+        "label": "west stack",
+        "distance": 4082.817321868596,
+        "projected": [
+          470.82921778062814,
+          149.76544646061865
+        ],
+        "inView": true,
+        "firstHit": [
+          -1840.177545833994,
+          -74.95022426169996,
+          10447.907469584748
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3948.412733777446
+      },
+      {
+        "label": "open slot",
+        "distance": 4083.193843432879,
+        "projected": [
+          441.8652293984004,
+          149.7660050166178
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  },
+  {
+    "mode": "cockpit",
+    "mark": "before",
+    "secondsBeforeBrake": 21.52,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 13338.001851735917,
+        "projected": [
+          324.0889879003067,
+          269.4059559233856
+        ],
+        "inView": true,
+        "firstHit": [
+          -1294.7609825375603,
+          -105.37737777233885,
+          -440.99568679332833
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2396.6697708860756
+      },
+      {
+        "label": "west stack",
+        "distance": 13430.512534468748,
+        "projected": [
+          339.3849539841708,
+          269.3516285905683
+        ],
+        "inView": true,
+        "firstHit": [
+          -1378.5710977648814,
+          -105.64428155912793,
+          -523.3278223126804
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2316.492520150579
+      },
+      {
+        "label": "open slot",
+        "distance": 13461.75744648227,
+        "projected": [
+          331.4454945716725,
+          269.38636594545915
+        ],
+        "inView": true,
+        "firstHit": [
+          -1335.2838489041947,
+          -105.56693875294032,
+          -488.3215044751364
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 2349.997462204244
+      }
+    ]
+  },
+  {
+    "mode": "cockpit",
+    "mark": "arch",
+    "secondsBeforeBrake": 16.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 11054.796758695373,
+        "projected": [
+          481.53335785395996,
+          267.80133266152876
+        ],
+        "inView": true,
+        "firstHit": [
+          -1575.3981050688765,
+          -99.3465471677457,
+          4335.0311124902055
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 4886.523617950232
+      },
+      {
+        "label": "west stack",
+        "distance": 11129.729573488647,
+        "projected": [
+          497.402246518663,
+          267.70280850319443
+        ],
+        "inView": true,
+        "firstHit": [
+          -1778.6216471950843,
+          -103.8050875850455,
+          3233.238942426638
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3782.404278527185
+      },
+      {
+        "label": "open slot",
+        "distance": 11169.650126002965,
+        "projected": [
+          489.1954782702652,
+          267.7640520658274
+        ],
+        "inView": true,
+        "firstHit": [
+          -1690.8827536742333,
+          -103.42624909337965,
+          3343.803172866102
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3892.9482399372155
+      }
+    ]
+  },
+  {
+    "mode": "cockpit",
+    "mark": "ridge",
+    "secondsBeforeBrake": 8.72,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 7133.054781136753,
+        "projected": [
+          497.8005568062841,
+          268.04355033294996
+        ],
+        "inView": true,
+        "firstHit": [
+          -1365.5060259581387,
+          -75.12150839656053,
+          10302.268072380168
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 6935.095023843376
+      },
+      {
+        "label": "west stack",
+        "distance": 7252.7373348479105,
+        "projected": [
+          521.984526199426,
+          267.97753973940513
+        ],
+        "inView": true,
+        "firstHit": [
+          -1849.4905624130454,
+          -75.08160712726979,
+          10445.708717486285
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 7117.553393963036
+      },
+      {
+        "label": "open slot",
+        "distance": 7267.794923401302,
+        "projected": [
+          509.1403781166727,
+          268.01509902348135
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  },
+  {
+    "mode": "cockpit",
+    "mark": "widest",
+    "secondsBeforeBrake": 2.32,
+    "targets": [
+      {
+        "label": "east stack",
+        "distance": 3941.432712299658,
+        "projected": [
+          429.95369102438065,
+          271.28505612578255
+        ],
+        "inView": true,
+        "firstHit": [
+          -1361.7491741283056,
+          -74.92420353485636,
+          10302.638132527056
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3743.626501922445
+      },
+      {
+        "label": "west stack",
+        "distance": 4082.8122838989543,
+        "projected": [
+          472.8090985076491,
+          271.13057324466774
+        ],
+        "inView": true,
+        "firstHit": [
+          -1840.1775490881714,
+          -74.95028152167752,
+          10447.907468816455
+        ],
+        "unobstructedToTarget": false,
+        "hitDistance": 3948.407695674917
+      },
+      {
+        "label": "open slot",
+        "distance": 4083.188821940057,
+        "projected": [
+          450.08604515282127,
+          271.20969282136275
+        ],
+        "inView": true,
+        "firstHit": null,
+        "unobstructedToTarget": true,
+        "hitDistance": null
+      }
+    ]
+  }
+]
