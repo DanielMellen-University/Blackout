@@ -1,3 +1,4 @@
+import {observeHandoff} from './biome-handoff.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -5,7 +6,8 @@ import {chromium} from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
 const [route='cruise',mode='normal']=process.argv.slice(2)
-const reference=mode==='reference',out='artifacts/terrain/step5-flight/'+route+'-'+mode
+const swap=mode==='swap'||mode==='swap-reference'
+const reference=mode==='reference'||mode==='swap-reference',out='artifacts/terrain/step5-flight/'+route+'-'+mode
 await mkdir(out,{recursive:true})
 const tape=JSON.parse(await readFile('artifacts/terrain/step5-tapes/'+route+'.json','utf8'))
 const server=await preview({build:{outDir:reference?'artifacts/terrain/biome-reference':'dist-biome-playtest'},preview:{host:'127.0.0.1',port:Number(process.env.BK003_FLIGHT_PORT??5395),strictPort:true}})
@@ -16,6 +18,7 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+  if(swap)await page.addInitScript(observeHandoff,!reference)
   await page.addInitScript(()=>{
     localStorage.setItem('blackout.paint.v1',JSON.stringify({pattern:'Original',scheme:'Ignition'}))
     window.blackoutObserveBiomes=true
@@ -73,6 +76,21 @@ try{
     }
     assert.equal(await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera),mode)
   }
+  const handoffs=new Map()
+  if(swap){
+    assert.equal(route,'return')
+    await page.evaluate(()=>{window.handoffFlying=true})
+    const turn=tape.samples.reduce((a,b)=>a.position[2]>b.position[2]?a:b).frame
+    for(const sample of tape.samples){
+      const forward=sample.frame<turn
+      const block=forward?20:-1
+      const distance=forward?block*512-sample.position[2]:sample.position[2]-(block+1)*512
+      if(distance>4500 && distance<7750){
+        handoffs.set(sample.frame,block)
+        marks.set(sample.frame,(forward?'out-':'back-')+sample.frame)
+      }
+    }
+  }
   const inputs=new Map(tape.tape),held=new Set()
   let rebuilt=0,maxError=0,maxAglError=0
   const began=Date.now()
@@ -83,7 +101,7 @@ try{
       for(const code of next)if(!held.has(code)){await page.keyboard.down(code);held.add(code)}
     }
     if(frame%20===0||frame===tape.frame){
-      if(marks.has(frame))await page.evaluate(()=>window.tick(0,true))
+      if(marks.has(frame))await page.evaluate(()=>{window.resetHandoff?.();window.tick(0,true)})
       const s=await page.evaluate(()=>window.blackoutTubePreview.snapshot())
       if(tape.impact && frame===tape.frame){
         assert(s.impact && s.impact.water===tape.impact.water)
@@ -99,7 +117,8 @@ try{
       const face=s.stream.current,old=prior.get(face.key)
       if(old&&old.serial!==face.serial){assert.equal(old.signature,face.signature);rebuilt++}
       prior.set(face.key,face)
-      samples.push({frame,mark:marks.get(frame),camera:s.camera,lens:s.terrainLens,position:s.worldPosition,clearance:s.clearance,surface:face,resident:s.stream.resident,passage:s.passage})
+      const handoff=handoffs.has(frame)?await page.evaluate(b=>window.readHandoff(b),handoffs.get(frame)):undefined
+      samples.push({frame,handoff,mark:marks.get(frame),camera:s.camera,lens:s.terrainLens,position:s.worldPosition,clearance:s.clearance,surface:face,resident:s.stream.resident,passage:s.passage})
       if(marks.has(frame))await page.screenshot({path:out+'/'+marks.get(frame)+'.png'})
     }
     if(frame===tape.frame)break
