@@ -1,0 +1,102 @@
+// Run on the reference PC with the pilot at the controls. Each browser launch
+// gets its own temporary profile. The snapshots observe the normal game clock.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const smoke = process.argv[2] === '--software-smoke'
+const hardware = smoke ? { cpu: 'cloud', gpu: 'SwiftShader', driver: 'software', memory: 'unmeasured',
+  power: 'unmeasured', route: 'seed 219 Launch smoke', buildCommit: 'see manifest' } :
+  JSON.parse(await readFile(process.argv[2], 'utf8'))
+for (const key of ['cpu', 'gpu', 'driver', 'memory', 'power', 'route', 'buildCommit']) {
+  assert(typeof hardware[key] === 'string' && hardware[key].trim(), 'Missing hardware/run field ' + key)
+}
+const dist = 'dist-biome-playtest'
+const root = 'artifacts/terrain/' + (smoke ? 'step6-recorder-smoke' : 'step6-hardware')
+await mkdir(root, { recursive: true })
+const out = await mkdtemp(join(root, 'profile-'))
+const manifest = {}
+for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue
+  const path = join(entry.parentPath, entry.name)
+  manifest[relative(dist, path)] = createHash('sha256').update(await readFile(path)).digest('hex')
+}
+await writeFile(join(out, 'inputs.json'), JSON.stringify({ hardware, manifest }, null, 2))
+const server = await preview({ base: '/Blackout/', build: { outDir: dist },
+  preview: { host: '127.0.0.1', port: 5358, strictPort: true } })
+
+async function flight(round) {
+  const errors = []
+  const processStart = Date.now()
+  const browser = smoke ? await chromium.launch({
+    executablePath: await (await import('@sparticuz/chromium')).default.executablePath(),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  }) : await chromium.launch({ channel: 'chrome', headless: false })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    await page.addInitScript(() => { window.blackoutObserveBiomes = true })
+    const navigationStart = Date.now()
+    await page.goto('http://127.0.0.1:5358/Blackout/')
+    await page.waitForFunction(() => window.blackoutTubePreview && document.querySelector('#loading').hidden, null, { timeout: 180000 })
+    const device = await page.evaluate(() => {
+      const gl = document.querySelector('canvas').getContext('webgl2')
+      const info = gl.getExtension('WEBGL_debug_renderer_info')
+      return { renderer: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+        buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], agent: navigator.userAgent }
+    })
+    assert.deepEqual(device.buffer, [1920, 1080])
+    if (!smoke) assert(device.renderer && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(device.renderer),
+      'Hardware renderer required: ' + device.renderer)
+    const start = await page.evaluate(() => performance.now())
+    await page.locator('#play').click()
+    await page.waitForFunction(() => document.querySelector('#loading').hidden &&
+      document.querySelector('#panel').hidden && window.blackoutTubePreview.snapshot().phase === 'flying', null, { timeout: 180000 })
+    console.log('Round', round, 'is flying. Keep focus and fly the agreed route.')
+    const report = await page.evaluate(async ({ warmMs, flightMs }) => {
+      const gl = document.querySelector('canvas').getContext('webgl2')
+      const flyingAt = performance.now(), timeOrigin = performance.timeOrigin
+      const timestamps = [], samples = [], input = [], sections = []
+      const labels = { Digit1: 'chamber', Digit2: 'reveal', Digit3: 'fork', Digit4: 'reversal', Digit5: 'squeeze', Digit0: 'transit' }
+      addEventListener('keydown', event => {
+        if (event.altKey && labels[event.code]) {
+          event.preventDefault()
+          if (!event.repeat) sections.push({ time: performance.now(), label: labels[event.code] })
+        }
+      })
+      for (const type of ['keydown', 'keyup']) addEventListener(type, event => {
+        if (!event.repeat) input.push([performance.now(), type, event.code])
+      })
+      let lastSample = -Infinity
+      return new Promise(resolve => {
+        function frame(time) {
+          timestamps.push(time)
+          if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs) {
+            const state = window.blackoutTubePreview.snapshot()
+            samples.push({ time, phase: state.phase, position: state.worldPosition, stream: state.stream,
+              seed: state.seed, camera: state.camera, triangles: state.submitted, draws: state.drawCalls,
+              heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState,
+              buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
+            lastSample = time
+          }
+          if (time - flyingAt < warmMs + flightMs && samples.at(-1).phase === 'flying') requestAnimationFrame(frame)
+          else resolve({ timeOrigin, flyingAt, warmUntil: flyingAt + warmMs, timestamps, samples, input, sections })
+        }
+        requestAnimationFrame(frame)
+      })
+    }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
+    await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify({ device, processStart, navigationStart, start, errors, ...report }))
+    assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')
+    assert(report.samples.every(s => s.phase === 'flying' && s.seed === 219 && s.draws > 0 && s.visible === 'visible' &&
+      s.buffer[0] === 1920 && s.buffer[1] === 1080), 'Invalid flight sample')
+    assert.deepEqual(errors, [])
+  } finally { await browser.close() }
+}
+try {
+  for (let round = 1; round <= (smoke ? 1 : 3); round++) await flight(round)
+  console.log('Completed raw captures:', out)
+} finally { await server.close() }
