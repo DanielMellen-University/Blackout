@@ -17,6 +17,7 @@ import { regionalGates } from './regionalCrossings'
 import { passageHistory } from './regionalHistory'
 import { collectRegions, requestRegion } from './regionalWorkers'
 import { streamRuntime } from './streamRuntime'
+import { gatesBetween } from './streamGates'
 import { streamRegion } from './streamRegion'
 import { regionalMesh } from './regionalMesh'
 
@@ -44,7 +45,8 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
   const launchNetwork=streaming?streamRegion(seed,startRegion):network
   const launchArm=launchNetwork?.passages.find(p=>p.id===startRegion+'/'+(returning?'front':'back')+'/lower')
   const launchPoint=launchArm?.station(.95).center
-  const currentGates=()=>stream ? [...new Map([...stream.records.values()].flatMap(s=>s.gates.map(g=>[g.id,g] as const))).values()] : gates
+  const currentGates = (from: T.Vector3, to: T.Vector3) => stream
+    ? gatesBetween(stream.records, from.z, to.z) : gates
   let history=passageHistory(currentGates,launchArm?.id??'')
   const reverse=!playtest&&params.get('forkStart')==='recovery'
   const representation:ForkRepresentation=params.get('forkMesh')==='blocks'?'blocks':'shells'

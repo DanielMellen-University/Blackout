@@ -1,6 +1,6 @@
 import { regionLength } from './regionalOpening'
 import { streamArms } from './streamArms'
-import { streamBlockLength } from './streamBlock'
+import { streamBlockAt, streamBlockLength } from './streamBlock'
 import { streamTurns } from './streamTurns'
 import type { Crossing } from './regionalCrossings'
 
@@ -33,4 +33,17 @@ export function streamGates(seed: number, block: number) {
     }
   }
   return gates
+}
+
+/** Axial gates belong to their slab. Lateral discs are registered in every
+ * slab they touch, so only slabs traversed by this movement can contribute. */
+export function gatesBetween(records: ReadonlyMap<number, { gates: Crossing[] }>, fromZ: number, toZ: number) {
+  const first = streamBlockAt(Math.min(fromZ, toZ))
+  const last = streamBlockAt(Math.max(fromZ, toZ))
+  if (first === last) return records.get(first)?.gates ?? []
+  const unique = new Map<string, Crossing>()
+  for (let block = first; block <= last; block++) {
+    for (const gate of records.get(block)?.gates ?? []) unique.set(gate.id, gate)
+  }
+  return [...unique.values()]
 }
