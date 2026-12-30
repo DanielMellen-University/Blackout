@@ -55,6 +55,8 @@ try{
     if(Math.abs(nearest.position[2]-z)<400)marks.set(nearest.frame,label)
   }
   if(route==='slalom'){
+    // The closest regular sample can precede the end of the 6 km blend.
+    marks.set(tape.frame,'province-exit')
     for(const [label,z] of [['transition-start',11300],['transition-middle',14300],['transition-end',17300]]){
       const shot=tape.samples.reduce((a,b)=>Math.abs(a.position[2]-z)<=Math.abs(b.position[2]-z)?a:b)
       marks.set(shot.frame,label)
@@ -134,6 +136,9 @@ try{
   assert.deepEqual(errors,[])
   assert(maxError<.02&&maxAglError<.04)
   if(route==='return')assert(rebuilt>0)
-  assert(proof.crossings.length>20&&proof.checks>=tape.frame&&final.stream.synchronousLoads===0)
+  // The short water dive crosses fewer slabs than the full chamber routes.
+  if(route==='water')assert(proof.crossings.length>=7 && final.impact?.water)
+  else assert(proof.crossings.length>20)
+  assert(proof.checks>=tape.frame&&final.stream.synchronousLoads===0)
   console.log(JSON.stringify({route,mode,peak:tape.peak,minAGL:tape.minAGL,distance:tape.distance,rebuilt,maxError,maxAglError,crossings:proof.crossings.length,peakBytes:final.stream.combinedPeak.bytes}))
 }finally{await browser?.close();await server.close()}

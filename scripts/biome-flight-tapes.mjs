@@ -49,6 +49,9 @@ try {
     const crystal=[[-810,-135,-4200],[-1450,-130,-2800],[-1980,-100,-1850],
       [-1600,-70,-400],[-1970,-40,1200],[-1570,-10,2400],[-1130,60,3400],
       [-1000,90,6000],[-1720,20,8200],[-1520,-75,9900]]
+    // Dive through the water plane in the open shore lane, well clear of the ridge.
+    const waterStrike=[[-680,-120,-4100],[-680,-120,-2800],[-680,-440,-1600]]
+    const impactRun=name==='strike'||name==='water'
     const precision=['slalom','late','full'].includes(name)
     const islandRoute=precision||name==='islands'||name==='return'
     const returning=[...islands.slice(0,-2),[-1250,-95,15500]]
@@ -60,7 +63,10 @@ try {
     const narrow=islands.map(([x,y,z])=>[11080,12240,13400].includes(z)?[-1370,60,z]:[x,y,z])
     const strike=[...islands.filter(row=>row[2]<9900),[-1375,-80,10500],[-1375,-80,11400]]
     const gallery=[[-820,-118,-3900],[-1410,-130,-1900],[-1740,-135,-500],[-1090,-80,2200],[-890,-82,4120],[-880,-90,4680],[-950,-100,5050],[-1210,-83,5190],[-1680,-49,5200],[-2220,-6,5200],[-2475,11,5220],[-2600,40,5500],[-2410,75,6300],[-1860,-45,7900],[-1100,-90,9400]]
-    const path=name==='gallery'?gallery:name==='strike'?strike:name==='return'?returning:precision?narrow:islandRoute?islands:name==='crystal'?crystal:direct
+    const routes={ water:waterStrike, gallery, strike, return:returning, islands, crystal,
+      slalom:narrow, late:narrow, full:narrow, cruise:direct, boost:direct }
+    const path=routes[name]
+    assert(path,'unknown keyboard route '+name)
     const points=[origin]
     for (const row of path) {
       const a=points.at(-1), b=new Vector3(...row), count=Math.ceil(a.distanceTo(b)/7.5)
@@ -105,15 +111,15 @@ try {
       if(frame%20===0)samples.push({frame,distance,position:pos.toArray(),agl,speed})
       const travel=m*advance(p,keys,dt,terrain,flight)
       const next=new Vector3(p.x*m,p.y*m,p.z*m)
-      if(name==='strike' && p.impact){
+      if(impactRun && p.impact){
         distance+=travel;frame++
         break
       }
       assert(!p.impact,name+' contact at '+JSON.stringify(next.toArray()))
-      if(name!=='strike')assert(contact.clear(pos.clone().lerp(next,.5),8+pos.distanceTo(next)/2),name+' clearance at '+frame+' '+JSON.stringify(next.toArray()))
+      if(!impactRun)assert(contact.clear(pos.clone().lerp(next,.5),8+pos.distanceTo(next)/2),name+' clearance at '+frame+' '+JSON.stringify(next.toArray()))
       distance+=travel;peak=Math.max(peak,travel/dt);frame++
     }
-    if(name==='strike')assert(p.impact && !p.impact.water,'expected rock impact')
+    if(impactRun)assert(p.impact && p.impact.water===(name==='water'),'unexpected impact surface')
     else assert(cursor>=points.length-10,name+' did not finish '+JSON.stringify({cursor,frame,position:[p.x*m,p.y*m,p.z*m]}))
     assert(Math.abs(peak-(boost?500:300))<.01)
     const result={name,frame,dt,distance,peak,minAGL,seed,tape,samples,impact:p.impact?{water:p.impact.water,face:p.impact.face,point:p.impact.point.clone().multiplyScalar(m).toArray()}:null,end:[p.x*m,p.y*m,p.z*m]}
