@@ -1,0 +1,49 @@
+// Summarize consecutive real rAF timestamps. Boundary-spanning frames belong
+// to the section in which they ended, so stalls cannot disappear at a marker.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+export function summarize(report) {
+  const budget = 1000 / 60
+  const sections = new Map()
+  const markers = report.sections
+  let marker = 0, label = 'transit'
+  for (let i = 1; i < report.timestamps.length; i++) {
+    const previous = report.timestamps[i - 1], time = report.timestamps[i]
+    assert(Number.isFinite(time) && time > previous, 'Invalid frame timestamp')
+    if (previous < report.warmUntil) continue
+    while (marker < markers.length && markers[marker].time <= time) label = markers[marker++].label
+    const intervals = sections.get(label) ?? []
+    intervals.push({ time, ms: time - previous })
+    sections.set(label, intervals)
+  }
+  function stats(rows) {
+    const sorted = rows.map(r => r.ms).sort((a,b) => a-b)
+    const percentile = q => sorted[Math.ceil(q * sorted.length) - 1]
+    let longestSlowMs = 0, streak = 0, previousEnd = -Infinity, missed = 0
+    for (const { time, ms } of rows) {
+      if (Math.abs(time - ms - previousEnd) > 0.01) streak = 0
+      // Allow sub-millisecond timestamp rounding around a 60 Hz refresh.
+      streak = ms > budget + 0.5 ? streak + ms : 0
+      longestSlowMs = Math.max(longestSlowMs, streak)
+      previousEnd = time
+      missed += Math.max(0, Math.round(ms / budget) - 1)
+    }
+    const durationMs = sorted.reduce((a,b) => a+b, 0)
+    return { frames: rows.length, durationMs, fps: 1000 * rows.length / durationMs,
+      medianMs: percentile(.5), p95Ms: percentile(.95), p99Ms: percentile(.99),
+      worstMs: sorted.at(-1), worstEnd: rows.reduce((a,b) => a.ms >= b.ms ? a : b).time,
+      estimatedMissed60Hz: missed, longestSlowMs }
+  }
+  assert(sections.size, 'No warmed intervals')
+  const all = [...sections.values()].flat().sort((a,b) => a.time-b.time)
+  return { launchToFlightMs: report.flyingAt - report.start, overall: stats(all),
+    sections: Object.fromEntries([...sections].map(([key,rows]) => [key, stats(rows)])),
+    missingSections: ['chamber','reveal','fork','reversal','squeeze'].filter(key => !sections.has(key)) }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const file of process.argv.slice(2)) {
+    console.log(JSON.stringify({ file, ...summarize(JSON.parse(await readFile(file, 'utf8'))) }, null, 2))
+  }
+}
