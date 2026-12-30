@@ -1,0 +1,212 @@
+{
+  "step4": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      1920,
+      1080
+    ],
+    "intervalMs": [
+      1649.9000000000015,
+      4483.200000000001,
+      5933,
+      5933
+    ],
+    "overBudget": 57,
+    "samples": 61,
+    "intervalCount": 60,
+    "firstPhase": "flying",
+    "trackedPeakBytes": 32212714,
+    "heapRangeBytes": [
+      31200000,
+      31200000
+    ],
+    "uploads": 11,
+    "uploadBytes": 275376,
+    "maxUploadCallMs": 0.09999999403953552,
+    "positions": [
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5847.07046460941
+      ],
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5400.148271589945
+      ]
+    ],
+    "draws": [
+      80,
+      88
+    ]
+  },
+  "normal-dev": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      1920,
+      1080
+    ],
+    "intervalMs": [
+      1749.9000000000087,
+      7233.100000000006,
+      8033.099999999991,
+      8033.099999999991
+    ],
+    "overBudget": 56,
+    "samples": 61,
+    "intervalCount": 60,
+    "firstPhase": "flying",
+    "trackedPeakBytes": 62013786,
+    "heapRangeBytes": [
+      50400000,
+      50400000
+    ],
+    "uploads": 25,
+    "uploadBytes": 1173732,
+    "maxUploadCallMs": 1.5999999940395355,
+    "positions": [
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5845.26025756551
+      ],
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5380.347030069318
+      ]
+    ],
+    "draws": [
+      221,
+      237
+    ]
+  },
+  "reference-dev": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      1920,
+      1080
+    ],
+    "intervalMs": [
+      3449.800000000003,
+      10199.5,
+      15832.7,
+      15832.7
+    ],
+    "overBudget": 59,
+    "samples": 61,
+    "intervalCount": 60,
+    "firstPhase": "flying",
+    "trackedPeakBytes": 113432908,
+    "heapRangeBytes": [
+      81400000,
+      81400000
+    ],
+    "uploads": 17,
+    "uploadBytes": 1275000,
+    "maxUploadCallMs": 0,
+    "positions": [
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5845.2602575632845
+      ],
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5310.798576058237
+      ]
+    ],
+    "draws": [
+      699,
+      713
+    ]
+  },
+  "normal": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      1920,
+      1080
+    ],
+    "intervalMs": [
+      1949.800000000003,
+      4649.800000000003,
+      6166.399999999994,
+      6166.399999999994
+    ],
+    "overBudget": 57,
+    "samples": 61,
+    "intervalCount": 60,
+    "firstPhase": "flying",
+    "trackedPeakBytes": 62013786,
+    "heapRangeBytes": [
+      64000000,
+      64000000
+    ],
+    "uploads": 25,
+    "uploadBytes": 1173732,
+    "maxUploadCallMs": 0.20000000298023224,
+    "positions": [
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5845.131319181057
+      ],
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5338.029002440055
+      ]
+    ],
+    "draws": [
+      221,
+      238
+    ]
+  },
+  "reference": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      1920,
+      1080
+    ],
+    "intervalMs": [
+      2700,
+      10116.300000000003,
+      10849.600000000006,
+      10849.600000000006
+    ],
+    "overBudget": 52,
+    "samples": 61,
+    "intervalCount": 60,
+    "firstPhase": "flying",
+    "trackedPeakBytes": 113432908,
+    "heapRangeBytes": [
+      123000000,
+      123000000
+    ],
+    "uploads": 17,
+    "uploadBytes": 1275000,
+    "maxUploadCallMs": 0.10000000894069672,
+    "positions": [
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5846.439743403431
+      ],
+      [
+        -639.2587999999994,
+        -142.83438812499986,
+        -5447.24182962751
+      ]
+    ],
+    "draws": [
+      699,
+      713
+    ]
+  }
+}

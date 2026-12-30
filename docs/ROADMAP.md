@@ -12,6 +12,8 @@ Step 3 adds a bounded three-region network to the development comparison. The up
 
 Step 4 streams the open-ended regional network with bounded terrain and worker storage, collision-ready reachable exits and verified delayed-worker return circuits at actual 300/500 m/s. [Streaming evidence](rewrite-streaming/README.md) records the measured budgets and unverified Iris Xe frame pacing. **(done, #90)**
 
+Step 5 adds folded sandstone, flooded island chambers and faceted crystal provinces, with measured gradual mineral blends, gallery reveals and distinct manual flying lines. [Biome playtest evidence](rewrite-biomes/README.md) records the exact separate preview build, collision, streaming, visibility and software-rendered timings; Iris Xe performance and production cutover remain pending. **(done, #92)**
+
 ## Next passes
 
 **Phase 6 — Lighting, atmosphere and water.** Improve depth cues at speed, especially when leaving a narrow bend for a giant chamber. Keep ridgelines, water and skylights easy to distinguish across climates.

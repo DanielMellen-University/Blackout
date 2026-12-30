@@ -24,8 +24,8 @@ export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrde
   return buildTerrainMesh(createForkField(),representation,cell,reverseBlockOrder,sweepWindows)
 }
 
-export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false) {
-  return buildTerrainMesh(field,'shells',32,reverseBlockOrder,windows)
+export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false, spacing=32) {
+  return buildTerrainMesh(field,'shells',spacing,reverseBlockOrder,windows)
 }
 
 function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows) {

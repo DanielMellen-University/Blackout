@@ -1,3 +1,4 @@
+import { observeBiomes } from './biomePlaytest'
 import { MeshLambertMaterial, Scene } from 'three'
 import { streamBlockAt } from './streamBlock'
 import { streamDetail } from './streamDetail'
@@ -11,13 +12,13 @@ import { streamContact } from './streamContact'
 
 const mib = 1024 * 1024
 const limits = { workers: 2, active: 8 * mib, ready: 12 * mib, packet: 4 * mib }
-const revision = 1
 
 export function streamRuntime(seed: number, land: Scene, material: MeshLambertMaterial,
-  workers = true, visibility = 6500, reference = false) {
+  workers = true, visibility = 6500, reference = false, biomes = false) {
+  const revision = biomes ? (reference ? 3 : 2) : 1
   const pool = streamWorkerPool()
   const jobs = streamJobs(seed, revision, limits, workers ? pool.start : (job, accept) => {
-    accept(packStreamMesh(job, streamMesh(seed, job.block, true))); return () => {}
+    accept(packStreamMesh(job, streamMesh(seed, job.block, true, biomes))); return () => {}
   })
   const residentLimit=(reference?360:144)*mib
   const cache = streamResident<StreamSurface>(residentLimit)
@@ -26,7 +27,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
   const detail = streamDetail(), fineRadius = { value: 0 }, observerZ = { value: 0 }
   let lastZ = NaN, lastVelocity = 0, lastPlan = streamDemand(0, 0, 2000, visibility)
   let pinned = new Set<number>()
-  const trace = typeof location !== 'undefined' && new URLSearchParams(location.search).get('previewStats')==='1'
+  const trace = observeBiomes || typeof location !== 'undefined' && new URLSearchParams(location.search).get('previewStats')==='1'
   function signal(detail: Record<string,unknown>) {
     if(trace) window.dispatchEvent(new CustomEvent('blackout-stream-evidence',{detail}))
   }
@@ -88,6 +89,13 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
       jobs.request(block)
       measureBudget()
     }
+    if (biomes && !reference) {
+      const drawn = new Set<number>()
+      for (const surface of cache.records.values()) for (const shell of surface.horizon) {
+        shell.mesh.visible = !cache.records.has(shell.block) && !drawn.has(shell.block)
+        drawn.add(shell.block)
+      }
+    }
     cache.touch(streamBlockAt(z))
     observerZ.value = z
     fineRadius.value = detail.update(lastPlan.every(d => cache.records.has(d.block)), cache.stats().bytes > 136 * mib)
@@ -102,7 +110,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
         jobs.discard(block)
         synchronousLoads++
         packet = packStreamMesh({ seed, block, revision, epoch: jobs.stats().epoch, serial: 0 },
-          streamMesh(seed, block, true))
+          streamMesh(seed, block, true, biomes))
       }
       if (!install(packet)) throw new Error('Contact working set exceeds resident budget')
     }

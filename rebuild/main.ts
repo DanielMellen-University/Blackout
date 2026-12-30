@@ -1,3 +1,4 @@
+import { biomePlaytest, observeBiomes } from './biomePlaytest'
 import { customize } from './customize'
 import { makeImpact } from './impact'
 import { flightSound } from './flightSound'
@@ -14,7 +15,7 @@ const el = (id:string) => document.getElementById(id)!
 const params=new URLSearchParams(location.search)
 const oldCapture=import.meta.env.DEV&&(params.has('terrainShot')||params.get('biomeMap')==='1')
 const selection=selectRebuildWorld(params.get('terrain'),import.meta.env.DEV,oldCapture)
-const rewriteTube=import.meta.env.DEV&&useRewriteFixture(params.get('terrain'),import.meta.env.DEV,oldCapture)
+const rewriteTube=biomePlaytest||import.meta.env.DEV&&useRewriteFixture(params.get('terrain'),import.meta.env.DEV,oldCapture)
 const variableTube=selection==='variable-cylinder'
 const isCylinder=variableTube||selection==='constant-cylinder'
 // Keep existing shared preview links usable without a special build mode.
@@ -293,7 +294,7 @@ let shownSeconds='',shownThrust=NaN,shownBurn:boolean|undefined
 let measuredSpeed=0
 const speedReading=()=>p.time>0?measuredSpeed:metricSpeed(p.speed)
 const altitudeReading=(clearance:number)=>habitatFlight?apparentAltitude(clearance):Math.round(worldMetres(Math.max(0,clearance)))
-if(tubeLoader&&params.get('previewStats')==='1'){
+if(tubeLoader&&(observeBiomes||params.get('previewStats')==='1')){
   const read=tubeLoader.snapshot
   Object.assign(window,{blackoutTubePreview:{snapshot:()=>({...read(),phase,camera:views.mode,
     station:p.z,arc:p.x,elevation:p.y,clearance:terrain.agl(p.x,p.y,p.z),speed:p.speed,

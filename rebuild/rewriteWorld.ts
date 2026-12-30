@@ -1,3 +1,4 @@
+import { biomePlaytest, biomeReference } from './biomePlaytest'
 import * as T from 'three'
 import {setGroundHeightSampler} from '../src/world/ground'
 import {habitatLaunch,habitatScale} from './habitatDynamics'
@@ -30,25 +31,28 @@ const adjacent:Record<ForkPassage,ForkPassage[]>={
  * Only terrain vertices and the terrain-only lens use calibrated metres. */
 export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=true,_low=false){
   const params=new URLSearchParams(location.search)
-  const streaming=params.get('network')==='regional'
+  const playtest=biomePlaytest
+  const biomes=playtest || import.meta.env.DEV && params.get('network')==='biomes'
+  const streaming=biomes || params.get('network')==='regional'
   const regional=streaming || params.get('network')==='bounded'
   const seed=regional?(requestedSeed??forkSeed):forkSeed
   const contracts=regional && !streaming?[-1,0,1].map(id=>regionContract(seed,id)):null
   const network=contracts?generateRegionalNetwork(contracts):null
   const gates=network?regionalGates(network):[]
-  const returning=regional&&params.get('regionalStart')==='reverse'
+  const returning=!playtest&&regional&&params.get('regionalStart')==='reverse'
   const startRegion=returning?1:-1
   const launchNetwork=streaming?streamRegion(seed,startRegion):network
   const launchArm=launchNetwork?.passages.find(p=>p.id===startRegion+'/'+(returning?'front':'back')+'/lower')
   const launchPoint=launchArm?.station(.95).center
   const currentGates=()=>stream ? [...new Map([...stream.records.values()].flatMap(s=>s.gates.map(g=>[g.id,g] as const))).values()] : gates
   let history=passageHistory(currentGates,launchArm?.id??'')
-  const reverse=params.get('forkStart')==='recovery'
+  const reverse=!playtest&&params.get('forkStart')==='recovery'
   const representation:ForkRepresentation=params.get('forkMesh')==='blocks'?'blocks':'shells'
   const field=regional?null:createForkField(),land=new T.Scene(),lens=new T.PerspectiveCamera()
   const position=new T.Vector3(),probe=new T.Vector3(),end=new T.Vector3()
   const material=new T.MeshLambertMaterial({vertexColors:true})
-  const stream=streaming?streamRuntime(seed,land,material,workers,params.get('streamReference')==='1'?14000:6500,params.get('streamReference')==='1'):null
+  const extended=biomeReference||!playtest&&params.get('streamReference')==='1'
+  const stream=streaming?streamRuntime(seed,land,material,workers,extended?14000:6500,extended,biomes):null
   // Mineral bands follow terrain coordinates, including across shell collars.
   material.onBeforeCompile=shader=>{
     if(stream){
@@ -68,12 +72,19 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
         vec3 stratum = mix(vec3(.67,.61,.53),vec3(1.14,1.08,1.0),layer);
         stratum *= mix(vec3(1.),vec3(1.28,.76,.56),throat);
         ${stream?'stone *= 1.-smoothstep(max(0.,streamFineRadius-800.),max(1.,streamFineRadius),abs(p.z-streamObserverZ));':''}
-        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);`)
+        diffuseColor.rgb *= mix(vec3(1.),stratum,stone);
+        ${biomes?`
+        float wet = 1.-smoothstep(.008,.035,length(vColor.rgb-vec3(.036,.27,.36)));
+        float wave = .5+.5*sin(p.x*.051+p.z*.019+1.6*sin(p.z*.026));
+        float swell = .5+.5*sin(p.z*.007-p.x*.013);
+        float resolve = 1.-smoothstep(900.,3500.,abs(p.z-streamObserverZ));
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.81,.89,.95)+
+          vec3(.33,.24,.17)*swell+.14*wave*resolve,wet);`:''}`)
   }
   const lamp=new T.DirectionalLight(0xffe0bf,1.8)
   lamp.position.set(-.5,1,-.6)
   land.add(lamp,new T.HemisphereLight(0xd4e9ff,0xc7997f,1.65))
-  land.background=new T.Color(0x242326)
+  land.background=new T.Color(biomes ? 0x383337 : 0x242326)
   land.fog=new T.FogExp2(0x383337,.00033)
   let geometry:T.BufferGeometry,contacts:ReturnType<typeof indexForkSurface>
   let draws:ReturnType<typeof createForkDraw>,submitted=0,drawCalls=0
@@ -188,7 +199,7 @@ export function createCylinderWorld(scene:T.Scene,requestedSeed?:number,workers=
       renderer.clearDepth();renderer.render(scene,view)
     }finally{renderer.autoClear=auto}
   }
-  function snapshot(){return {seed,representation:stream?'streaming':network?'regional':representation,passage,passages,
+  function snapshot(){return {...(playtest?{terrainLens:{position:lens.position.toArray(),projection:lens.projectionMatrix.toArray(),view:lens.matrixWorldInverse.toArray()}}:{}),seed,representation:stream?'streaming':network?'regional':representation,passage,passages,
     ...(stream?{...history.snapshot(),stream:stream.stats()}:{}),
     ...(network?{...history.snapshot(),passages:network.passages.map(p=>p.id),repairAttempt:network.attempt}:{}),worldPosition:position.toArray(),metrics,submitted,drawCalls,parts:draws?.parts??0,drawIndexBytes:draws?.indexBytes??0}}
   function dispose(){stream?.reset();worker?.terminate();draws?.dispose();geometry?.dispose();material.dispose();setGroundHeightSampler(null)}

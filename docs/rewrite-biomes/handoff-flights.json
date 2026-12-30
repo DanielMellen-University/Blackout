@@ -1,0 +1,28 @@
+{
+  "return-swap": {
+    "integratedMetres": 45008.38480476151,
+    "frames": 3586,
+    "readyCrossings": 86,
+    "readinessChecks": 3626,
+    "minimumLeadMs": 2682,
+    "matchingReloads": 26,
+    "evictions": 106,
+    "trackedPeakBytes": 97160146,
+    "failed": 0,
+    "synchronousLoads": 0,
+    "browserErrors": []
+  },
+  "return-swap-reference": {
+    "integratedMetres": 45008.38480476151,
+    "frames": 3586,
+    "readyCrossings": 86,
+    "readinessChecks": 3626,
+    "minimumLeadMs": 17373,
+    "matchingReloads": 11,
+    "evictions": 132,
+    "trackedPeakBytes": 147403008,
+    "failed": 0,
+    "synchronousLoads": 0,
+    "browserErrors": []
+  }
+}

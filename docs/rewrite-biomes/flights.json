@@ -1,0 +1,526 @@
+[
+  {
+    "route": "boost",
+    "mode": "normal",
+    "frames": 1320,
+    "seconds": 52.800000000000004,
+    "sampledPathKm": 23.484198467203843,
+    "peakSampledMps": 500.00000000024085,
+    "minimumAGL": 206.46373699494046,
+    "maxPositionError": 0,
+    "maxAGLError": 2.7679710058237106e-05,
+    "readyCrossings": 47,
+    "earliestLeadMs": 5755,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [],
+    "errors": []
+  },
+  {
+    "route": "cruise",
+    "mode": "normal",
+    "frames": 2195,
+    "seconds": 87.8,
+    "sampledPathKm": 23.488758671535916,
+    "peakSampledMps": 300.00000000017576,
+    "minimumAGL": 206.2543838403823,
+    "maxPositionError": 0,
+    "maxAGLError": 5.976314065492261e-05,
+    "readyCrossings": 47,
+    "earliestLeadMs": 8015,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 96122086,
+    "maxPacket": 1191770,
+    "brakingSamples": [],
+    "errors": []
+  },
+  {
+    "route": "crystal",
+    "mode": "normal",
+    "frames": 962,
+    "seconds": 38.480000000000004,
+    "sampledPathKm": 16.30543543007867,
+    "peakSampledMps": 500.0000000002218,
+    "minimumAGL": 189.47147668195885,
+    "maxPositionError": 0,
+    "maxAGLError": 7.634021415015013e-06,
+    "readyCrossings": 32,
+    "earliestLeadMs": 7085,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 27,
+    "trackedPeakBytes": 100169678,
+    "maxPacket": 1253372,
+    "brakingSamples": [],
+    "errors": []
+  },
+  {
+    "route": "gallery",
+    "mode": "normal",
+    "frames": 1303,
+    "seconds": 52.120000000000005,
+    "sampledPathKm": 17.070490296640546,
+    "peakSampledMps": 499.9999999999975,
+    "minimumAGL": 38.688837776762746,
+    "maxPositionError": 0,
+    "maxAGLError": 9.699453738676311e-05,
+    "readyCrossings": 31,
+    "earliestLeadMs": 6882,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 53,
+    "trackedPeakBytes": 96122086,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        640,
+        465.44
+      ],
+      [
+        660,
+        426.24
+      ],
+      [
+        680,
+        390.6
+      ],
+      [
+        700,
+        348.7
+      ],
+      [
+        720,
+        325.06
+      ],
+      [
+        740,
+        302.92
+      ],
+      [
+        760,
+        278.23
+      ],
+      [
+        780,
+        254.98
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "islands",
+    "mode": "cockpit",
+    "frames": 1558,
+    "seconds": 62.32,
+    "sampledPathKm": 23.907556622914218,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 0.0001171051796404754,
+    "readyCrossings": 47,
+    "earliestLeadMs": 6314,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        840,
+        473.99
+      ],
+      [
+        860,
+        434.75
+      ],
+      [
+        880,
+        398.79
+      ],
+      [
+        900,
+        366.18
+      ],
+      [
+        920,
+        336.42
+      ],
+      [
+        940,
+        309.06
+      ],
+      [
+        960,
+        295.44
+      ],
+      [
+        980,
+        299.52
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "islands",
+    "mode": "normal",
+    "frames": 1558,
+    "seconds": 62.32,
+    "sampledPathKm": 23.907556622914218,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 0.0001171051796404754,
+    "readyCrossings": 47,
+    "earliestLeadMs": 5743,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 97318736,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        840,
+        473.99
+      ],
+      [
+        860,
+        434.75
+      ],
+      [
+        880,
+        398.79
+      ],
+      [
+        900,
+        366.18
+      ],
+      [
+        920,
+        336.42
+      ],
+      [
+        940,
+        309.06
+      ],
+      [
+        960,
+        295.44
+      ],
+      [
+        980,
+        299.52
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "islands",
+    "mode": "orbit",
+    "frames": 1558,
+    "seconds": 62.32,
+    "sampledPathKm": 23.907556622914218,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 0.0001171051796404754,
+    "readyCrossings": 47,
+    "earliestLeadMs": 6677,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        840,
+        473.99
+      ],
+      [
+        860,
+        434.75
+      ],
+      [
+        880,
+        398.79
+      ],
+      [
+        900,
+        366.18
+      ],
+      [
+        920,
+        336.42
+      ],
+      [
+        940,
+        309.06
+      ],
+      [
+        960,
+        295.44
+      ],
+      [
+        980,
+        299.52
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "islands",
+    "mode": "reference",
+    "frames": 1558,
+    "seconds": 62.32,
+    "sampledPathKm": 23.907556622914218,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 0.0001171051796404754,
+    "readyCrossings": 47,
+    "earliestLeadMs": 12314,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 97,
+    "trackedPeakBytes": 146316830,
+    "maxPacket": 1107422,
+    "brakingSamples": [
+      [
+        840,
+        473.99
+      ],
+      [
+        860,
+        434.75
+      ],
+      [
+        880,
+        398.79
+      ],
+      [
+        900,
+        366.18
+      ],
+      [
+        920,
+        336.42
+      ],
+      [
+        940,
+        309.06
+      ],
+      [
+        960,
+        295.44
+      ],
+      [
+        980,
+        299.52
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "return",
+    "mode": "normal",
+    "frames": 3586,
+    "seconds": 143.44,
+    "sampledPathKm": 44.98941421779992,
+    "peakSampledMps": 500.0000000001326,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 1.1179543548678339e-05,
+    "readyCrossings": 86,
+    "earliestLeadMs": 6220,
+    "synchronousLoads": 0,
+    "rebuilt": 26,
+    "evictions": 106,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        840,
+        473.99
+      ],
+      [
+        860,
+        434.75
+      ],
+      [
+        880,
+        398.79
+      ],
+      [
+        900,
+        366.18
+      ],
+      [
+        920,
+        336.42
+      ],
+      [
+        940,
+        309.06
+      ],
+      [
+        960,
+        295.44
+      ],
+      [
+        980,
+        299.52
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "slalom",
+    "mode": "normal",
+    "frames": 2407,
+    "seconds": 96.28,
+    "sampledPathKm": 24.232169461474456,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 1.8586735450298875e-05,
+    "readyCrossings": 47,
+    "earliestLeadMs": 6142,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        860,
+        454.78
+      ],
+      [
+        880,
+        417.34
+      ],
+      [
+        900,
+        383.01
+      ],
+      [
+        920,
+        351.81
+      ],
+      [
+        940,
+        323.23
+      ],
+      [
+        960,
+        296.84
+      ],
+      [
+        980,
+        272.3
+      ],
+      [
+        1000,
+        249.5
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "slalom",
+    "mode": "transition",
+    "frames": 2407,
+    "seconds": 96.28,
+    "sampledPathKm": 24.232169461474456,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 205.71009321880297,
+    "maxPositionError": 0,
+    "maxAGLError": 1.8586735450298875e-05,
+    "readyCrossings": 47,
+    "earliestLeadMs": 6895,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 69,
+    "trackedPeakBytes": 96185794,
+    "maxPacket": 1191770,
+    "brakingSamples": [
+      [
+        860,
+        454.78
+      ],
+      [
+        880,
+        417.34
+      ],
+      [
+        900,
+        383.01
+      ],
+      [
+        920,
+        351.81
+      ],
+      [
+        940,
+        323.23
+      ],
+      [
+        960,
+        296.84
+      ],
+      [
+        980,
+        272.3
+      ],
+      [
+        1000,
+        249.5
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "route": "strike",
+    "mode": "normal",
+    "frames": 969,
+    "seconds": 38.76,
+    "sampledPathKm": 16.44814713677792,
+    "peakSampledMps": 500.000000000058,
+    "minimumAGL": 115.16753616568826,
+    "maxPositionError": 0,
+    "maxAGLError": 1.1179543548678339e-05,
+    "readyCrossings": 33,
+    "earliestLeadMs": 6057,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 55,
+    "trackedPeakBytes": 97160146,
+    "maxPacket": 1191770,
+    "brakingSamples": [],
+    "errors": []
+  },
+  {
+    "route": "water",
+    "mode": "normal",
+    "frames": 342,
+    "seconds": 13.68,
+    "sampledPathKm": 3.920186753104517,
+    "peakSampledMps": 492.3995392835994,
+    "minimumAGL": 4.475228483103706,
+    "maxPositionError": 0,
+    "maxAGLError": 2.800072121544872e-05,
+    "readyCrossings": 9,
+    "earliestLeadMs": 8206,
+    "synchronousLoads": 0,
+    "rebuilt": 0,
+    "evictions": 31,
+    "trackedPeakBytes": 74770840,
+    "maxPacket": 1155450,
+    "brakingSamples": [],
+    "errors": []
+  }
+]
