@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { summarize } from './release-flight-summary.mjs'
+import {test} from 'vitest'
+import { summarize } from '../scripts/release-flight-summary.mjs'
 
 test('counts a section-boundary stall once and breaks disjoint slow streaks', () => {
   const summary = summarize({ start: 1, flyingAt: 3, warmUntil: 10,
