@@ -2,6 +2,7 @@
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
 import { verifyDevice, verifyRefresh } from './release-device.mjs'
+import { markerCodes } from './release-route.mjs'
 import { summarize } from './release-flight-summary.mjs'
 import { verifyBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
@@ -70,7 +71,7 @@ async function flight(round) {
     await page.waitForFunction(() => document.querySelector('#loading').hidden &&
       document.querySelector('#panel').hidden && window.blackoutTubePreview.snapshot().phase === 'flying', null, { timeout: 180000 })
     console.log('Round', round, 'is flying. Keep focus and fly the agreed route.')
-    const report = await page.evaluate(async ({ warmMs, flightMs }) => {
+    const report = await page.evaluate(async ({ warmMs, flightMs, labels }) => {
       const gl = document.querySelector('canvas').getContext('webgl2')
       const flyingAt = performance.now(), timeOrigin = performance.timeOrigin
       const timestamps = [], samples = [], input = [], sections = [], focusLosses = []
@@ -80,19 +81,19 @@ async function flight(round) {
           if (!document.hasFocus() || document.hidden) focusLosses.push({time:performance.now(), type})
         })
       }
-      const labels = { Digit1: 'chamber', Digit2: 'reveal', Digit3: 'fork', Digit4: 'reversal', Digit5: 'squeeze', Digit0: 'transit' }
-      addEventListener('keydown', event => {
-        if (event.altKey && labels[event.code]) {
+      const held = new Set()
+      for (const type of ['keydown','keyup']) addEventListener(type, event => {
+        if (event.repeat) return
+        const time = performance.now()
+        input.push({time, type, code:event.code, alt:event.altKey, trusted:event.isTrusted})
+        if (type === 'keydown') held.add(event.code)
+        else held.delete(event.code)
+        if (type === 'keydown' && event.altKey && labels[event.code]) {
           event.preventDefault()
-          if (!event.repeat) {
-            const state = window.blackoutTubePreview.snapshot()
-            sections.push({time:performance.now(), label:labels[event.code], position:state.worldPosition,
-              camera:state.camera, seed:state.seed})
-          }
+          const state = window.blackoutTubePreview.snapshot()
+          sections.push({time, label:labels[event.code], position:state.worldPosition,
+            camera:state.camera, seed:state.seed, keys:[...held].sort()})
         }
-      })
-      for (const type of ['keydown', 'keyup']) addEventListener(type, event => {
-        if (!event.repeat) input.push([performance.now(), type, event.code])
       })
       let lastSample = -Infinity
       return new Promise(resolve => {
@@ -101,7 +102,7 @@ async function flight(round) {
           if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs) {
             const state = window.blackoutTubePreview.snapshot()
             samples.push({ time, phase: state.phase, position: state.worldPosition, stream: state.stream,
-              seed: state.seed, camera: state.camera, crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
+              seed: state.seed, camera: state.camera, keys:[...held].sort(), crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
               heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
             lastSample = time
@@ -111,7 +112,7 @@ async function flight(round) {
         }
         requestAnimationFrame(frame)
       })
-    }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
+    }, { labels: markerCodes, warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
     const receipt = { hardware, manifest, manifestDigest, route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
     if (!smoke) summarize(receipt)

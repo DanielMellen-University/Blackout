@@ -30,3 +30,21 @@ export function verifyRoute(report) {
     if (mark.label === 'fork') assert(rows.some(s => s.crossed.includes('regional-stream-v1/219/3/4/middle')), 'Missing middle collar')
   }
 }
+
+export const markerCodes = {Digit1:'chamber',Digit2:'reveal',Digit3:'fork',Digit4:'reversal',Digit5:'squeeze',Digit0:'transit'}
+export function verifyMarkerInput(report) {
+  const held = new Set(), markers = []
+  let last = -Infinity
+  for (const key of report.input) {
+    assert(Number.isFinite(key.time) && key.time >= last && key.time >= report.flyingAt &&
+      key.time <= report.timestamps.at(-1) && key.trusted, 'Invalid keyboard event')
+    last = key.time
+    if (key.type === 'keydown') held.add(key.code)
+    else { assert.equal(key.type,'keyup'); held.delete(key.code) }
+    if (key.type === 'keydown' && key.alt && markerCodes[key.code]) {
+      assert(held.has('AltLeft') || held.has('AltRight'), 'Missing Alt keydown')
+      markers.push({time:key.time,label:markerCodes[key.code],keys:[...held].sort()})
+    }
+  }
+  assert.deepEqual(report.sections.map(({time,label,keys})=>({time,label,keys})),markers,'Marker/input mismatch')
+}

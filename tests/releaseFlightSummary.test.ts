@@ -107,3 +107,16 @@ test('requires drawing and foreground evidence throughout the saved flight', () 
   assert.throws(()=>verifyFlightSamples({...valid,samples:[row,valid.samples[2]]}))
   assert.throws(()=>verifyFlightSamples({...valid,focusLosses:[{time:10}]}))
 })
+
+import {verifyMarkerInput} from '../scripts/release-route.mjs'
+test('requires a marker to match physical modifier, digit, timestamp and held controls', () => {
+  const key={time:1,type:'keydown',code:'AltLeft',alt:true,trusted:true}
+  const digit={...key,time:2,code:'Digit2'}
+  const mark={time:2,label:'reveal',keys:['AltLeft','Digit2']}
+  const record={flyingAt:0,timestamps:[0,15],input:[key,digit],sections:[mark]}
+  verifyMarkerInput(record)
+  for (const bad of [{input:[digit]}, {input:[key,{...digit,trusted:false}]},
+    {sections:[{...mark,time:3}]},{sections:[{...mark,keys:['ShiftLeft']}]},{sections:[{...mark,label:'fork'}]}]) {
+    assert.throws(()=>verifyMarkerInput({...record,...bad}))
+  }
+})
