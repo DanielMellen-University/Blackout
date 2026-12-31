@@ -112,7 +112,7 @@ async function flight(round) {
         requestAnimationFrame(frame)
       })
     }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    const receipt = { route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    const receipt = { hardware, manifest, manifestDigest, route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
     if (!smoke) summarize(receipt)
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')

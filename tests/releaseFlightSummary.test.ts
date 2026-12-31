@@ -95,3 +95,15 @@ test('rejects a right label on the wrong camera, route, seed or side of the gall
     {sections:[{...state,label:'fork'}]}, {samples:[state,{...state,seed:57}]},
     {samples:[state,{...state,position:[-1760,-49,7000]}]}]) assert.throws(()=>verifyRoute({...record,...change}))
 })
+
+import { verifyFlightSamples } from '../scripts/release-device.mjs'
+test('requires drawing and foreground evidence throughout the saved flight', () => {
+  const row={time:0,focused:true,visible:'visible',phase:'flying',draws:2,triangles:9,buffer:[1920,1080]}
+  const valid={errors:[],focusLosses:[],timestamps:[0,1000,2000],samples:[row,{...row,time:1000},{...row,time:2000}]}
+  verifyFlightSamples(valid)
+  for (const bad of [{draws:0},{triangles:0},{buffer:[960,540]},{focused:false},{phase:'impact'},{time:1500}]) {
+    assert.throws(()=>verifyFlightSamples({...valid,samples:[row,{...valid.samples[1],...bad},valid.samples[2]]}))
+  }
+  assert.throws(()=>verifyFlightSamples({...valid,samples:[row,valid.samples[2]]}))
+  assert.throws(()=>verifyFlightSamples({...valid,focusLosses:[{time:10}]}))
+})

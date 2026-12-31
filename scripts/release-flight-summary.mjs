@@ -1,5 +1,7 @@
 // Summarize consecutive real rAF timestamps. Boundary-spanning frames belong
 // to the section in which they ended, so stalls cannot disappear at a marker.
+import { verifyBundle } from './release-build-identity.mjs'
+import { verifyDevice, verifyRefresh, verifyFlightSamples } from './release-device.mjs'
 import { verifyRoute } from './release-route.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -28,7 +30,15 @@ export function verifySectionCoverage(report) {
 }
 
 export function summarize(report) {
-  if (report.protocol === 'hardware') { verifySectionCoverage(report); verifyRoute(report) }
+  if (report.protocol === 'hardware') {
+    const { hardware, manifest, manifestDigest } = report
+    assert.equal(verifyBundle(hardware.role,hardware.buildCommit,manifest),manifestDigest)
+    verifyDevice(report.device,'hardware',hardware.expectedRenderer)
+    verifyRefresh(report.refresh,'hardware')
+    verifyFlightSamples(report)
+    verifySectionCoverage(report)
+    verifyRoute(report)
+  }
   const budget = 1000 / 60
   const sections = new Map()
   const markers = report.sections
@@ -75,7 +85,13 @@ export function summarize(report) {
     missingSections: ['chamber','reveal','fork','reversal','squeeze'].filter(key => !sections.has(key)) }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const file of process.argv.slice(2)) {
-    console.log(JSON.stringify({ file, ...summarize(JSON.parse(await readFile(file, 'utf8'))) }, null, 2))
+  const args = process.argv.slice(2)
+  const diagnostic = args[0] === '--diagnostic'
+  if (diagnostic) args.shift()
+  assert(args.length, 'Provide a flight receipt')
+  for (const file of args) {
+    const report = JSON.parse(await readFile(file, 'utf8'))
+    if (!diagnostic) assert.equal(report.protocol, 'hardware', 'Hardware receipt required')
+    console.log(JSON.stringify({ file, ...summarize(report) }, null, 2))
   }
 }
