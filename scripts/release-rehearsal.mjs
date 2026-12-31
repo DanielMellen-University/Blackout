@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { verifyBundle } from './release-build-identity.mjs'
 import { verifyDevice, verifyFlightSamples, verifyRefresh } from './release-device.mjs'
-import { routeId, verifyMarkerInput, verifyRoute } from './release-route.mjs'
+import { routeId, verifySampledControls, verifyMarkerInput, verifyRoute } from './release-route.mjs'
 
 export function verifyRehearsal(report) {
   assert.equal(report.protocol,'rehearsal')
@@ -13,6 +13,7 @@ export function verifyRehearsal(report) {
   verifyRefresh(report.refresh,report.rendererMode)
   verifyFlightSamples(report)
   verifyMarkerInput(report)
+  verifySampledControls(report)
   verifyRoute(report)
   assert.equal(report.route,routeId)
   assert.deepEqual(report.sections.map(s => s.label),['chamber','transit'])

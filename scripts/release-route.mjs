@@ -73,3 +73,32 @@ export function verifyFlightMotion(report) {
   assert(marked('squeeze', rows => rows.some((s,i) => s.braking && i > 0 &&
     s.speed < rows[i-1].speed)), 'Missing manual braking at the squeeze')
 }
+
+export function verifySampledControls(report) {
+  let i=0, previous=-Infinity
+  const held=new Set()
+  for (const row of report.samples) {
+    assert(Number.isFinite(row.sampledAt) && row.sampledAt >= row.time && row.sampledAt >= previous,
+      'Invalid sample observation time')
+    previous=row.sampledAt
+    while (i<report.input.length && report.input[i].time <= row.sampledAt) {
+      const event=report.input[i++]
+      if (event.type==='keydown') held.add(event.code)
+      else held.delete(event.code)
+    }
+    assert.deepEqual(row.keys,[...held].sort(),'Sampled controls disagree with keyboard')
+  }
+  for (const mark of report.sections) {
+    assert(Number.isFinite(mark.simSeconds),'Missing marker simulation time')
+    const after=report.samples.findIndex(s=>s.sampledAt >= mark.time)
+    const neighbors = after < 0 ? report.samples.slice(-1) : report.samples.slice(Math.max(0,after-1),after+1)
+    assert(neighbors.length,'Missing marker observations')
+    for (const row of neighbors) {
+      const elapsed=row.simSeconds-mark.simSeconds
+      assert(Number.isFinite(elapsed) && (row.sampledAt>=mark.time ? elapsed>=0 : elapsed<=0),'Marker clock mismatch')
+      const distance=Math.hypot(...row.position.map((v,j)=>v-mark.position[j]))
+      assert(distance<=500.01*Math.abs(elapsed)+0.05,'Marker position exceeds flight envelope')
+      assert.equal(row.camera,mark.camera)
+    }
+  }
+}

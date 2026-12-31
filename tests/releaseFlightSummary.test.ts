@@ -177,3 +177,15 @@ test('refuses reused cold profiles, lost runs and unrelated rehearsal receipts',
     assert.throws(()=>verifyRounds(broken,'candidate',digests))
   }
 })
+
+import {verifySampledControls} from '../scripts/release-route.mjs'
+test('rejects invented held controls and physically unreachable marker locations', () => {
+  const row={time:0,sampledAt:1,simSeconds:0,position:[0,0,0],camera:'chase',keys:[] as string[]}
+  const marker={time:500,simSeconds:0.5,position:[0,0,250],camera:'chase'}
+  const record={input:[{time:30,type:'keydown',code:'ShiftLeft'}],sections:[marker],
+    samples:[row,{...row,time:1000,sampledAt:1001,simSeconds:1,position:[0,0,500],keys:['ShiftLeft']}]}
+  verifySampledControls(record)
+  assert.throws(()=>verifySampledControls({...record,input:[]}))
+  assert.throws(()=>verifySampledControls({...record,sections:[{...marker,position:[5000,0,0]}]}))
+  assert.throws(()=>verifySampledControls({...record,sections:[{...marker,simSeconds:3}]}))
+})

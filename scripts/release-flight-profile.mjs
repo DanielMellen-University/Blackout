@@ -108,7 +108,7 @@ async function flight(round) {
           event.preventDefault()
           const state = window.blackoutTubePreview.snapshot()
           sections.push({time, label:labels[event.code], position:state.worldPosition,
-            camera:state.camera, seed:state.seed, keys:[...held].sort()})
+            camera:state.camera, seed:state.seed, simSeconds:state.time, keys:[...held].sort()})
         }
       })
       window.blackoutRehearsal = { ready:true, markedSamples:0 }
@@ -118,7 +118,7 @@ async function flight(round) {
           timestamps.push(time)
           if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs || rehearsal && sections.at(-1)?.label === 'transit') {
             const state = window.blackoutTubePreview.snapshot()
-            samples.push({ time, phase: state.phase, position: state.worldPosition, simSeconds:state.time, stream: state.stream,
+            samples.push({ time, sampledAt:performance.now(), phase: state.phase, position: state.worldPosition, simSeconds:state.time, stream: state.stream,
               seed: state.seed, camera: state.camera, keys:[...held].sort(), crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
               heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
