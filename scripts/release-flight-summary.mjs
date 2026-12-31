@@ -20,7 +20,9 @@ export function verifySectionCoverage(report) {
     const finish = Math.min(report.sections[index + 1]?.time ?? end, end)
     const frames = report.timestamps.filter(t => t >= start && t < finish)
     const samples = report.samples.filter(s => s.time >= start && s.time < finish)
-    if (finish - start >= (mark.label === 'chamber' ? 180000 : 1000) &&
+    const chamberFlight = mark.label !== 'chamber' ||
+      samples.length >= 2 && samples.at(-1).simSeconds - samples[0].simSeconds >= 180
+    if (chamberFlight && finish - start >= (mark.label === 'chamber' ? 180000 : 1000) &&
       frames.length >= 3 && samples.length >= 2 &&
       samples.some(s => Math.hypot(...s.position.map((v,i) => v - samples[0].position[i])) > 1)) {
       covered.add(mark.label)
@@ -41,7 +43,7 @@ export function summarize(report) {
     verifySectionCoverage(report)
     verifyRoute(report)
     verifyMarkerInput(report)
-  verifySampledControls(report)
+    verifySampledControls(report)
     verifyFlightMotion(report)
   }
   const budget = 1000 / 60
