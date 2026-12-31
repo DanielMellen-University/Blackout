@@ -2,7 +2,8 @@
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
 import { verifyDevice, verifyRefresh } from './release-device.mjs'
-import { markerCodes } from './release-route.mjs'
+import { verifyRehearsal } from './release-rehearsal.mjs'
+import { markerCodes, routeId } from './release-route.mjs'
 import { summarize } from './release-flight-summary.mjs'
 import { verifyBundle, verifyServedBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
@@ -11,10 +12,14 @@ import { join, relative } from 'node:path'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const smoke = process.argv[2] === '--software-smoke'
-const hardware = smoke ? { cpu: 'cloud', gpu: 'SwiftShader', driver: 'software', memory: 'unmeasured',
-  power: 'unmeasured', route: 'seed 219 Launch smoke', role: 'candidate', buildCommit: 'a47c47af9bf6df8da5adf08c75d5115e35b45700' } :
-  JSON.parse(await readFile(process.argv[2], 'utf8'))
+const smoke = ['--software-smoke','--software-rehearsal'].includes(process.argv[2])
+const rehearsal = smoke || process.argv[2] === '--rehearse'
+const role = process.argv[3] ?? 'candidate'
+const builds = JSON.parse(await readFile(new URL('../docs/rewrite-release/builds.json',import.meta.url)))
+if (smoke) assert(['baseline','candidate'].includes(role))
+const hardware = smoke ? { cpu:'cloud', gpu:'SwiftShader', driver:'software', memory:'unmeasured',
+  power:'unmeasured', route:routeId, role, buildCommit:builds[role].buildCommit } :
+  JSON.parse(await readFile(process.argv[rehearsal ? 3 : 2], 'utf8'))
 for (const key of ['cpu', 'gpu', 'driver', 'memory', 'power', 'route', 'buildCommit']) {
   assert(typeof hardware[key] === 'string' && hardware[key].trim(), 'Missing hardware/run field ' + key)
 }
@@ -75,7 +80,7 @@ async function flight(round) {
     await page.waitForFunction(() => document.querySelector('#loading').hidden &&
       document.querySelector('#panel').hidden && window.blackoutTubePreview.snapshot().phase === 'flying', null, { timeout: 180000 })
     console.log('Round', round, 'is flying. Keep focus and fly the agreed route.')
-    const report = await page.evaluate(async ({ warmMs, flightMs, labels }) => {
+    const pending = page.evaluate(async ({ warmMs, flightMs, labels, rehearsal }) => {
       const gl = document.querySelector('canvas').getContext('webgl2')
       const flyingAt = performance.now(), timeOrigin = performance.timeOrigin
       const timestamps = [], samples = [], input = [], sections = [], focusLosses = []
@@ -99,27 +104,40 @@ async function flight(round) {
             camera:state.camera, seed:state.seed, keys:[...held].sort()})
         }
       })
+      window.blackoutRehearsal = { ready:true, markedSamples:0 }
       let lastSample = -Infinity
       return new Promise(resolve => {
         function frame(time) {
           timestamps.push(time)
-          if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs) {
+          if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs || rehearsal && sections.at(-1)?.label === 'transit') {
             const state = window.blackoutTubePreview.snapshot()
             samples.push({ time, phase: state.phase, position: state.worldPosition, simSeconds:state.time, stream: state.stream,
               seed: state.seed, camera: state.camera, keys:[...held].sort(), crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
               heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
+            if (sections.at(-1)?.label === 'chamber') window.blackoutRehearsal.markedSamples++
             lastSample = time
           }
-          if (time - flyingAt < warmMs + flightMs && samples.at(-1).phase === 'flying') requestAnimationFrame(frame)
+          const finished = rehearsal ? sections.at(-1)?.label === 'transit' || time - flyingAt >= 180000 : time - flyingAt >= warmMs + flightMs
+          if (!finished && samples.at(-1).phase === 'flying') requestAnimationFrame(frame)
           else resolve({ timeOrigin, flyingAt, warmUntil: flyingAt + warmMs, timestamps, samples, input, sections, focusLosses })
         }
         requestAnimationFrame(frame)
       })
-    }, { labels: markerCodes, warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    const receipt = { hardware, manifest, manifestDigest, servedDigest, url:page.url(), route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    }, { rehearsal, labels: markerCodes, warmMs: rehearsal ? 0 : 30000, flightMs: rehearsal ? 180000 : 600000 })
+    if (rehearsal) {
+      await page.waitForFunction(() => window.blackoutRehearsal?.ready)
+      await page.keyboard.down('ShiftLeft')
+      await page.keyboard.press('AltLeft+Digit1')
+      await page.waitForFunction(() => window.blackoutRehearsal.markedSamples >= 3,null,{timeout:150000})
+      await page.keyboard.up('ShiftLeft')
+      await page.keyboard.press('AltLeft+Digit0')
+    }
+    const report = await pending
+    const receipt = { hardware, manifest, manifestDigest, servedDigest, url:page.url(), route: hardware.route, rendererMode:smoke ? 'software' : 'hardware', protocol: rehearsal ? 'rehearsal' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
-    if (!smoke) summarize(receipt)
+    if (rehearsal) { verifyRehearsal(receipt); return }
+    summarize(receipt)
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')
     assert(report.samples.every(s => s.phase === 'flying' && s.seed === 219 && s.draws > 0 && s.visible === 'visible' &&
       s.buffer[0] === 1920 && s.buffer[1] === 1080), 'Invalid flight sample')
@@ -129,6 +147,6 @@ async function flight(round) {
 }
 try {
   servedDigest = await verifyServedBundle(launchUrl,hardware.role,hardware.buildCommit,manifest)
-  for (let round = 1; round <= (smoke ? 1 : 3); round++) await flight(round)
+  for (let round = 1; round <= (rehearsal ? 1 : 3); round++) await flight(round)
   console.log('Completed raw captures:', out)
 } finally { await server.close() }

@@ -142,3 +142,13 @@ test('rejects a missing or substituted served bundle even with a correct disk ma
       async () => response.clone()))
   }
 })
+
+import {verifyRehearsal} from '../scripts/release-rehearsal.mjs'
+test('rejects replaying a diagnostic smoke as a hardware rehearsal', () => {
+  assert.throws(()=>verifyRehearsal({protocol:'software-smoke'}))
+  const {buildCommit,files}=builds.candidate
+  const digest=verifyBundle('candidate',buildCommit,files)
+  assert.throws(()=>verifyRehearsal({protocol:'rehearsal',hardware:{role:'candidate',buildCommit},
+    manifest:files,manifestDigest:digest,servedDigest:digest,url:'http://127.0.0.1:5358/Blackout/',
+    rendererMode:'hardware',device:{renderer:'SwiftShader',buffer:[1920,1080]}}), /renderer class/)
+})
