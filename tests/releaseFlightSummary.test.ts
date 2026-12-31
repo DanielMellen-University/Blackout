@@ -14,3 +14,14 @@ test('counts a section-boundary stall once and breaks disjoint slow streaks', ()
   assert.equal(summary.sections.fork.estimatedMissed60Hz, 1)
   assert.deepEqual(summary.missingSections, ['chamber','reversal','squeeze'])
 })
+
+test('rejects malformed clocks and section markers', () => {
+  const record = { start: 0, flyingAt: 0, warmUntil: 0, timestamps: [0, 10, 20], sections: [] }
+  for (const timestamps of [[Infinity,10,20], [0,10,10], [10,0,20], [0]]) {
+    assert.throws(() => summarize({ ...record, timestamps }))
+  }
+  for (const sections of [[{ time: 21, label: 'fork' }], [{ time: 4, label: 'typo' }],
+    [{ time: 5, label: 'fork' }, { time: 4, label: 'reveal' }]]) {
+    assert.throws(() => summarize({ ...record, sections }))
+  }
+})

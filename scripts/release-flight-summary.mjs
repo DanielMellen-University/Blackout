@@ -8,6 +8,14 @@ export function summarize(report) {
   const budget = 1000 / 60
   const sections = new Map()
   const markers = report.sections
+  const stamps = report.timestamps
+  assert(stamps.length >= 2 && stamps.every(Number.isFinite), 'Invalid frame timestamps')
+  assert(Number.isFinite(report.warmUntil) && report.warmUntil >= report.flyingAt, 'Invalid warmup')
+  for (const [index, mark] of markers.entries()) {
+    assert(['transit','chamber','reveal','fork','reversal','squeeze'].includes(mark.label), 'Unknown section')
+    assert(Number.isFinite(mark.time) && mark.time >= report.flyingAt && mark.time <= stamps.at(-1) &&
+      (!index || mark.time > markers[index - 1].time), 'Invalid section marker time')
+  }
   let marker = 0, label = 'transit'
   for (let i = 1; i < report.timestamps.length; i++) {
     const previous = report.timestamps[i - 1], time = report.timestamps[i]
