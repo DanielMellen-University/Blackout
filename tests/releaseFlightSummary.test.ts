@@ -39,3 +39,16 @@ test('requires the exact asset manifest and source commit of the selected build'
   }
   assert.throws(() => verifyBundle('candidate', builds.baseline.buildCommit, files))
 })
+
+import { rendererKind, verifyDevice } from '../scripts/release-device.mjs'
+test('rejects software, unrecognized or mismatched hardware and buffer evidence', () => {
+  const renderer = 'ANGLE (Intel, Intel Iris Xe Graphics, D3D11)'
+  const device = {renderer, buffer:[1920,1080]}
+  assert.equal(verifyDevice(device,'hardware',renderer),'hardware')
+  for (const fake of ['ANGLE SwiftShader','Intel llvmpipe','Microsoft Basic Render Driver',null,'ANGLE']) {
+    assert.throws(() => verifyDevice({...device,renderer:fake},'hardware',fake))
+  }
+  assert.throws(() => verifyDevice(device,'hardware','other renderer'))
+  assert.throws(() => verifyDevice({...device,buffer:[1280,720]},'hardware',renderer))
+  assert.equal(rendererKind('SwiftShader Device'),'software')
+})

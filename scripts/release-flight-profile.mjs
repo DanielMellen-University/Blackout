@@ -1,6 +1,7 @@
 // Run on the reference PC with the pilot at the controls. Each browser launch
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
+import { verifyDevice } from './release-device.mjs'
 import { verifyBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
@@ -51,9 +52,7 @@ async function flight(round) {
       return { renderer: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
         buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], agent: navigator.userAgent }
     })
-    assert.deepEqual(device.buffer, [1920, 1080])
-    if (!smoke) assert(device.renderer && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(device.renderer),
-      'Hardware renderer required: ' + device.renderer)
+    verifyDevice(device, smoke ? 'software' : 'hardware', hardware.expectedRenderer)
     const start = await page.evaluate(() => performance.now())
     await page.locator('#play').click()
     await page.waitForFunction(() => document.querySelector('#loading').hidden &&
