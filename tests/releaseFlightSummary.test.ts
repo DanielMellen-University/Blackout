@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
-import {test} from 'vitest'
+import {afterAll, test} from 'vitest'
 import { summarize } from '../scripts/release-flight-summary.mjs'
+
+if (process.env.GITHUB_ACTIONS === 'true') {
+  afterAll(() => console.info('Completed release flight validation suite: releaseFlightSummary.test.ts'))
+}
 
 test('counts a section-boundary stall once and breaks disjoint slow streaks', () => {
   const summary = summarize({ start: 1, flyingAt: 3, warmUntil: 10,
