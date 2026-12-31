@@ -1,7 +1,7 @@
 // Run on the reference PC with the pilot at the controls. Each browser launch
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
-import { verifyDevice } from './release-device.mjs'
+import { verifyDevice, verifyRefresh } from './release-device.mjs'
 import { verifyBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
@@ -43,6 +43,17 @@ async function flight(round) {
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     await page.addInitScript(() => { window.blackoutObserveBiomes = true })
+    await page.bringToFront()
+    const refresh = await page.evaluate(() => new Promise(resolve => {
+      const timestamps = []
+      function sample(time) {
+        timestamps.push(time)
+        if (timestamps.length < 32) requestAnimationFrame(sample)
+        else resolve({ timestamps, focused: document.hasFocus(), visible: document.visibilityState })
+      }
+      requestAnimationFrame(sample)
+    }))
+    verifyRefresh(refresh, smoke ? 'software' : 'hardware')
     const navigationStart = Date.now()
     await page.goto('http://127.0.0.1:5358/Blackout/')
     await page.waitForFunction(() => window.blackoutTubePreview && document.querySelector('#loading').hidden, null, { timeout: 180000 })
@@ -61,7 +72,13 @@ async function flight(round) {
     const report = await page.evaluate(async ({ warmMs, flightMs }) => {
       const gl = document.querySelector('canvas').getContext('webgl2')
       const flyingAt = performance.now(), timeOrigin = performance.timeOrigin
-      const timestamps = [], samples = [], input = [], sections = []
+      const timestamps = [], samples = [], input = [], sections = [], focusLosses = []
+      for (const type of ['blur','visibilitychange']) {
+        const target = type === 'blur' ? window : document
+        target.addEventListener(type, () => {
+          if (!document.hasFocus() || document.hidden) focusLosses.push({time:performance.now(), type})
+        })
+      }
       const labels = { Digit1: 'chamber', Digit2: 'reveal', Digit3: 'fork', Digit4: 'reversal', Digit5: 'squeeze', Digit0: 'transit' }
       addEventListener('keydown', event => {
         if (event.altKey && labels[event.code]) {
@@ -80,20 +97,21 @@ async function flight(round) {
             const state = window.blackoutTubePreview.snapshot()
             samples.push({ time, phase: state.phase, position: state.worldPosition, stream: state.stream,
               seed: state.seed, camera: state.camera, triangles: state.submitted, draws: state.drawCalls,
-              heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState,
+              heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
             lastSample = time
           }
           if (time - flyingAt < warmMs + flightMs && samples.at(-1).phase === 'flying') requestAnimationFrame(frame)
-          else resolve({ timeOrigin, flyingAt, warmUntil: flyingAt + warmMs, timestamps, samples, input, sections })
+          else resolve({ timeOrigin, flyingAt, warmUntil: flyingAt + warmMs, timestamps, samples, input, sections, focusLosses })
         }
         requestAnimationFrame(frame)
       })
     }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify({ device, processStart, navigationStart, start, errors, ...report }))
+    await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify({ device, refresh, processStart, navigationStart, start, errors, ...report }))
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')
     assert(report.samples.every(s => s.phase === 'flying' && s.seed === 219 && s.draws > 0 && s.visible === 'visible' &&
       s.buffer[0] === 1920 && s.buffer[1] === 1080), 'Invalid flight sample')
+    assert(report.samples.every(s => s.focused) && report.focusLosses.length === 0, 'Flight lost focus')
     assert.deepEqual(errors, [])
   } finally { await browser.close() }
 }

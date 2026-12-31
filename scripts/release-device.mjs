@@ -15,3 +15,15 @@ export function verifyDevice(device, mode, expectedRenderer) {
   }
   return mode
 }
+
+export function verifyRefresh(capture, mode) {
+  const { timestamps, focused, visible } = capture
+  assert(focused && visible === 'visible', 'Browser must be focused and visible')
+  assert(timestamps.length >= 31 && timestamps.every(Number.isFinite), 'Missing refresh calibration')
+  const intervals = timestamps.slice(1).map((time, i) => time - timestamps[i])
+  assert(intervals.every(ms => ms > 0), 'Invalid refresh clock')
+  intervals.sort((a,b) => a - b)
+  const medianMs = intervals[Math.floor(intervals.length / 2)]
+  if (mode === 'hardware') assert(Math.abs(medianMs - 1000/60) < 1, 'Reference refresh must be 60 Hz')
+  return medianMs
+}

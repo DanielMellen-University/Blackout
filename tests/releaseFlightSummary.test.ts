@@ -52,3 +52,13 @@ test('rejects software, unrecognized or mismatched hardware and buffer evidence'
   assert.throws(() => verifyDevice({...device,buffer:[1280,720]},'hardware',renderer))
   assert.equal(rendererKind('SwiftShader Device'),'software')
 })
+
+import { verifyRefresh } from '../scripts/release-device.mjs'
+test('requires a measured focused 60 Hz refresh calibration on hardware', () => {
+  const capture = {timestamps:Array.from({length:32},(_,i)=>i*1000/60),focused:true,visible:'visible'}
+  assert(Math.abs(verifyRefresh(capture,'hardware') - 1000/60) < 0.01)
+  for (const change of [{focused:false},{visible:'hidden'},{timestamps:[0,17]},
+    {timestamps:capture.timestamps.map(t=>t/2)},{timestamps:capture.timestamps.map(()=>17)}]) {
+    assert.throws(() => verifyRefresh({...capture,...change},'hardware'))
+  }
+})
