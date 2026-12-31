@@ -1,6 +1,7 @@
 // Run on the reference PC with the pilot at the controls. Each browser launch
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
+import { verifyBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
@@ -9,12 +10,12 @@ import { preview } from 'vite'
 
 const smoke = process.argv[2] === '--software-smoke'
 const hardware = smoke ? { cpu: 'cloud', gpu: 'SwiftShader', driver: 'software', memory: 'unmeasured',
-  power: 'unmeasured', route: 'seed 219 Launch smoke', buildCommit: 'see manifest' } :
+  power: 'unmeasured', route: 'seed 219 Launch smoke', role: 'candidate', buildCommit: 'a47c47af9bf6df8da5adf08c75d5115e35b45700' } :
   JSON.parse(await readFile(process.argv[2], 'utf8'))
 for (const key of ['cpu', 'gpu', 'driver', 'memory', 'power', 'route', 'buildCommit']) {
   assert(typeof hardware[key] === 'string' && hardware[key].trim(), 'Missing hardware/run field ' + key)
 }
-const dist = 'dist-biome-playtest'
+const dist = process.env.BLACKOUT_PROFILE_DIST ?? 'dist-biome-playtest'
 const root = 'artifacts/terrain/' + (smoke ? 'step6-recorder-smoke' : 'step6-hardware')
 await mkdir(root, { recursive: true })
 const out = await mkdtemp(join(root, 'profile-'))
@@ -22,9 +23,10 @@ const manifest = {}
 for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue
   const path = join(entry.parentPath, entry.name)
-  manifest[relative(dist, path)] = createHash('sha256').update(await readFile(path)).digest('hex')
+  manifest[relative(dist, path).split('\\').join('/')] = createHash('sha256').update(await readFile(path)).digest('hex')
 }
-await writeFile(join(out, 'inputs.json'), JSON.stringify({ hardware, manifest }, null, 2))
+const manifestDigest = verifyBundle(hardware.role, hardware.buildCommit, manifest)
+await writeFile(join(out, 'inputs.json'), JSON.stringify({ hardware, manifest, manifestDigest }, null, 2))
 const server = await preview({ base: '/Blackout/', build: { outDir: dist },
   preview: { host: '127.0.0.1', port: 5358, strictPort: true } })
 

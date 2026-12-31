@@ -25,3 +25,17 @@ test('rejects malformed clocks and section markers', () => {
     assert.throws(() => summarize({ ...record, sections }))
   }
 })
+
+import { verifyBundle } from '../scripts/release-build-identity.mjs'
+import { readFileSync } from 'node:fs'
+const builds = JSON.parse(readFileSync(new URL('../docs/rewrite-release/builds.json', import.meta.url), 'utf8'))
+test('requires the exact asset manifest and source commit of the selected build', () => {
+  const {buildCommit, files} = builds.candidate
+  assert.match(verifyBundle('candidate', buildCommit, files), /^[0-9a-f]{64}$/)
+  const missing = {...files}
+  delete missing['index.html']
+  for (const wrong of [missing, {...files, extra: files['index.html']}, {...files, 'index.html': 'bad'}, builds.baseline.files]) {
+    assert.throws(() => verifyBundle('candidate',buildCommit,wrong))
+  }
+  assert.throws(() => verifyBundle('candidate', builds.baseline.buildCommit, files))
+})
