@@ -48,3 +48,28 @@ export function verifyMarkerInput(report) {
   }
   assert.deepEqual(report.sections.map(({time,label,keys})=>({time,label,keys})),markers,'Marker/input mismatch')
 }
+
+export function verifyFlightMotion(report) {
+  let cruise = false, boost = false
+  const segments = []
+  for (let i = 1; i < report.samples.length; i++) {
+    const a = report.samples[i-1], b = report.samples[i]
+    const seconds = b.simSeconds - a.simSeconds
+    assert(seconds > 0 && Number.isFinite(seconds), 'Invalid simulation clock')
+    const speed = Math.hypot(...b.position.map((v,j) => v-a.position[j])) / seconds
+    const boosted = a.keys.includes('ShiftLeft') || a.keys.includes('ShiftRight')
+    if (!boosted && !a.keys.includes('Space') && Math.abs(speed - 300) <= 3) cruise = true
+    if (boosted && Math.abs(speed - 500) <= 5) boost = true
+    segments.push({start:a.time,end:b.time,speed,boosted,braking:a.keys.includes('Space'),dz:b.position[2]-a.position[2]})
+  }
+  assert(cruise && boost, 'Missing measured cruise or full boost displacement')
+  function marked(label, predicate) {
+    return report.sections.some((mark,i) => mark.label === label &&
+      predicate(segments.filter(s => s.start >= mark.time && s.end <= (report.sections[i+1]?.time ?? Infinity))))
+  }
+  assert(marked('reversal', rows => rows.some((s,i) => Math.abs(s.dz)>10 &&
+    rows.slice(i+1).some(t=>Math.sign(t.dz)===-Math.sign(s.dz) && Math.abs(t.dz)>10)) &&
+    rows.some(s=>s.boosted)), 'Missing boost reversal')
+  assert(marked('squeeze', rows => rows.some((s,i) => s.braking && i > 0 &&
+    s.speed < rows[i-1].speed)), 'Missing manual braking at the squeeze')
+}

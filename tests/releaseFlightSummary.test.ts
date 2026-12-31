@@ -120,3 +120,16 @@ test('requires a marker to match physical modifier, digit, timestamp and held co
     assert.throws(()=>verifyMarkerInput({...record,...bad}))
   }
 })
+
+import {verifyFlightMotion} from '../scripts/release-route.mjs'
+test('validates actual travel at cruise and boost and a pilot braking through the squeeze', () => {
+  const points=[0,300,800,600,900,1100,1200]
+  const keys=[[],['ShiftLeft'],['ShiftLeft'],[],['Space'],['Space'],[]]
+  const record={samples:points.map((z,i)=>({position:[0,0,z],simSeconds:i,time:1000*i,keys:keys[i]})),
+    sections:[{time:1000,label:'reversal'},{time:3000,label:'squeeze'}]}
+  verifyFlightMotion(record)
+  for (const samples of [
+    record.samples.map(s=>({...s,keys:[]})), record.samples.map(s=>({...s,position:[0,0,s.time*.3]})),
+    record.samples.map(s=>({...s,simSeconds:0})),record.samples.map(s=>({...s,keys:s.keys.filter(k=>k!=='Space')}))
+  ]) assert.throws(()=>verifyFlightMotion({...record,samples}))
+})

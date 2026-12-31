@@ -101,7 +101,7 @@ async function flight(round) {
           timestamps.push(time)
           if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs) {
             const state = window.blackoutTubePreview.snapshot()
-            samples.push({ time, phase: state.phase, position: state.worldPosition, stream: state.stream,
+            samples.push({ time, phase: state.phase, position: state.worldPosition, simSeconds:state.time, stream: state.stream,
               seed: state.seed, camera: state.camera, keys:[...held].sort(), crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
               heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })

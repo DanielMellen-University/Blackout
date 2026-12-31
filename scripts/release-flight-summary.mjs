@@ -2,7 +2,7 @@
 // to the section in which they ended, so stalls cannot disappear at a marker.
 import { verifyBundle } from './release-build-identity.mjs'
 import { verifyDevice, verifyRefresh, verifyFlightSamples } from './release-device.mjs'
-import { verifyRoute, verifyMarkerInput } from './release-route.mjs'
+import { verifyRoute, verifyMarkerInput, verifyFlightMotion } from './release-route.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -39,6 +39,7 @@ export function summarize(report) {
     verifySectionCoverage(report)
     verifyRoute(report)
     verifyMarkerInput(report)
+    verifyFlightMotion(report)
   }
   const budget = 1000 / 60
   const sections = new Map()
