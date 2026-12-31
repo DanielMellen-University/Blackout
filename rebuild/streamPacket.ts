@@ -15,8 +15,11 @@ export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof 
     const block = request.block + offset
     const far = streamMesh(request.seed,block,true,true,true)
     const arrays = far.geometry.attributes
+    // The horizon has no contact faces. Signed normalized shorts preserve
+    // lighting direction to half a quantization step per component.
+    const normal = Int16Array.from(arrays.normal!.array, value => Math.round(Math.max(-1, Math.min(1, value)) * 32767))
     const shell = { block, position: arrays.position!.array as Float32Array,
-      normal: arrays.normal!.array as Float32Array, color: arrays.color!.array as Float32Array,
+      normal, color: arrays.color!.array as Float32Array,
       index: far.geometry.index!.array as Uint16Array | Uint32Array }
     far.geometry.dispose()
     return shell

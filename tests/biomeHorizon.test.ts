@@ -13,6 +13,22 @@ it('charges both distant shores, regenerates their signatures and releases their
   const repeat = streamSurface(build(),material)
   try {
     expect(surface.horizon.map(s=>s.block)).toEqual([-15,15])
+    for (const [i, shell] of packet.horizon.entries()) {
+      const source = streamMesh(job.seed,shell.block,true,true,true).geometry
+      try {
+        const actual = surface.horizon[i]!.mesh.geometry
+        expect(shell.position).toEqual(source.attributes.position!.array)
+        expect(shell.index).toEqual(source.index!.array)
+        const lighting = actual.getAttribute('normal')
+        expect(lighting.normalized).toBe(true)
+        expect(shell.normal.byteLength * 2).toBe(source.attributes.normal!.array.byteLength)
+        let maxError = 0
+        for (let j = 0; j < shell.normal.length; j++) {
+          maxError = Math.max(maxError, Math.abs(shell.normal[j]! / 32767 - source.attributes.normal!.array[j]!))
+        }
+        expect(maxError).toBeLessThanOrEqual(0.5 / 32767 + 1e-7)
+      } finally { source.dispose() }
+    }
     const distant = packet.horizon.reduce((total,shell)=>total+shell.position.byteLength+
       shell.normal.byteLength+shell.color.byteLength+shell.index.byteLength,0)
     expect(distant).toBeGreaterThan(0)
