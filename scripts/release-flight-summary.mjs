@@ -33,6 +33,8 @@ export function summarize(report) {
   if (report.protocol === 'hardware') {
     const { hardware, manifest, manifestDigest } = report
     assert.equal(verifyBundle(hardware.role,hardware.buildCommit,manifest),manifestDigest)
+    assert.equal(report.servedDigest,manifestDigest,'Served bundle mismatch')
+    assert.equal(report.url,'http://127.0.0.1:5358/Blackout/','Unexpected Launch URL')
     verifyDevice(report.device,'hardware',hardware.expectedRenderer)
     verifyRefresh(report.refresh,'hardware')
     verifyFlightSamples(report)

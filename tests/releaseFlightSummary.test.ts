@@ -133,3 +133,12 @@ test('validates actual travel at cruise and boost and a pilot braking through th
     record.samples.map(s=>({...s,simSeconds:0})),record.samples.map(s=>({...s,keys:s.keys.filter(k=>k!=='Space')}))
   ]) assert.throws(()=>verifyFlightMotion({...record,samples}))
 })
+
+import {verifyServedBundle} from '../scripts/release-build-identity.mjs'
+test('rejects a missing or substituted served bundle even with a correct disk manifest', async () => {
+  const {buildCommit,files}=builds.baseline
+  for (const response of [new Response('',{status:404}),new Response('stale preview',{status:200})]) {
+    await assert.rejects(verifyServedBundle('http://localhost/Blackout/','baseline',buildCommit,files,
+      async () => response.clone()))
+  }
+})

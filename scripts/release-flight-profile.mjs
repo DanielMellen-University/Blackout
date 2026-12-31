@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { verifyDevice, verifyRefresh } from './release-device.mjs'
 import { markerCodes } from './release-route.mjs'
 import { summarize } from './release-flight-summary.mjs'
-import { verifyBundle } from './release-build-identity.mjs'
+import { verifyBundle, verifyServedBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
@@ -33,6 +33,9 @@ await writeFile(join(out, 'inputs.json'), JSON.stringify({ hardware, manifest, m
 const server = await preview({ base: '/Blackout/', build: { outDir: dist },
   preview: { host: '127.0.0.1', port: 5358, strictPort: true } })
 
+const launchUrl = 'http://127.0.0.1:5358/Blackout/'
+let servedDigest
+
 async function flight(round) {
   const errors = []
   const processStart = Date.now()
@@ -57,7 +60,8 @@ async function flight(round) {
     }))
     verifyRefresh(refresh, smoke ? 'software' : 'hardware')
     const navigationStart = Date.now()
-    await page.goto('http://127.0.0.1:5358/Blackout/')
+    await page.goto(launchUrl)
+    assert.equal(page.url(),launchUrl)
     await page.waitForFunction(() => window.blackoutTubePreview && document.querySelector('#loading').hidden, null, { timeout: 180000 })
     const device = await page.evaluate(() => {
       const gl = document.querySelector('canvas').getContext('webgl2')
@@ -113,7 +117,7 @@ async function flight(round) {
         requestAnimationFrame(frame)
       })
     }, { labels: markerCodes, warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    const receipt = { hardware, manifest, manifestDigest, route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    const receipt = { hardware, manifest, manifestDigest, servedDigest, url:page.url(), route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
     if (!smoke) summarize(receipt)
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')
@@ -124,6 +128,7 @@ async function flight(round) {
   } finally { await browser.close() }
 }
 try {
+  servedDigest = await verifyServedBundle(launchUrl,hardware.role,hardware.buildCommit,manifest)
   for (let round = 1; round <= (smoke ? 1 : 3); round++) await flight(round)
   console.log('Completed raw captures:', out)
 } finally { await server.close() }

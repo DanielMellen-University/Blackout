@@ -12,3 +12,15 @@ export function verifyBundle(role, buildCommit, files) {
   const sorted = Object.entries(files).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)
   return createHash('sha256').update(JSON.stringify(sorted)).digest('hex')
 }
+
+export async function verifyServedBundle(base, role, commit, files, request = fetch) {
+  verifyBundle(role, commit, files)
+  const served = {}
+  for (const path of Object.keys(files)) {
+    const url = new URL(path, base)
+    const response = await request(url, { redirect: 'error', cache: 'no-store' })
+    assert.equal(response.status,200,'Missing served asset: ' + path)
+    served[path] = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex')
+  }
+  return verifyBundle(role,commit,served)
+}
