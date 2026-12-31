@@ -84,7 +84,11 @@ async function flight(round) {
       addEventListener('keydown', event => {
         if (event.altKey && labels[event.code]) {
           event.preventDefault()
-          if (!event.repeat) sections.push({ time: performance.now(), label: labels[event.code] })
+          if (!event.repeat) {
+            const state = window.blackoutTubePreview.snapshot()
+            sections.push({time:performance.now(), label:labels[event.code], position:state.worldPosition,
+              camera:state.camera, seed:state.seed})
+          }
         }
       })
       for (const type of ['keydown', 'keyup']) addEventListener(type, event => {
@@ -97,7 +101,7 @@ async function flight(round) {
           if (time - lastSample >= 1000 || time - flyingAt >= warmMs + flightMs) {
             const state = window.blackoutTubePreview.snapshot()
             samples.push({ time, phase: state.phase, position: state.worldPosition, stream: state.stream,
-              seed: state.seed, camera: state.camera, triangles: state.submitted, draws: state.drawCalls,
+              seed: state.seed, camera: state.camera, crossed: state.crossed, triangles: state.submitted, draws: state.drawCalls,
               heap: performance.memory?.usedJSHeapSize, visible: document.visibilityState, focused: document.hasFocus(),
               buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight] })
             lastSample = time
@@ -108,7 +112,7 @@ async function flight(round) {
         requestAnimationFrame(frame)
       })
     }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    const receipt = { protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    const receipt = { route: hardware.route, protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
     if (!smoke) summarize(receipt)
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')

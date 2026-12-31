@@ -1,5 +1,6 @@
 // Summarize consecutive real rAF timestamps. Boundary-spanning frames belong
 // to the section in which they ended, so stalls cannot disappear at a marker.
+import { verifyRoute } from './release-route.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -27,7 +28,7 @@ export function verifySectionCoverage(report) {
 }
 
 export function summarize(report) {
-  if (report.protocol === 'hardware') verifySectionCoverage(report)
+  if (report.protocol === 'hardware') { verifySectionCoverage(report); verifyRoute(report) }
   const budget = 1000 / 60
   const sections = new Map()
   const markers = report.sections

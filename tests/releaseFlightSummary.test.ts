@@ -83,3 +83,15 @@ test('requires a continuous three-minute chamber and multiple moving samples at 
     assert.throws(()=>verifySectionCoverage(flight))
   }
 })
+
+import { atLandmark, routeId, verifyRoute } from '../scripts/release-route.mjs'
+test('rejects a right label on the wrong camera, route, seed or side of the gallery', () => {
+  const state={time:1,position:[-1760,-49,5200],camera:'chase',seed:219}
+  const record={route:routeId,timestamps:[0,1,2,3],samples:[state,{...state,time:2}],sections:[{...state,label:'reveal'}]}
+  verifyRoute(record)
+  assert(atLandmark('fork',[596,900,23997]))
+  assert(!atLandmark('fork',[596,900,5200]))
+  for (const change of [{route:'some route'},{samples:[{...state,camera:'orbit'},state]},
+    {sections:[{...state,label:'fork'}]}, {samples:[state,{...state,seed:57}]},
+    {samples:[state,{...state,position:[-1760,-49,7000]}]}]) assert.throws(()=>verifyRoute({...record,...change}))
+})
