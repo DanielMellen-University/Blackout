@@ -2,7 +2,7 @@
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
 import { verifyDevice, verifyRefresh } from './release-device.mjs'
-import { verifyRehearsal } from './release-rehearsal.mjs'
+import { verifyRehearsal, verifyRehearsalPair } from './release-rehearsal.mjs'
 import { markerCodes, routeId } from './release-route.mjs'
 import { summarize } from './release-flight-summary.mjs'
 import { verifyBundle, verifyServedBundle } from './release-build-identity.mjs'
@@ -22,6 +22,13 @@ const hardware = smoke ? { cpu:'cloud', gpu:'SwiftShader', driver:'software', me
   JSON.parse(await readFile(process.argv[rehearsal ? 3 : 2], 'utf8'))
 for (const key of ['cpu', 'gpu', 'driver', 'memory', 'power', 'route', 'buildCommit']) {
   assert(typeof hardware[key] === 'string' && hardware[key].trim(), 'Missing hardware/run field ' + key)
+}
+let rehearsalDigests
+if (!rehearsal) {
+  const bytes = await Promise.all(['baseline','candidate'].map(role => readFile(hardware.rehearsals[role])))
+  const [baseline,candidate] = bytes.map(b => JSON.parse(b))
+  verifyRehearsalPair(baseline,candidate,hardware,'hardware')
+  rehearsalDigests = bytes.map(b => createHash('sha256').update(b).digest('hex'))
 }
 const dist = process.env.BLACKOUT_PROFILE_DIST ?? 'dist-biome-playtest'
 const root = 'artifacts/terrain/' + (smoke ? 'step6-recorder-smoke' : 'step6-hardware')
@@ -134,7 +141,7 @@ async function flight(round) {
       await page.keyboard.press('AltLeft+Digit0')
     }
     const report = await pending
-    const receipt = { hardware, manifest, manifestDigest, servedDigest, url:page.url(), route: hardware.route, rendererMode:smoke ? 'software' : 'hardware', protocol: rehearsal ? 'rehearsal' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    const receipt = { round, rehearsalDigests, hardware, manifest, manifestDigest, servedDigest, url:page.url(), route: hardware.route, rendererMode:smoke ? 'software' : 'hardware', protocol: rehearsal ? 'rehearsal' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
     await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
     if (rehearsal) { verifyRehearsal(receipt); return }
     summarize(receipt)

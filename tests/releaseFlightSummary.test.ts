@@ -152,3 +152,15 @@ test('rejects replaying a diagnostic smoke as a hardware rehearsal', () => {
     manifest:files,manifestDigest:digest,servedDigest:digest,url:'http://127.0.0.1:5358/Blackout/',
     rendererMode:'hardware',device:{renderer:'SwiftShader',buffer:[1920,1080]}}), /renderer class/)
 })
+
+import {verifyPairIdentity} from '../scripts/release-rehearsal.mjs'
+test('requires different builds, separate cold launches and matching hardware configuration', () => {
+  const machine={cpu:'test',gpu:'test',driver:'test',memory:'dual',power:'AC',route:routeId,memoryGiB:16,expectedRenderer:'Intel Iris Xe'}
+  const base={hardware:{...machine,role:'baseline'},processStart:100,timeOrigin:110,timestamps:[0,10],rendererMode:'hardware',
+    manifestDigest:'a',route:routeId,device:{renderer:machine.expectedRenderer,agent:'Chrome test'}}
+  const candidate={...base,hardware:{...machine,role:'candidate'},manifestDigest:'b',timeOrigin:210,processStart:200}
+  verifyPairIdentity(base,candidate,machine,'hardware')
+  for (const change of [{rendererMode:'software'}, {processStart:112},{manifestDigest:'a'},
+    {hardware:{...candidate.hardware,power:'battery'}},{hardware:{...candidate.hardware,memoryGiB:8}},
+    {device:{...candidate.device,agent:'different'}}]) assert.throws(()=>verifyPairIdentity(base,{...candidate,...change},machine,'hardware'))
+})

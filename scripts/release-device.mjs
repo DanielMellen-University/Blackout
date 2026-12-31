@@ -8,6 +8,7 @@ export function rendererKind(renderer) {
 }
 
 export function verifyDevice(device, mode, expectedRenderer) {
+  assert(['hardware','software'].includes(mode),'Unknown renderer mode')
   assert.deepEqual(device.buffer, [1920, 1080], 'Wrong WebGL drawing buffer')
   assert.equal(rendererKind(device.renderer), mode, 'Unexpected renderer class')
   if (mode === 'hardware') {
