@@ -164,3 +164,16 @@ test('requires different builds, separate cold launches and matching hardware co
     {hardware:{...candidate.hardware,power:'battery'}},{hardware:{...candidate.hardware,memoryGiB:8}},
     {device:{...candidate.device,agent:'different'}}]) assert.throws(()=>verifyPairIdentity(base,{...candidate,...change},machine,'hardware'))
 })
+
+import {verifyRounds} from '../scripts/release-flight-series.mjs'
+test('refuses reused cold profiles, lost runs and unrelated rehearsal receipts', () => {
+  const digests=['before','after']
+  const rows=[1,2,3].map(round=>({round,protocol:'hardware',hardware:{role:'candidate'},
+    processStart:round*100,navigationStart:round*100+1,timeOrigin:round*100+2,start:1,flyingAt:3,
+    timestamps:[4,9],rehearsalDigests:digests}))
+  assert.equal(verifyRounds(rows,'candidate',digests).length,3)
+  for (const broken of [rows.slice(1),[rows[0],rows[0],rows[2]],[rows[0],{...rows[1],processStart:105},rows[2]],
+    [rows[0],rows[1],{...rows[2],rehearsalDigests:['x','y']} ]]) {
+    assert.throws(()=>verifyRounds(broken,'candidate',digests))
+  }
+})
