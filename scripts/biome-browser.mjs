@@ -1,3 +1,4 @@
+import {observeBrakeDelivery, captureBrakeDelivery} from './biome-brake-delivery.mjs'
 import {observeHandoff} from './biome-handoff.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
@@ -6,6 +7,8 @@ import {chromium} from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
 const [route='cruise',mode='normal']=process.argv.slice(2)
+const brakeDelivery=mode==='brake-delivery'
+if(brakeDelivery)assert.equal(route,'islands')
 const swap=mode==='swap'||mode==='swap-reference'
 const reference=mode==='reference'||mode==='swap-reference',out='artifacts/terrain/step5-flight/'+route+'-'+mode
 await mkdir(out,{recursive:true})
@@ -18,7 +21,8 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
-  if(swap)await page.addInitScript(observeHandoff,!reference)
+  if(swap||brakeDelivery)await page.addInitScript(observeHandoff,swap&&!reference)
+  if(brakeDelivery)await page.addInitScript(observeBrakeDelivery)
   await page.addInitScript(()=>{
     localStorage.setItem('blackout.paint.v1',JSON.stringify({pattern:'Original',scheme:'Ignition'}))
     window.blackoutObserveBiomes=true
@@ -102,6 +106,7 @@ try{
       for(const code of [...held])if(!next.has(code)){await page.keyboard.up(code);held.delete(code)}
       for(const code of next)if(!held.has(code)){await page.keyboard.down(code);held.add(code)}
     }
+    if(brakeDelivery && marks.get(frame)==='brake')await captureBrakeDelivery(page,out)
     if(frame%20===0||frame===tape.frame){
       if(marks.has(frame))await page.evaluate(()=>{window.resetHandoff?.();window.tick(0,true)})
       const s=await page.evaluate(()=>window.blackoutTubePreview.snapshot())
