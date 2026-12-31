@@ -62,3 +62,24 @@ test('requires a measured focused 60 Hz refresh calibration on hardware', () => 
     assert.throws(() => verifyRefresh({...capture,...change},'hardware'))
   }
 })
+
+import {verifySectionCoverage} from '../scripts/release-flight-summary.mjs'
+function fullCoverage() {
+  const stamps = Array.from({length: 1261}, (_,i) => 500*i)
+  return {flyingAt:0,warmUntil:30000,timestamps:stamps,samples:stamps.map(time=>({time,position:[0,0,time/10]})),
+    sections:[{time:30000,label:'chamber'},{time:210000,label:'reveal'},{time:213000,label:'fork'},
+      {time:216000,label:'reversal'},{time:219000,label:'squeeze'},{time:222000,label:'transit'}]}
+}
+test('requires a continuous three-minute chamber and multiple moving samples at every maneuver', () => {
+  verifySectionCoverage(fullCoverage())
+  for (const mutate of [
+    (r: ReturnType<typeof fullCoverage>) => {r.sections.splice(2,1)},
+    (r: ReturnType<typeof fullCoverage>) => {r.sections[1].time -= 1},
+    (r: ReturnType<typeof fullCoverage>) => {r.sections[3].time = r.sections[2].time + 17},
+    (r: ReturnType<typeof fullCoverage>) => {r.sections.splice(1,0,{time:90000,label:'transit'},{time:92000,label:'chamber'})},
+    (r: ReturnType<typeof fullCoverage>) => {r.samples.forEach(s=>s.position=[0,0,0])},
+  ]) {
+    const flight=fullCoverage(); mutate(flight)
+    assert.throws(()=>verifySectionCoverage(flight))
+  }
+})

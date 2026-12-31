@@ -2,6 +2,7 @@
 // gets its own temporary profile. The snapshots observe the normal game clock.
 import assert from 'node:assert/strict'
 import { verifyDevice, verifyRefresh } from './release-device.mjs'
+import { summarize } from './release-flight-summary.mjs'
 import { verifyBundle } from './release-build-identity.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
@@ -107,7 +108,9 @@ async function flight(round) {
         requestAnimationFrame(frame)
       })
     }, { warmMs: smoke ? 0 : 30000, flightMs: smoke ? 5000 : 600000 })
-    await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify({ device, refresh, processStart, navigationStart, start, errors, ...report }))
+    const receipt = { protocol: smoke ? 'software-smoke' : 'hardware', device, refresh, processStart, navigationStart, start, errors, ...report }
+    await writeFile(join(out, 'round-' + round + '.json'), JSON.stringify(receipt))
+    if (!smoke) summarize(receipt)
     assert(report.timestamps.at(-1) >= report.warmUntil + (smoke ? 5000 : 600000), 'Incomplete flight')
     assert(report.samples.every(s => s.phase === 'flying' && s.seed === 219 && s.draws > 0 && s.visible === 'visible' &&
       s.buffer[0] === 1920 && s.buffer[1] === 1080), 'Invalid flight sample')

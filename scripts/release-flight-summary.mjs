@@ -4,7 +4,30 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
+const requiredSections = ['chamber','reveal','fork','reversal','squeeze']
+
+export function verifySectionCoverage(report) {
+  assert(report.warmUntil - report.flyingAt >= 30000, 'Missing 30 second warmup')
+  const end = report.timestamps.at(-1)
+  assert(end - report.warmUntil >= 600000, 'Incomplete ten-minute flight')
+  const covered = new Set()
+  for (const [index, mark] of report.sections.entries()) {
+    if (!requiredSections.includes(mark.label)) continue
+    const start = Math.max(mark.time, report.warmUntil)
+    const finish = Math.min(report.sections[index + 1]?.time ?? end, end)
+    const frames = report.timestamps.filter(t => t >= start && t < finish)
+    const samples = report.samples.filter(s => s.time >= start && s.time < finish)
+    if (finish - start >= (mark.label === 'chamber' ? 180000 : 1000) &&
+      frames.length >= 3 && samples.length >= 2 &&
+      samples.some(s => Math.hypot(...s.position.map((v,i) => v - samples[0].position[i])) > 1)) {
+      covered.add(mark.label)
+    }
+  }
+  for (const section of requiredSections) assert(covered.has(section), 'Incomplete section: ' + section)
+}
+
 export function summarize(report) {
+  if (report.protocol === 'hardware') verifySectionCoverage(report)
   const budget = 1000 / 60
   const sections = new Map()
   const markers = report.sections
