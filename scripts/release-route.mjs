@@ -16,6 +16,17 @@ export function atLandmark(label, position) {
   return !!box && Array.isArray(position) && position.length === 3 &&
     position.every((v,i) => Number.isFinite(v) && v >= box[0][i] && v <= box[1][i])
 }
+// Look for ordered samples on both sides of an authored plane. Interpolate
+// the crossing on the observed flight segment, in calibrated terrain metres.
+function crosses(rows, axis, plane, accepts) {
+  return rows.some((row,i) => {
+    if (!i) return false
+    const a = rows[i-1].position, b = row.position
+    if (a[axis] === b[axis]) return false
+    const t = (plane-a[axis])/(b[axis]-a[axis])
+    return t > 0 && t <= 1 && accepts(a.map((v,j)=>v+t*(b[j]-v)),row)
+  })
+}
 export function verifyRoute(report) {
   assert.equal(report.route, routeId, 'Wrong release route')
   assert(report.samples.length >= 2, 'Missing route samples')
@@ -27,7 +38,19 @@ export function verifyRoute(report) {
     assert(mark.seed === 219 && mark.camera === 'chase' && atLandmark(mark.label,mark.position), 'Misplaced marker: ' + mark.label)
     const rows = report.samples.filter(s => s.time >= mark.time && s.time < stop)
     assert(rows.length && rows.every(s => atLandmark(mark.label,s.position)), 'Flight outside marked section: ' + mark.label)
-    if (mark.label === 'fork') assert(rows.some(s => s.crossed.includes('regional-stream-v1/219/3/4/middle')), 'Missing middle collar')
+    const path = [mark,...rows]
+    if (mark.label === 'reveal') {
+      const bore = path.findIndex(s => s.position[0] >= -1760)
+      assert(bore >= 0 && path.slice(bore+1).some(s=>s.position[0] <= -1940), 'Missing west gallery reveal')
+    }
+    if (mark.label === 'fork') {
+      assert(crosses(path,2,24000,(_,s)=>s.crossed?.includes('regional-stream-v1/219/3/4/middle')),
+        'Missing middle collar crossing')
+    }
+    if (mark.label === 'squeeze') {
+      assert(crosses(path,2,11080,([x,y])=>Math.abs(x+1385)<=120 && Math.abs(y-52)<=80),
+        'Missing slalom slot crossing')
+    }
   }
 }
 

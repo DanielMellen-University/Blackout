@@ -92,13 +92,25 @@ test('requires a continuous three-minute chamber and multiple moving samples at 
 import { atLandmark, routeId, verifyRoute } from '../scripts/release-route.mjs'
 test('rejects a right label on the wrong camera, route, seed or side of the gallery', () => {
   const state={time:1,position:[-1760,-49,5200],camera:'chase',seed:219}
-  const record={route:routeId,timestamps:[0,1,2,3],samples:[state,{...state,time:2}],sections:[{...state,label:'reveal'}]}
+  const record={route:routeId,timestamps:[0,1,2,3],samples:[state,{...state,time:2,position:[-1970,-49,5200]}],sections:[{...state,label:'reveal'}]}
   verifyRoute(record)
   assert(atLandmark('fork',[596,900,23997]))
   assert(!atLandmark('fork',[596,900,5200]))
   for (const change of [{route:'some route'},{samples:[{...state,camera:'orbit'},state]},
     {sections:[{...state,label:'fork'}]}, {samples:[state,{...state,seed:57}]},
     {samples:[state,{...state,position:[-1760,-49,7000]}]}]) assert.throws(()=>verifyRoute({...record,...change}))
+})
+
+test('requires travel through each marked landmark even when all samples lie inside its bounds', () => {
+  const record = (label:string, points:number[][]) => {
+    const samples = points.map((position,i)=>({position,time:i+1,camera:'chase',seed:219,crossed:['regional-stream-v1/219/3/4/middle']}))
+    return {route:routeId,timestamps:[0,1,2,3],samples,sections:[{...samples[0],label}]}
+  }
+  verifyRoute(record('fork',[[596,900,23700],[596,900,24200]]))
+  verifyRoute(record('squeeze',[[-1400,45,10980],[-1380,55,11160]]))
+  for (const bad of [record('fork',[[596,900,24100],[596,900,24200]]),
+    record('reveal',[[-1750,-49,5200],[-1765,-49,5200]]),
+    record('squeeze',[[-1750,-80,10980],[-1750,-80,11160]])]) assert.throws(()=>verifyRoute(bad))
 })
 
 import { verifyFlightSamples } from '../scripts/release-device.mjs'

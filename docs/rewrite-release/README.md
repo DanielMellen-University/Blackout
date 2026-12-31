@@ -6,7 +6,7 @@ Use an exact candidate checkout and Node 22. Run `npm ci`, `npm test`, `npm run 
 
 Use hardware-accelerated stable Chrome on the agreed 16 GB Iris Xe or equivalent PC. Record the actual CPU, GPU, driver, installed RAM and channel configuration, and power mode. Set the display to 60 Hz, keep the browser visible throughout flight, and allow a 1920 × 1080 canvas. Use the same PC, power mode, seed, route and camera for baseline and candidate. Record the exact commit and package digest manifest for both.
 
-Build the baseline and candidate from the two game commits in [the pinned manifests](builds.json). Use the recorder from the latest draft checkout for both. Set `BLACKOUT_PROFILE_DIST` to the absolute path of the selected build's `dist-biome-playtest` directory for each command. The default is the current checkout's build. Each capture verifies all 26 local and HTTP-served files.
+Build the baseline and candidate from the two game commits in [the pinned manifests](builds.json). Run the uninstrumented Launch check in each game checkout. Run the recorder from the latest draft checkout for both builds. Set `BLACKOUT_PROFILE_DIST` to the absolute path of the selected build's `dist-biome-playtest` directory for each command. The default is the current checkout's build. Each capture verifies all 26 local and HTTP-served files.
 
 Create one machine JSON file per role. Set `role` to `baseline` or `candidate`, `buildCommit` to the matching full commit, `route` to `seed219-cavern-circuit`, and numeric `memoryGiB` to 16. Record `cpu`, `gpu`, `driver`, `memory` configuration and `power` mode as strings. Set `expectedRenderer` to the exact unmasked ANGLE renderer for the reference machine, available in Chrome's GPU diagnostics. A reviewer confirms that the machine qualifies as Iris Xe or equivalent integrated graphics.
 
@@ -21,10 +21,10 @@ Run `node scripts/release-flight-profile.mjs machine.json` for each role. Each r
 | Key | Seed-219 section | Required flight evidence |
 | --- | --- | --- |
 | Alt+1 | Launch basin, axial −6 to +18 km | Sustained moving flight for three minutes inside the chamber |
-| Alt+2 | Transverse gallery around z = 5.2 km | Pass from the bore through the west-side reveal |
-| Alt+3 | Upper middle fork around z = 24 km | Cross the middle collar between regions 3 and 4 |
-| Alt+4 | Turn pocket at z = 14.8–16.6 km | Hold boost and reverse axial travel |
-| Alt+5 | Slalom slot at z = 9.9–13.9 km | Manually brake and traverse the narrow line |
+| Alt+2 | Transverse gallery around z = 5.2 km | Mark inside the bore before x = −1.76 km and fly west past x = −1.94 km |
+| Alt+3 | Upper middle fork around z = 24 km | Cross z = 24 km through the middle collar between regions 3 and 4 |
+| Alt+4 | Turn pocket at z = 14.8–16.6 km | Show a held boost input and travel in both axial directions |
+| Alt+5 | Slalom slot at z = 9.9–13.9 km | Start braking on approach (the reference tape begins near z = 8.1 km). Mark inside the section, continue braking and pass the slot near x = −1.385 km, y = 52 m at z = 11.08 km |
 
 The chamber fixture spans 24 km. A three-minute stay or circuit does not prove a 54 km direct crossing. The slalom is a required line in this profile. Review geometric passability and whether a route forces the squeeze separately.
 
