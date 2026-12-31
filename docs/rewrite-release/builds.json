@@ -31,7 +31,7 @@
     }
   },
   "candidate": {
-    "buildCommit": "a47c47af9bf6df8da5adf08c75d5115e35b45700",
+    "buildCommit": "160016b68738d66094f6dfd750c3b3204b9c9437",
     "files": {
       "assets/archipelagoArt-B1fR21yK.js": "a4fea715bcad9d87226a0b53a048bd7e94133bdf9aecf9c82072cec8ad3e8b62",
       "assets/biomePlaytest-CWh0VbWh.js": "115c524a60537ee74bdaec88f82c461056a99b65b181b00021649a1425a4a397",
@@ -43,21 +43,21 @@
       "assets/cylinderWorld-vrwIBzaI.js": "491c0723b4b0dc8e59ae7ea879b9ce307c8f6591cb23e86da643563707f27166",
       "assets/flightWorld-CLNPTpYN.js": "43dfb7f8660fd8ffbc5e126a365c10639fcabd9780219507803fa16741c2b2a9",
       "assets/ground-DX4PaTWp.js": "2b83c14e3331fc8da11c6c6adb0c244095b51747b69ecbcd84244fccf9f9d83d",
-      "assets/index-CWc_QMMB.js": "2eebc96dd1f8b98ea0a6b1ccf6cbedd91538304f28415c7f4f94aa6093c5a3b6",
+      "assets/index-DKuxzzb0.js": "f5ce3ef1a58a40216e8ef254c62b4b2bb9b480123f035a8ee16fc6ba307a93f2",
       "assets/index-k3_oOil6.css": "aa3e510ce106dc07080c86970f664639a423de5669784cdffd0fb2f78de7e840",
       "assets/inlet-IklC3X--.js": "7076f97710eea7a13755f67cc6f928d26bf461f23bfa375ecc3f591fa1e8e1c1",
       "assets/race-DFQgZLJk.js": "e0e70a2ff1953e58e0721487a962573477a85baaf9a59a33b62376a4dff623dd",
       "assets/regionalContract.worker-fScnZOFw.js": "ebfab2af078b6451a5673c1128722969f9f7b751a9f1ea8d17a18ee9e1822ce1",
       "assets/rewriteFork.worker-kmoKI19w.js": "fafc66dd3e1ffe5a4616113fe809449c5d12107b172ebca99bd7d37495cc1448",
-      "assets/rewriteWorld-C4CCA5O5.js": "540a4ad7722ff787b2017ac70106df13076f7ad76859a77989debf8ca5a7bdf7",
-      "assets/streamMesh.worker-zhXGqhP7.js": "e28694b07c2e666874d70aa1e7d243ff8c230643bdfdae550bdd3618481b08e9",
+      "assets/rewriteWorld-C4viPC5q.js": "c0b7f223e5cd20fae3686f6c778ef27265f81b5e1ab74bc4a462faee3ee8a3d2",
+      "assets/streamMesh.worker-OmMaITu3.js": "607a0bfc76a2d4f6ab1c386caa04ed224fb28c26556f5ec1e68ca42dc568cccc",
       "assets/surfaces-2lJoCH6p.js": "7ca06c9bcd5c57d499efb52817b7f83510af024a5c71b968d2216387da2e6b4e",
       "assets/terrainNoise-CZzsFrrY.js": "4e01e8c791ebf7da8a39dd3766d80d962772a2a3825f274d925aa352b400d412",
       "assets/terrainQuery-CDYE8erL.js": "79d325b70fe8a8a8a02b8ae0428cd3fef9f965fd37200ee4abb2559edbd2caed",
       "assets/terrainWorker-3SMsQa0u.js": "811d340f3734388205651c69348abbaeb55310ca32fd3b5a08e0044cd51de60d",
       "assets/three-2kZ91_0j.js": "91b509565c971932e1fb920bb057b67ff2444e74adeb9801459fa0e000ab72d5",
       "favicon.svg": "f52c3f1ca4f2639806ec9b0f2cf03b2d96ffd3a74d51735b23f2e1fb91c80eaf",
-      "index.html": "f538643955fb61df7723eb28eb26db32661ce97c9a2281aa51a5a8e3eef3ada6",
+      "index.html": "cf367818035bb8e3151f3aef22435d96d1ddb7a9a3c1a351b6548c33e588ea2e",
       "models/ATTRIBUTION.md": "ed9e562648ae49265df03d4a0a183dee91cea0d6416dd2641e5c7d4190004d17"
     }
   }

@@ -6,11 +6,29 @@ Use an exact candidate checkout and Node 22. Run `npm ci`, `npm test`, `npm run 
 
 Use hardware-accelerated stable Chrome on the agreed 16 GB Iris Xe or equivalent PC. Record the actual CPU, GPU, driver, installed RAM and channel configuration, and power mode. Set the display to 60 Hz, keep the browser visible throughout flight, and allow a 1920 × 1080 canvas. Use the same PC, power mode, seed, route and camera for baseline and candidate. Record the exact commit and package digest manifest for both.
 
-Create a local JSON file with nonempty string fields `cpu`, `gpu`, `driver`, `memory`, `power`, `route`, and `buildCommit`. Describe the intended path and camera in `route`. For the baseline, run the same recorder against the exact baseline preview build, retaining its manifest separately.
+Build the baseline and candidate from the two game commits in [the pinned manifests](builds.json). Use the recorder from the latest draft checkout for both. Set `BLACKOUT_PROFILE_DIST` to the absolute path of the selected build's `dist-biome-playtest` directory for each command. The default is the current checkout's build. Each capture verifies all 26 local and HTTP-served files.
 
-Run `node scripts/release-flight-profile.mjs path/to/hardware.json`. It opens three fresh Chrome profiles in succession on loopback port 5358. Each starts the ordinary seed-219 Launch, records the cold start and allows 30 seconds of warmup before measuring ten minutes. Fly using the normal controls. Mark entry to the three-minute chamber with Alt+1, sudden reveal with Alt+2, dense fork with Alt+3, boost reversal with Alt+4 and mandatory squeeze with Alt+5. Mark the end of each section with Alt+0. Repeat the same route each round. Keep route notes with timings so a reviewer can check the labels against positions and input. Browser profiles start cold. OS file and driver caches can persist across rounds.
+Create one machine JSON file per role. Set `role` to `baseline` or `candidate`, `buildCommit` to the matching full commit, `route` to `seed219-cavern-circuit`, and numeric `memoryGiB` to 16. Record `cpu`, `gpu`, `driver`, `memory` configuration and `power` mode as strings. Set `expectedRenderer` to the exact unmasked ANGLE renderer for the reference machine, available in Chrome's GPU diagnostics. A reviewer confirms that the machine qualifies as Iris Xe or equivalent integrated graphics.
 
-Run `node scripts/release-flight-summary.mjs path/to/round-1.json path/to/round-2.json path/to/round-3.json`. Inspect each section independently, including its actual duration, slow streaks, estimated missed refreshes and worst frame. Compare frames with worker backlog, install or upload counters, terrain submissions, geometry memory and sampled JS heap. Identify long intervals for which sampling cannot assign a cause. Preserve the input metadata, asset hashes and original timestamp arrays beside the summaries. A successful script exit records a flight. Acceptance requires review of the hardware identity, section coverage, sustained performance, flight correctness and visual evidence.
+### Short rehearsal
+
+On the reference PC run `node scripts/release-flight-profile.mjs --rehearse machine.json` once per role. The recorder opens an ordinary seed-219 Launch in a fresh Chrome profile. It calibrates idle refresh, holds Shift, enters the chamber marker with Alt+1, then releases Shift and closes the marker with Alt+0. It checks positions, camera, key transitions, focus and drawing buffer against the timestamped samples. Keep the resulting round JSON files. Set `rehearsals.baseline` and `rehearsals.candidate` in each machine JSON to their respective paths. To exercise the instrument in cloud Chromium, use `--software-rehearsal baseline` and `--software-rehearsal candidate`. Software files are diagnostic evidence.
+
+### Full flight
+
+Run `node scripts/release-flight-profile.mjs machine.json` for each role. Each run starts three fresh browser profiles on loopback port 5358. Fly manually in chase view. Each cold launch includes 30 seconds of warmup, then at least ten minutes of measured flight. Browser storage starts empty. OS and driver caches may persist. Record the section entry keys below while inside the indicated landmark and close each section with Alt+0 before leaving it. Use at least two sampled positions in each section. Keep the chamber marked long enough to enclose 180 seconds of sampled simulation time.
+
+| Key | Seed-219 section | Required flight evidence |
+| --- | --- | --- |
+| Alt+1 | Launch basin, axial −6 to +18 km | Sustained moving flight for three minutes inside the chamber |
+| Alt+2 | Transverse gallery around z = 5.2 km | Pass from the bore through the west-side reveal |
+| Alt+3 | Upper middle fork around z = 24 km | Cross the middle collar between regions 3 and 4 |
+| Alt+4 | Turn pocket at z = 14.8–16.6 km | Hold boost and reverse axial travel |
+| Alt+5 | Slalom slot at z = 9.9–13.9 km | Manually brake and traverse the narrow line |
+
+The chamber fixture spans 24 km. A three-minute stay or circuit does not prove a 54 km direct crossing. The slalom is a required line in this profile. Review geometric passability and whether a route forces the squeeze separately.
+
+Run `node scripts/release-flight-series.mjs baseline-rehearsal.json candidate-rehearsal.json baseline-round-1.json baseline-round-2.json baseline-round-3.json candidate-round-1.json candidate-round-2.json candidate-round-3.json`. The comparison validates the two rehearsals and six independent cold launches. Each round includes per-section median, p95, p99, worst interval, slow streaks and estimated missed 60 Hz refreshes. Inspect positions and controls, upload counters, worker backlog and memory alongside the slowest sections. rAF measures browser frame pacing. Direct GPU timing and attribution require separate measurements. A validated receipt establishes evidence integrity; the performance and release decision still requires review.
 
 ## Correctness and visibility
 
