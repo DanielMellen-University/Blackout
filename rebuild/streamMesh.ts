@@ -72,8 +72,10 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
   // Erosion can connect the two rings inside a previously disjoint window.
   // In that slab, extract the complete air volume, including the junction.
+  // Adjacent detailed and horizon slabs must have the same boundary contour.
+  // Coarsen only along the flight axis so either end can meet a detailed slab.
   let surface
-  try { surface = buildRegionalShells(shifted, silhouette ? [] : relativeWindows, false, silhouette ? 128 : 32) }
+  try { surface = buildRegionalShells(shifted, silhouette ? [] : relativeWindows, false, 32, silhouette ? 128 : 32) }
   catch (error) {
     if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
     surface = buildRegionalShells(shifted, [])

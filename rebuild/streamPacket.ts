@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three'
 import { streamMesh } from './streamMesh'
+import { streamHorizon } from './streamHorizon'
 import { streamBlockKey } from './streamBlock'
 
 export type StreamRequest = { seed: number, block: number, revision: number, epoch: number, serial: number, maxPacketBytes?: number }
@@ -11,19 +12,7 @@ export function packStreamMesh(request: StreamRequest, built: ReturnType<typeof 
   // Each detailed slab carries two low-resolution neighbours 7.68 km away.
   // Their positions are local to their own slab. They supply distant terrain
   // only; all contact and passage gates keep using the full-resolution mesh.
-  const horizon = request.revision === 2 ? [-15,15].map(offset => {
-    const block = request.block + offset
-    const far = streamMesh(request.seed,block,true,true,true)
-    const arrays = far.geometry.attributes
-    // The horizon has no contact faces. Signed normalized shorts preserve
-    // lighting direction to half a quantization step per component.
-    const normal = Int16Array.from(arrays.normal!.array, value => Math.round(Math.max(-1, Math.min(1, value)) * 32767))
-    const shell = { block, position: arrays.position!.array as Float32Array,
-      normal, color: arrays.color!.array as Float32Array,
-      index: far.geometry.index!.array as Uint16Array | Uint32Array }
-    far.geometry.dispose()
-    return shell
-  }) : []
+  const horizon = request.revision === 2 ? [-15,15].map(offset => streamHorizon(request.seed,request.block+offset)) : []
   return {
     horizon, ...request, originZ: built.originZ, key: streamBlockKey(request.seed, request.block, 'surface', request.revision),
     position: attributes.position!.array as Float32Array,
