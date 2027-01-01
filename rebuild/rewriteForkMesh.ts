@@ -25,10 +25,10 @@ export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrde
 }
 
 export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false, spacing=32, axialSpacing=spacing) {
-  return buildTerrainMesh(field,'shells',spacing,reverseBlockOrder,windows,axialSpacing)
+  return buildTerrainMesh(field,'shells',spacing,reverseBlockOrder,windows,axialSpacing,true)
 }
 
-function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows,axialSpacing=cell) {
+function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows,axialSpacing=cell, regionalColors=false) {
   const swept=new Set<number>(),planes=new Set<number>()
   for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
     for(let s=z;s<z+sweepLength;s+=cell)swept.add(s)
@@ -45,6 +45,8 @@ function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,c
     if(known!==undefined)return known
     const id=positions.length/3
     vertices.set(key,id);positions.push(p.x,p.y,p.z)
+    // Regional material assignment writes every RGB triple after extraction.
+    if(regionalColors)return id
     const wet=field.water(p.x,p.y,p.z)<field.sample(p.x,p.y,p.z)
     const tint=wet?sea:rock
     const strata=.84+.12*Math.sin(p.y*.07+p.z*.008)+.09*Math.sin(p.x*.055+p.z*.017)
@@ -125,7 +127,7 @@ function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,c
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(regionalColors?positions.length:colors,3))
   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingBox()
   const bytes=Object.values(geometry.attributes).reduce((n,a)=>n+a.array.byteLength,geometry.index!.array.byteLength)
   return {geometry,water:new Uint8Array(materials),metrics:{representation,triangles:materials.length,bufferBytes:bytes,buildMs:performance.now()-start}}
