@@ -46,9 +46,9 @@ function mountainClearance(x: number, y: number, distance: number) {
   return Math.max(outside,gallery)
 }
 
-export function basinWater(section: ReturnType<typeof chamberStation>, x: number, y: number) {
+export function basinWater(y:number, air:number) {
   // Positive outside the basin, even when a neighbouring dry arm runs lower.
-  return Math.max(y+340, -chamberAir(section,x,y))
+  return Math.max(y+340, -air)
 }
 
 /** Two sandstone buttresses support a slanted lintel over the basin floor.

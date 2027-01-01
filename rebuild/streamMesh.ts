@@ -36,9 +36,21 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     }
     return station
   }
+  // Polygonization asks for rock and water at the same point. Both use
+  // chamber clearance, including when testing triangle material and normals.
+  let lastX=NaN, lastY=NaN, lastZ=NaN, lastAir=0
+  function basinAir(x:number,y:number,z:number) {
+    if (x!==lastX || y!==lastY || z!==lastZ) {
+      lastAir=chamberAir(section(z),x,y)
+      lastX=x
+      lastY=y
+      lastZ=z
+    }
+    return lastAir
+  }
   const field = !biomes ? base : { ...base,
-    water: (x: number, y: number, z: number) => basinWater(section(z),x,y),
-    sample: (x: number, y: number, z: number) => Math.max(chamberAir(section(z),x,y),
+    water: (x: number, y: number, z: number) => basinWater(y,basinAir(x,y,z)),
+    sample: (x: number, y: number, z: number) => Math.max(basinAir(x,y,z),
       base.sample(x,y,z) + biomeRelief(seed,x,y,z)),
   }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
