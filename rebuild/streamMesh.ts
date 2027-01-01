@@ -1,4 +1,4 @@
-import { basinWater, chamberAir, chamberStation } from './biomeChamber'
+import { basinWater, chamberAir, chamberStation, commonExit } from './biomeChamber'
 import { SweepTopologyError } from './rewriteSweep'
 import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
@@ -50,8 +50,8 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
   }
   const field = !biomes ? base : { ...base,
     water: (x: number, y: number, z: number) => basinWater(y,basinAir(x,y,z)),
-    sample: (x: number, y: number, z: number) => Math.max(basinAir(x,y,z),
-      base.sample(x,y,z) + biomeRelief(seed,x,y,z)),
+    sample: (x: number, y: number, z: number) => Math.min(commonExit(section(z).exitOffset,x,y),
+      Math.max(basinAir(x,y,z),base.sample(x,y,z) + biomeRelief(seed,x,y,z))),
   }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
   const basin = biomes && [lo, (lo+hi)/2, hi].some(z => section(z).end >= 0)
