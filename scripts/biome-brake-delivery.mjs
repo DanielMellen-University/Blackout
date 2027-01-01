@@ -32,7 +32,24 @@ export function observeBrakeDelivery() {
 
 export async function captureBrakeDelivery(page, out) {
   const frames = []
+  const snapshot=()=>page.evaluate(()=>{
+    window.resetHandoff()
+    window.tick(0,true)
+    const s=window.blackoutTubePreview.snapshot()
+    return {position:s.worldPosition,lens:s.terrainLens,stream:s.stream,pending:window.brakeDelivery.pending(),
+      proof:window.flightProof(),near:[18,19,20,21,22,23].map(id=>window.readHandoff(id)),
+      draws:[24,25,26,27].map(id=>window.readHandoff(id))}
+  })
   try {
+    // Record the actual arrival before normalizing the cohorts. A slow worker
+    // can leave extra foreground slabs on the horizon at the same pilot pose.
+    const arrival=await snapshot()
+    await writeFile(out+'/brake-arrival.json',JSON.stringify(arrival))
+    await page.screenshot({path:out+'/arrival.png'})
+    await page.waitForFunction(()=>{
+      window.tick(0)
+      return [18,19,20,21,22,23].every(b=>window.readHandoff(b).latestReadySerial!==undefined)
+    },null,{polling:50,timeout:30000})
     for (let block = 23; block <= 27; block++) {
       if (block >= 24) {
         await page.evaluate(id => window.brakeDelivery.releaseThrough(id), block)
@@ -41,14 +58,10 @@ export async function captureBrakeDelivery(page, out) {
           return window.readHandoff(id).latestReadySerial !== undefined
         }, block, {polling:50, timeout:30000})
       }
-      const row = await page.evaluate(() => {
-        window.resetHandoff()
-        window.tick(0,true)
-        const s = window.blackoutTubePreview.snapshot()
-        return {position:s.worldPosition, lens:s.terrainLens, stream:s.stream,
-          pending:window.brakeDelivery.pending(), proof:window.flightProof(),
-          draws:[24,25,26,27].map(id=>window.readHandoff(id))}
-      })
+      const row=await snapshot()
+      assert.deepEqual(row.lens,arrival.lens)
+      assert.deepEqual(row.position,arrival.position)
+      for(const slab of row.near)assert.ok(slab.latestReadySerial!==undefined && !slab.draws.includes(slab.coarseIndexCount))
       if (frames.length) {
         assert.deepEqual(row.position, frames[0].position)
         assert.deepEqual(row.lens, frames[0].lens)

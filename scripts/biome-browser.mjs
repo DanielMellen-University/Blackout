@@ -7,10 +7,11 @@ import {chromium} from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
 const [route='cruise',mode='normal']=process.argv.slice(2)
-const brakeDelivery=mode==='brake-delivery'
+const brakeDelivery=['brake-delivery','brake-delivery-orbit','brake-delivery-cockpit'].includes(mode)
+const cameraMode=brakeDelivery ? mode.split('-')[2]??'chase' : mode.replace(/^reference-/,'')
 if(brakeDelivery)assert.equal(route,'islands')
 const swap=mode==='swap'||mode==='swap-reference'
-const reference=mode==='reference'||mode==='swap-reference',out='artifacts/terrain/step5-flight/'+route+'-'+mode
+const reference=['reference','reference-orbit','reference-cockpit','swap-reference'].includes(mode),out='artifacts/terrain/step5-flight/'+route+'-'+mode
 await mkdir(out,{recursive:true})
 const tape=JSON.parse(await readFile('artifacts/terrain/step5-tapes/'+route+'.json','utf8'))
 const server=await preview({build:{outDir:reference?'artifacts/terrain/biome-reference':'dist-biome-playtest'},preview:{host:'127.0.0.1',port:Number(process.env.BK003_FLIGHT_PORT??5395),strictPort:true}})
@@ -73,14 +74,14 @@ try{
       marks.set(shot.frame,label)
     }
   }
-  if(mode==='orbit'||mode==='cockpit'){
+  if(cameraMode==='orbit'||cameraMode==='cockpit'){
     for(let i=0;i<3;i++){
       const current=await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera)
-      if(current===mode)break
+      if(current===cameraMode)break
       await page.keyboard.press('KeyC')
       await page.evaluate(()=>window.tick(0))
     }
-    assert.equal(await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera),mode)
+    assert.equal(await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera),cameraMode)
   }
   const handoffs=new Map()
   if(swap){
