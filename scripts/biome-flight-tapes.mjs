@@ -1,4 +1,5 @@
 // Author keyboard tapes offline. Runtime flight receives only the recorded key events.
+import {directChamberCrossing,squeezeRoundTrip} from './biome-long-routes.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { Quaternion, Vector3 } from 'three'
@@ -13,7 +14,8 @@ try {
   const { start, advance } = await load('race'), { habitatLaunch, habitatScale } = await load('habitatDynamics')
   const { apparentMetres } = await load('scale'), m = apparentMetres(1)
   const name = process.argv[2] ?? 'cruise'
-  const seed = name === 'crystal' ? 57 : 219
+  const long=['long-cruise','long-boost','long-late','long-direct-cruise','long-direct-boost'].includes(name)
+  const seed = long ? 222 : name === 'crystal' ? 57 : 219
   const out = 'artifacts/terrain/step5-tapes'
   await mkdir(out, { recursive: true })
   const arms = new Map(), meshes = new Map()
@@ -23,6 +25,7 @@ try {
   }
   const contact = streamContact(block => {
     if (!meshes.has(block)) {
+      if(long)for(const id of meshes.keys())if(Math.abs(id-block)>3)meshes.delete(id)
       const mesh = streamMesh(seed,block,false,true)
       meshes.set(block, { contacts: indexForkSurface(mesh.geometry, mesh.water) })
     }
@@ -37,7 +40,7 @@ try {
       return hit
     } }
   {
-    const boost = name !== 'cruise'
+    const boost = !name.endsWith('cruise')
     const origin = region(-1).passages.find(p=>p.id==='-1/back/lower').station(.95).center
     const end = [-680,-120,17700]
     const direct=[[-680,-120,-4000],end]
@@ -65,6 +68,7 @@ try {
     const gallery=[[-820,-118,-3900],[-1410,-130,-1900],[-1740,-135,-500],[-1090,-80,2200],[-890,-82,4120],[-880,-90,4680],[-950,-100,5050],[-1210,-83,5190],[-1680,-49,5200],[-2220,-6,5200],[-2475,11,5220],[-2600,40,5500],[-2410,75,6300],[-1860,-45,7900],[-1100,-90,9400]]
     const routes={ water:waterStrike, gallery, strike, return:returning, islands, crystal,
       slalom:narrow, late:narrow, full:narrow, cruise:direct, boost:direct }
+    if(long) routes[name]=name.startsWith('long-direct-') ? directChamberCrossing(region) : squeezeRoundTrip(region)
     const path=routes[name]
     assert(path,'unknown keyboard route '+name)
     const points=[origin]
@@ -76,7 +80,7 @@ try {
     p.x=origin.x/m;p.y=origin.y/m;p.z=origin.z/m
     let frame=0,cursor=0,distance=0,peak=0,minAGL=Infinity,previous=''
     const tape=[], samples=[], dt=.04
-    while(frame<12000 && cursor<points.length-10) {
+    while(frame<(long?18000:12000) && cursor<points.length-10) {
       const pos=new Vector3(p.x*m,p.y*m,p.z*m)
       while(cursor+1<points.length && points[cursor+1].distanceToSquared(pos)<=points[cursor].distanceToSquared(pos))cursor++
       if(cursor>=points.length-10) break
@@ -102,6 +106,14 @@ try {
         const begin=name==='late'?10800:8050
         if(name==='full')keys.add('ShiftLeft')
         else if(pos.z>begin && speed>90)keys.add('Space')
+      }
+      if(long && pos.z>(name==='long-late'?49250:49150)){
+        keys.delete('ShiftLeft')
+        if(speed>92)keys.add('Space')
+      }
+      if(name.startsWith('long-direct-') && (pos.z<-12800 || (cursor<1200 && pos.z>-4800))){
+        keys.delete('ShiftLeft')
+        if(speed>85)keys.add('Space')
       }
       const cmd=[...keys].sort().join(' ')
       if(cmd!==previous){tape.push([frame,cmd]);previous=cmd}
