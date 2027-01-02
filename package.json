@@ -30,6 +30,7 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
+    "meshoptimizer": "1.1.1",
     "three": "^0.185.1"
   }
 }

@@ -1,4 +1,4 @@
-import { basinWater, chamberAir, chamberStation } from './biomeChamber'
+import { basinWater, chamberAir, chamberStation, commonExit } from './biomeChamber'
 import { SweepTopologyError } from './rewriteSweep'
 import { biomeRelief } from './biomeRelief'
 import { regionalField } from './regionalField'
@@ -36,10 +36,22 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     }
     return station
   }
+  // Polygonization asks for rock and water at the same point. Both use
+  // chamber clearance, including when testing triangle material and normals.
+  let lastX=NaN, lastY=NaN, lastZ=NaN, lastAir=0
+  function basinAir(x:number,y:number,z:number) {
+    if (x!==lastX || y!==lastY || z!==lastZ) {
+      lastAir=chamberAir(section(z),x,y)
+      lastX=x
+      lastY=y
+      lastZ=z
+    }
+    return lastAir
+  }
   const field = !biomes ? base : { ...base,
-    water: (x: number, y: number, z: number) => basinWater(section(z),x,y),
-    sample: (x: number, y: number, z: number) => Math.max(chamberAir(section(z),x,y),
-      base.sample(x,y,z) + biomeRelief(seed,x,y,z)),
+    water: (x: number, y: number, z: number) => basinWater(y,basinAir(x,y,z)),
+    sample: (x: number, y: number, z: number) => Math.min(commonExit(section(z).exitOffset,x,y),
+      Math.max(basinAir(x,y,z),base.sample(x,y,z) + biomeRelief(seed,x,y,z))),
   }
   const bins = field.bins.filter(([, , z]) => z >= lo && z < hi)
   const basin = biomes && [lo, (lo+hi)/2, hi].some(z => section(z).end >= 0)
@@ -72,8 +84,10 @@ export function streamMesh(seed: number, block: number, local = false, biomes = 
     sample: (x:number,y:number,z:number) => field.sample(x,y,z+originZ) }
   // Erosion can connect the two rings inside a previously disjoint window.
   // In that slab, extract the complete air volume, including the junction.
+  // Adjacent detailed and horizon slabs must have the same boundary contour.
+  // Coarsen only along the flight axis so either end can meet a detailed slab.
   let surface
-  try { surface = buildRegionalShells(shifted, silhouette ? [] : relativeWindows, false, silhouette ? 128 : 32) }
+  try { surface = buildRegionalShells(shifted, silhouette ? [] : relativeWindows, false, 32, silhouette ? 128 : 32) }
   catch (error) {
     if (!(error instanceof SweepTopologyError) || !relativeWindows.length) throw error
     surface = buildRegionalShells(shifted, [])

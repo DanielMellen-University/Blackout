@@ -36,7 +36,12 @@ export function regionalField(world: RegionalNetwork) {
     for (const s of list ?? []) {
       const dx=x-s.start.x, dy=y-s.start.y, dz=z-s.start.z
       const t=Math.max(0,Math.min(1,(dx*s.delta.x+dy*s.delta.y+dz*s.delta.z)*s.inverseLength2))
-      air=Math.max(air,s.radius+s.change*t-Math.hypot(dx-t*s.delta.x,dy-t*s.delta.y,dz-t*s.delta.z))
+      const radius=s.radius+s.change*t
+      const remaining=radius-air
+      const xGap=dx-t*s.delta.x, yGap=dy-t*s.delta.y, zGap=dz-t*s.delta.z
+      // An axis projection bounds the distance to this swept segment.
+      if (Math.abs(xGap)>remaining || Math.abs(yGap)>remaining || Math.abs(zGap)>remaining) continue
+      air=Math.max(air,radius-Math.hypot(xGap,yGap,zGap))
     }
     return air
   }

@@ -1,3 +1,4 @@
+import {observeBrakeDelivery, captureBrakeDelivery} from './biome-brake-delivery.mjs'
 import {observeHandoff} from './biome-handoff.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
@@ -6,8 +7,11 @@ import {chromium} from 'playwright-core'
 import binary from '@sparticuz/chromium'
 
 const [route='cruise',mode='normal']=process.argv.slice(2)
+const brakeDelivery=['brake-delivery','brake-delivery-orbit','brake-delivery-cockpit'].includes(mode)
+const cameraMode=brakeDelivery ? mode.split('-')[2]??'chase' : mode.replace(/^reference-/,'')
+if(brakeDelivery)assert.equal(route,'islands')
 const swap=mode==='swap'||mode==='swap-reference'
-const reference=mode==='reference'||mode==='swap-reference',out='artifacts/terrain/step5-flight/'+route+'-'+mode
+const reference=['reference','reference-orbit','reference-cockpit','swap-reference'].includes(mode),out='artifacts/terrain/step5-flight/'+route+'-'+mode
 await mkdir(out,{recursive:true})
 const tape=JSON.parse(await readFile('artifacts/terrain/step5-tapes/'+route+'.json','utf8'))
 const server=await preview({build:{outDir:reference?'artifacts/terrain/biome-reference':'dist-biome-playtest'},preview:{host:'127.0.0.1',port:Number(process.env.BK003_FLIGHT_PORT??5395),strictPort:true}})
@@ -18,7 +22,8 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
-  if(swap)await page.addInitScript(observeHandoff,!reference)
+  if(swap||brakeDelivery)await page.addInitScript(observeHandoff,swap&&!reference)
+  if(brakeDelivery)await page.addInitScript(observeBrakeDelivery)
   await page.addInitScript(()=>{
     localStorage.setItem('blackout.paint.v1',JSON.stringify({pattern:'Original',scheme:'Ignition'}))
     window.blackoutObserveBiomes=true
@@ -69,14 +74,14 @@ try{
       marks.set(shot.frame,label)
     }
   }
-  if(mode==='orbit'||mode==='cockpit'){
+  if(cameraMode==='orbit'||cameraMode==='cockpit'){
     for(let i=0;i<3;i++){
       const current=await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera)
-      if(current===mode)break
+      if(current===cameraMode)break
       await page.keyboard.press('KeyC')
       await page.evaluate(()=>window.tick(0))
     }
-    assert.equal(await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera),mode)
+    assert.equal(await page.evaluate(()=>window.blackoutTubePreview.snapshot().camera),cameraMode)
   }
   const handoffs=new Map()
   if(swap){
@@ -102,6 +107,7 @@ try{
       for(const code of [...held])if(!next.has(code)){await page.keyboard.up(code);held.delete(code)}
       for(const code of next)if(!held.has(code)){await page.keyboard.down(code);held.add(code)}
     }
+    if(brakeDelivery && marks.get(frame)==='brake')await captureBrakeDelivery(page,out)
     if(frame%20===0||frame===tape.frame){
       if(marks.has(frame))await page.evaluate(()=>{window.resetHandoff?.();window.tick(0,true)})
       const s=await page.evaluate(()=>window.blackoutTubePreview.snapshot())

@@ -17,10 +17,16 @@ export function createForkDraw(geometry:BufferGeometry,material:MeshLambertMater
     for(const vertex of [a,b,c])batch.bounds.expandByPoint(point.fromBufferAttribute(points,vertex))
   }
   const group=new Group(),parts:BufferGeometry[]=[]
+  // WebGL2 reserves 0xffff for primitive restart. Select the narrow index
+  // type only when every shared vertex index is strictly below that value.
+  const IndexArray = points.count <= 65535 ? Uint16Array : Uint32Array
+  let indexBytes = 0
   for(const {indices,bounds} of groups.values()){
     const part=new BufferGeometry()
     for(const [name,value] of Object.entries(geometry.attributes))part.setAttribute(name,value)
-    part.setIndex(new BufferAttribute(new Uint32Array(indices),1))
+    const elements = new IndexArray(indices)
+    part.setIndex(new BufferAttribute(elements,1))
+    indexBytes += elements.byteLength
     part.boundingBox=bounds
     // Compute the conservative sphere from this part, without scanning the
     // shared position attribute belonging to every other part.
@@ -28,5 +34,5 @@ export function createForkDraw(geometry:BufferGeometry,material:MeshLambertMater
     part.boundingSphere=bounds.getBoundingSphere(new Sphere())
     group.add(mesh);parts.push(part)
   }
-  return {group,parts:parts.length,indexBytes:index.length*4,dispose(){for(const part of parts)part.dispose()}}
+  return {group,parts:parts.length,indexBytes,dispose(){for(const part of parts)part.dispose()}}
 }

@@ -51,7 +51,7 @@ export function streamSurface(packet: StreamPacket, material: MeshLambertMateria
   const horizon = packet.horizon.map(shell => {
     const geometry = new BufferGeometry()
     for (const name of ['position','normal','color'] as const)
-      geometry.setAttribute(name,new BufferAttribute(shell[name],3))
+      geometry.setAttribute(name,new BufferAttribute(shell[name],3,name === 'normal'))
     geometry.setIndex(new BufferAttribute(shell.index,1))
     geometry.computeBoundingSphere()
     const mesh = new Mesh(geometry,material)

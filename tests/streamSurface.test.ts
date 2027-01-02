@@ -15,7 +15,7 @@ it('accounts for unique CPU and GPU buffers and disposes every draw on eviction'
   const scene = new Scene()
   scene.add(surface.draws.group)
   expect(surface.cpuBytes).toBeGreaterThan(surface.gpuBytes)
-  expect(surface.gpuBytes).toBe(packet.position.byteLength * 3 + packet.index.length * 4)
+  expect(surface.gpuBytes).toBe(packet.position.byteLength * 3 + packet.index.length * Uint16Array.BYTES_PER_ELEMENT)
   let disposals = 0
   for (const part of surface.draws.group.children) {
     const mesh = part as import('three').Mesh

@@ -2,13 +2,12 @@ import { crystalFraction } from './biomeProvince'
 import { regionLength } from './regionalOpening'
 
 const cycle = 12 * regionLength
-const crossing = 4 * regionLength
 const smooth = (value: number) => {
   const t = Math.max(0, Math.min(1, value))
   return t*t*(3-2*t)
 }
 
-/** A 24 km side basin rejoins the lower network collar at each end.
+/** A side basin rejoins the lower network collar at each end.
  * The inlet and outlet coincide with shared region boundary planes. */
 export function chamberStation(seed: number, z: number) {
   const cycleIndex = Math.floor((z+regionLength)/cycle)
@@ -17,11 +16,14 @@ export function chamberStation(seed: number, z: number) {
   // earlier or later within the surrounding twelve-region interval.
   const inletShift = cycleIndex === 0 ? 0 : (seedPhase % 3)*regionLength
   const distance = z + regionLength - cycle*cycleIndex - inletShift
+  const longBasin = (seedPhase & 7) === 2
+  const crossing = (longBasin ? 9 : 4)*regionLength
+  const exitOffset = longBasin ? distance-crossing-regionLength/2 : Infinity
   const end = Math.min(distance, crossing-distance)
   const open = smooth(end/1800)
   const wave = Math.sin(distance/1900 + seed*.39)
   const width = 125 + open*(1360 + 160*wave)
-  return { end, width, height: 115 + open*(490+90*wave), x: -680-730*open,
+  return { end, exitOffset, width, height: 115 + open*(490+90*wave), x: -680-730*open,
     y: -120 + 90*open, distance, crystal: crystalFraction(seed,z) }
 }
 
@@ -46,9 +48,9 @@ function mountainClearance(x: number, y: number, distance: number) {
   return Math.max(outside,gallery)
 }
 
-export function basinWater(section: ReturnType<typeof chamberStation>, x: number, y: number) {
+export function basinWater(y:number, air:number) {
   // Positive outside the basin, even when a neighbouring dry arm runs lower.
-  return Math.max(y+340, -chamberAir(section,x,y))
+  return Math.max(y+340, -air)
 }
 
 /** Two sandstone buttresses support a slanted lintel over the basin floor.
@@ -105,4 +107,12 @@ function headlandClearance(x: number, y: number, distance: number) {
   const pedestal = Math.hypot((dx+210)/340,dz/170)
   const cap = Math.max((shelf-1)*220, y-285+.12*dx, 85-y+.09*dx)
   return Math.min(cap,Math.max((pedestal-1)*170, y-200))
+}
+/** Both lanes rejoin at the regional hub beyond the long basin. Apply this
+ * to their union to keep a single common passage at the exit plane. */
+export function commonExit(offset:number,x:number,y:number) {
+  if(Math.abs(offset)>=1200)return Infinity
+  const bend=120*Math.sin(Math.PI*offset/380)*Math.exp(-((offset/500)**2))
+  const radius=82+1800*smooth((Math.abs(offset)-280)/920)
+  return radius-Math.hypot(x-bend,y)
 }

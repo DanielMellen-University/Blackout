@@ -24,11 +24,11 @@ export function buildForkMesh(representation:ForkRepresentation,reverseBlockOrde
   return buildTerrainMesh(createForkField(),representation,cell,reverseBlockOrder,sweepWindows)
 }
 
-export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false, spacing=32) {
-  return buildTerrainMesh(field,'shells',spacing,reverseBlockOrder,windows)
+export function buildRegionalShells(field:TerrainField,windows:SweepWindows,reverseBlockOrder=false, spacing=32, axialSpacing=spacing) {
+  return buildTerrainMesh(field,'shells',spacing,reverseBlockOrder,windows,axialSpacing,true)
 }
 
-function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows) {
+function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,cell:number,reverseBlockOrder:boolean,sweepWindows:SweepWindows,axialSpacing=cell, regionalColors=false) {
   const swept=new Set<number>(),planes=new Set<number>()
   for(const [lo,hi] of sweepWindows)for(let z=lo;z+sweepLength<=hi;z+=sweepLength+cell){
     for(let s=z;s<z+sweepLength;s+=cell)swept.add(s)
@@ -45,6 +45,8 @@ function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,c
     if(known!==undefined)return known
     const id=positions.length/3
     vertices.set(key,id);positions.push(p.x,p.y,p.z)
+    // Regional material assignment writes every RGB triple after extraction.
+    if(regionalColors)return id
     const wet=field.water(p.x,p.y,p.z)<field.sample(p.x,p.y,p.z)
     const tint=wet?sea:rock
     const strata=.84+.12*Math.sin(p.y*.07+p.z*.008)+.09*Math.sin(p.x*.055+p.z*.017)
@@ -100,17 +102,17 @@ function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,c
   }
   for(const [bx,by,bz] of reverseBlockOrder?[...field.bins].reverse():field.bins){
     values.clear()
-    for(let z=bz;z<bz+field.binSize;z+=cell){
+    for(let z=bz;z<bz+field.binSize;z+=axialSpacing){
       if(representation==='shells'&&swept.has(z))continue
       for(let y=by;y<by+field.binSize;y+=cell)
         for(let x=bx;x<bx+field.binSize;x+=cell){
           const first=value(x,y,z)
           // Routes widen or narrow by less than one metre per metre.
           // Deep solid and clear cells cannot straddle their boundary.
-          if(Math.abs(first)>cell*3.4)continue
+          if(Math.abs(first)>Math.max(cell,axialSpacing)*3.4)continue
           let positive=0
           for(let i=0;i<8;i++){
-            const c=corners[i]!,p=ps[i]!.set(x+c[0]*cell,y+c[1]*cell,z+c[2]*cell)
+            const c=corners[i]!,p=ps[i]!.set(x+c[0]*cell,y+c[1]*cell,z+c[2]*axialSpacing)
             ds[i]=value(p.x,p.y,p.z)
             if(ds[i]!>0)positive++
           }
@@ -125,7 +127,7 @@ function buildTerrainMesh(field:TerrainField,representation:ForkRepresentation,c
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(regionalColors?positions.length:colors,3))
   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingBox()
   const bytes=Object.values(geometry.attributes).reduce((n,a)=>n+a.array.byteLength,geometry.index!.array.byteLength)
   return {geometry,water:new Uint8Array(materials),metrics:{representation,triangles:materials.length,bufferBytes:bytes,buildMs:performance.now()-start}}

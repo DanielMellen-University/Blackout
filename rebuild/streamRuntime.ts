@@ -1,3 +1,4 @@
+import { horizonReady } from './streamHorizon'
 import { observeBiomes } from './biomePlaytest'
 import { MeshLambertMaterial, Scene } from 'three'
 import { streamBlockAt } from './streamBlock'
@@ -126,6 +127,7 @@ export function streamRuntime(seed: number, land: Scene, material: MeshLambertMa
     signal({type:'before',z,checked,epoch:jobs.stats().epoch})
   }
   async function prime(z: number, progress: (done: number, total: number) => void) {
+    if(revision===2)await horizonReady
     tick(z, 2)
     const initial = lastPlan.map(d => d.block)
     const start = Date.now()

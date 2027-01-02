@@ -1,8 +1,10 @@
+import { horizonReady } from './streamHorizon'
 import { streamMesh } from './streamMesh'
 import { packStreamMesh, packetBytes, streamBuffers, type StreamRequest } from './streamPacket'
 
-self.onmessage = (event: MessageEvent<StreamRequest>) => {
+self.onmessage = async (event: MessageEvent<StreamRequest>) => {
   const request = event.data
+  if(request.revision===2)await horizonReady
   const started=Date.now()
   const packet = packStreamMesh(request, streamMesh(request.seed, request.block, true, request.revision === 2 || request.revision === 3))
   if (request.maxPacketBytes !== undefined && packetBytes(packet) > request.maxPacketBytes)
